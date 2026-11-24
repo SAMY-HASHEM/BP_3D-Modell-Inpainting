@@ -153,8 +153,8 @@ def extract(project, part_id, report=print):
     # piece's picture (by colour the body couldn't be told apart: the colour merge left dark patches on the skin)
     wa = np.asarray(Image.open(os.path.join(pdir, "worn_colour_clear.png")).getchannel("A")) > 128
     wys, wxs = np.nonzero(wa)
-    piece_alpha = ndimage.binary_dilation(np.asarray(Image.open(os.path.join(pdir, "colour_clear.png")).getchannel("A")) > 128,
-                                          iterations=6)
+    piece_alpha = ndimage.binary_erosion(np.asarray(Image.open(os.path.join(pdir, "colour_clear.png")).getchannel("A")) > 128,
+                                         iterations=3)  # a little inside the outline: a rim of skin stayed at the edges
     mb = worn.bounds
     cen = worn.triangles_center
     px = wxs.min() + (cen[:, 0] - mb[0, 0]) / (mb[1, 0] - mb[0, 0]) * (wxs.max() - wxs.min())
@@ -207,8 +207,8 @@ def extract(project, part_id, report=print):
     skinlike = np.abs(colours - skin).mean(1) < 38
     # by colour near the body: the worn model's own skin (its arms, hips) lay further from the base body's skin than
     # the corset did (0.9 % against 0.4 % of the height), so the distance alone can't tell them apart (Nov 24)
-    body = ~inside
-    keep = inside
+    body = ~inside | (skinlike & (dist < 0.03 * h))  # outside the outline, or skin on the body inside it (the edges)
+    keep = ~body
     garment = worn.copy()
     garment.update_faces(keep)
     garment.remove_unreferenced_vertices()
@@ -224,7 +224,17 @@ def extract(project, part_id, report=print):
         sizes = np.bincount(labels)
         garment.update_faces(sizes[labels] >= 0.02 * sizes.max())
         garment.remove_unreferenced_vertices()
-    # the garment in the base body's units and place; the page places it like the base body (same box)
+    # on top of the skin: where the garment lies under the base body's surface or within a hair of it, pushed out along
+    # the base body's normal to just above it (it hugged the skin so tightly that the body poked through, Nov 24)
+    tree = cKDTree(base_pts)
+    _, idx = tree.query(garment.vertices)
+    base_normals = trimesh.sample.sample_surface(base, 200000, seed=0)  # the same points again, with their faces
+    normals = base.face_normals[base_normals[1]][idx]
+    offset = np.einsum("ij,ij->i", garment.vertices - base_pts[idx], normals)
+    gap = 0.002 * h
+    push = np.clip(gap - offset, 0, 0.006 * h)  # only a little: pushing 3 % bent the corset's cups out of shape
+    garment.vertices = garment.vertices + normals * push[:, None]
+    # the garment in the base body's units and place; the page places it like the base body (place.json same_as)
     garment.export(os.path.join(pdir, "garment.glb"))
     report(f"{int(body.sum())} body faces removed, {int(keep.sum())} garment faces kept")
     return os.path.join(pdir, "garment.glb")
