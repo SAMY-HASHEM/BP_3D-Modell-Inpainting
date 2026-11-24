@@ -23,7 +23,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 from PIL import Image  # noqa: E402
 
 # the same for every project and every part
-LOCKED = {"pose": "A-pose", "size": "2048 x 2048", "background": "#808080 grey", "views": "front, back"}
+LOCKED = {"pose": "wide A-pose (arms 45 degrees, feet 1.5 shoulder widths apart)", "size": "2048 x 2048", "background": "#808080 grey", "views": "front, back"}
 LOCK = (f"Locked: one picture {LOCKED['size']}, the part centred and whole (nothing cut by the edge), plain flat "
         "#808080 grey background, soft even studio light, no shadow on the floor, no text.")
 GREY = ("The same picture as an unpainted grey clay sculpt: every shape, fold and detail kept exactly, one even grey "
@@ -49,7 +49,7 @@ BASE = ("Turn the character into a smooth matte light-grey plastic shop-window m
         "shoes). The mannequin has the exact face shape, the exact body shape with the same width of shoulders, chest, "
         "waist, hips, bottom and thighs, the same height, the same A-pose, the same size and position in the picture "
         "and the same camera. The chest, the bottom, the hips and the legs keep exactly their size and shape, even when "
-        "they are big: 1 to 1 the same outline. Like every shop mannequin it has no anatomical details: a smooth plain chest, rounded without "
+        "they are big: 1 to 1 the same outline. Soft smooth forms like a shop mannequin: no muscle definition, smooth knees and joints. Like every shop mannequin it has no anatomical details: a smooth plain chest, rounded without "
         "any points or bumps at the tips, a smooth plain crotch, a smooth bald head, one even matte grey plastic "
         "everywhere.")
 
@@ -82,9 +82,12 @@ COMPLETE_TEXT = ("This picture shows {piece} cut out from a character: the parts
                  "Nothing else in the picture: no body, no skin, no head, no other clothes. Plain flat #808080 grey "
                  "background, soft even studio light, no shadow, no text.")
 
+EYES = ("No image model: the eyes are found on the A-pose picture, the iris colour is measured in them, and two round "
+        "eyeballs are made with a painted iris (slicer_eyes.py), sized and placed from the picture.")
+
 # the order the layers are made in, inside to outside (the user's, Nov 24): body, clothes, shoes, hands, what the
 # hands hold, the bald head, the hair with what is worn on the head, then wings and tails
-ORDER = ["clothing", "jewellery", "outerwear", "footwear", "handwear", "hand item", "head", "hair", "attachment"]
+ORDER = ["clothing", "jewellery", "outerwear", "footwear", "handwear", "hand item", "head", "eyes", "hair", "attachment"]
 HEAD = ("Make the character bald: remove all the hair and everything worn on the head (hats, crowns, headbands, ears, "
         "horns, head wings). Keep the face, the skin, the head shape and everything else exactly as it is, at the "
         "same size and position.")
@@ -110,8 +113,10 @@ def plan_from(answer, name, sources):
         {"id": "00_apose", "name": "Whole character, A-pose", "kind": "apose", "no3d": True,
          "what": "the reference every layer is cut from and lined up with: alone, standing straight, arms down and out "
                  "at about 45 degrees, legs a little apart, front view" + (", without " + ", ".join(props) if props else ""),
-         "prompt": "Show this character alone in an A-pose: standing straight, facing the camera, arms down and away "
-                   "from the body at about 45 degrees, palms toward the body, legs slightly apart, feet flat. "
+         "prompt": "Show this character alone in a wide A-pose: standing straight, facing the camera, arms down and "
+                   "away from the body at about 45 degrees, palms toward the body, the legs straight and wide apart, "
+                   "the feet about one and a half shoulder widths apart, flat on the ground, a clear gap between the "
+                   "thighs all the way up. "
                    f"Keep {keep} exactly as they are.{leave} {LOCK}"},
         {"id": "01_base_body", "name": "Base body", "kind": "base",
          "what": "the same body as the A-pose, 1 to 1 (chest, hips, bottom, legs the same size), with her skin colour, "
@@ -139,6 +144,9 @@ def plan_from(answer, name, sources):
                       "category": "hair", "words": shows})
     found.append({"name": "Head, bald", "show": "the bald head with the face and the neck", "category": "head",
                   "kind": "head"})
+    # the eyes alone (as artists make them): two round eyeballs with the iris painted from the picture, not TRELLIS.2
+    found.append({"name": "Eyes", "show": "the two eyeballs, the iris in the eyes' own colour", "category": "eyes",
+                  "kind": "eyes"})
     rank = lambda p: ORDER.index(p.get("category", "clothing")) if p.get("category") in ORDER else 1
     found.sort(key=rank)  # a stable sort: the model's order stays within a category
     used = {"apose", "base_body"}
@@ -153,7 +161,8 @@ def plan_from(answer, name, sources):
         parts.append({"id": f"{len(parts):02d}_{s}", "name": label[:1].upper() + label[1:], "kind": kind,
                       "category": part.get("category", "clothing"), "what": part["show"],
                       "words": part.get("words") or [part["show"]],
-                      "prompt": HEAD if kind == "head" else COMPLETE_TEXT.format(piece=the(part["show"]))})
+                      "prompt": HEAD if kind == "head" else EYES if kind == "eyes" else COMPLETE_TEXT.format(piece=the(part["show"])),
+                      **({"no3d": True} if kind == "eyes" else {})})
         if len(parts) >= 14:
             break
     for p in parts:
