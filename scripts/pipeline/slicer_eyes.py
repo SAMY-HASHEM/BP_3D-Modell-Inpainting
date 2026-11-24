@@ -90,5 +90,5 @@ def eyeballs(texture, centres, radius, out):
     scene = trimesh.Scene()
     for i, m in enumerate(meshes):
         scene.add_geometry(m, node_name=f"eye_{'left' if i == 0 else 'right'}")
-    scene.export(out)
+    scene.export(out, file_type="glb")  # the name may end in .tmp (written, then moved into place)
     return out
