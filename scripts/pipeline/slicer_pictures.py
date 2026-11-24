@@ -439,3 +439,17 @@ def back(front_clear, thing, seed=1):
     on_grey.paste(front_clear, (0, 0), front_clear)
     raw = edit(on_grey, BACK.format(thing=thing), seed)
     return cut_out(raw, keep_frame=True)
+
+
+def same_tone(picture, like):
+    """`picture` (RGBA) brought to the colour of `like` (RGBA): one gain per channel from the lit pixels' medians
+    (the realistic-skin edit drifts the tone: demon's front stayed pink, its back came out tan, Nov 24)."""
+    def lit_median(im):
+        a = np.asarray(im.convert("RGBA")).astype(np.float32)
+        px = a[..., :3][a[..., 3] > 200]
+        lum = px.mean(1)
+        return np.median(px[(lum > np.percentile(lum, 40)) & (lum < np.percentile(lum, 95))], 0)
+    a = np.asarray(picture.convert("RGBA")).astype(np.float32)
+    gain = np.clip(lit_median(like) / np.maximum(lit_median(picture), 1), 0.6, 1.6)
+    a[..., :3] = np.clip(a[..., :3] * gain, 0, 255)
+    return Image.fromarray(a.astype(np.uint8), "RGBA")

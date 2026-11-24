@@ -435,12 +435,15 @@ def make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_pa
         grey_back_clear = g
         tone = sp.skin_tone(Image.open(apose_path))
         colour_back_clear, _ = sp.tint(grey_back_clear, tone) if tone is not None else (grey_back_clear, None)
-        let_go(quiet=False)
-        real_raw = sp.edit(Image.composite(colour_back_clear.convert("RGB"), Image.new("RGB", colour_back_clear.size, sp.GREY),
-                                           colour_back_clear.getchannel("A")), sp.SKIN, seed)
-        real_clear, _ = sp.cut_out(real_raw, keep_frame=True)
-        if doll_ok(real_clear):
-            colour_back_clear = real_clear
+        tinted_back = colour_back_clear
+        if os.path.isfile(os.path.join(out, "skin_raw.png")):  # the front got realistic skin: the back too
+            let_go(quiet=False)
+            real_raw = sp.edit(Image.composite(colour_back_clear.convert("RGB"), Image.new("RGB", colour_back_clear.size, sp.GREY),
+                                               colour_back_clear.getchannel("A")), sp.SKIN, seed)
+            real_clear, _ = sp.cut_out(real_raw, keep_frame=True)
+            if doll_ok(real_clear):
+                colour_back_clear = real_clear
+        colour_back_clear = sp.same_tone(colour_back_clear, colour_clear)  # the same skin as the front, either way
     else:
         colour_back_clear, _ = sp.back(colour_clear, part.get("what") or part["name"], seed)
         let_go(quiet=False)
@@ -547,6 +550,8 @@ def make_step(name, part_id):
             raw_grey.save(os.path.join(out, "grey_raw.png"))
             grey_clear, grey = sp.cut_out(raw_grey, keep_frame=True)
         elif kind == "base":
+            if os.path.isfile(os.path.join(out, "skin_raw.png")):
+                os.remove(os.path.join(out, "skin_raw.png"))
             apose = Image.open(apose_path)
             raw_colour, mannequin, _, note = base_body(apose, request["prompt"], seed)
             raw_colour.save(os.path.join(out, "colour_raw.png"))
@@ -563,7 +568,9 @@ def make_step(name, part_id):
                     real_raw = sp.edit(colour, sp.SKIN, seed + k)
                     real_clear, real = sp.cut_out(real_raw, keep_frame=True)
                     if doll_ok(real_clear):
-                        colour_clear, colour = real_clear, real
+                        real_clear = sp.same_tone(real_clear, colour_clear)  # the measured tone, not the edit's drift
+                        colour_clear = real_clear
+                        colour = Image.new("RGB", real_clear.size, sp.GREY); colour.paste(real_clear, (0, 0), real_clear)
                         real_raw.save(os.path.join(out, "skin_raw.png"))
                         break
                 else:
