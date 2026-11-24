@@ -75,6 +75,12 @@ DRESS = ("Dress the body in image 1 in the {piece} shown in image 2: exactly tha
          "exactly as they are; only the {piece} is added. Plain flat #808080 grey background.")
 
 
+def short_name(description):
+    """'black leather corset with fur trim and a heart cut-out' -> 'black leather corset' (before with/and/, )."""
+    import re
+    return re.split(r"\s+(?:with|and|featuring|that|which)\s+|,", description, maxsplit=1)[0].strip()
+
+
 def dress(project, part_id, description, seed=1, margin=0.03):
     """The worn pictures painted instead of composed: the base body's part (in the piece's filled frame) dressed by
     the edit model in the piece, the piece's picture as the reference: the garment fits this body exactly (composed,
@@ -97,7 +103,9 @@ def dress(project, part_id, description, seed=1, margin=0.03):
         body_part = Image.fromarray(a, "RGBA")
         ref = Image.new("RGB", piece.size, sp.GREY); ref.paste(piece, (0, 0), piece)
         on_grey = Image.new("RGB", body_part.size, sp.GREY); on_grey.paste(body_part, (0, 0), body_part)
-        raw = sp.edit(on_grey, DRESS.format(piece=description), seed, reference=ref)
+        # the back: only the piece's short name (the description named the front's heart cut-out, and the back got one)
+        words = description if not side else short_name(description)
+        raw = sp.edit(on_grey, DRESS.format(piece=words), seed, reference=ref)
         worn, _ = sp.cut_out(raw, keep_frame=True)
         worn.save(os.path.join(pdir, f"worn_colour{side}_clear.png"))
         grey_clear, _ = sp.redo(worn, sp.GREY_CLAY, seed, match="shape", room=1.2)
