@@ -435,8 +435,18 @@ BACK = ("Show the same {thing} from directly behind, as if it were turned around
 def back(front_clear, thing, seed=1):
     """The back view of a filled layer picture (the same size and place in the picture): (clear, on grey). One picture
     only showed TRELLIS.2 the front: it guessed the back (the base body's back and bottom came out flat and glued)."""
+    import cv2
+    from scipy import ndimage
     on_grey = Image.new("RGB", front_clear.size, GREY)
     on_grey.paste(front_clear, (0, 0), front_clear)
+    # a hole in the front (a cut-out) shows the background: the model took it for a hole through the whole thing and
+    # put demon's heart on the back too. For the back view only, holes are filled with what is around them.
+    solid = np.asarray(front_clear.getchannel("A")) > 128
+    holes = ndimage.binary_fill_holes(solid) & ~solid
+    if holes.any():
+        rgb = cv2.inpaint(np.asarray(on_grey), ndimage.binary_dilation(holes, iterations=3).astype(np.uint8) * 255,
+                          12, cv2.INPAINT_TELEA)
+        on_grey = Image.fromarray(rgb)
     raw = edit(on_grey, BACK.format(thing=thing), seed)
     return cut_out(raw, keep_frame=True)
 
