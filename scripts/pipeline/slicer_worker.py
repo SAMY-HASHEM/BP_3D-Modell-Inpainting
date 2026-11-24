@@ -537,6 +537,11 @@ def make_step(name, part_id):
             raw_colour = sp.edit(source, request["prompt"], seed)
             raw_colour.save(os.path.join(out, "colour_raw.png"))
             colour_clear, colour = sp.cut_out(raw_colour, keep_frame=kind != "apose")
+            if kind == "apose":  # a detail pass: on grey now, the model paints the figure tall (about 1400 pixels
+                # instead of 900 in a square: from the photo it can't be cut down, the pose changes its extent)
+                raw_detail = sp.edit(colour, sp.DETAIL, seed)
+                raw_detail.save(os.path.join(out, "colour_raw_detail.png"))
+                colour_clear, colour = sp.cut_out(raw_detail, keep_frame=True)
             let_go(quiet=False)
             raw_grey = sp.edit(colour, request["grey_prompt"], seed)
             raw_grey.save(os.path.join(out, "grey_raw.png"))

@@ -166,6 +166,11 @@ SKIN = ("Give this smooth figure realistic human skin: natural subtle skin textu
         "genitals, no hair, no clothes, nothing sexual. Plain flat #808080 grey background.")
 
 
+DETAIL = ("Keep this picture exactly the same: the same character, the same pose, the same colours, the same outline, "
+          "size and position, every piece of the outfit as it is. Only render it again with more fine detail and "
+          "sharper texture, like a high resolution studio render. Plain flat #808080 grey background.")
+
+
 def content_box(canvas, margin=0.06):
     """The box around what is on a plain grey canvas (+ margin), or None for a photo (its border is not grey) or when
     the content fills it anyway."""
