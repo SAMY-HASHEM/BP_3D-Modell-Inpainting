@@ -5,7 +5,7 @@ something new may grow (e.g. a statue on the ground). The boxes are drawn see-th
 selected one has an arrow on each side (drag it to move that side) and a dot on each corner (drag it
 to pull that corner anywhere, so a box can take any shape). "Find part in box" selects only one part
 inside the box (e.g. the helmet, by its name and/or a click on it) with a mask AI on this computer
-(pipeline/2_masking/2.6_manual_correction/scripts/find_part.py, installed by install_mask.sh); Box = "Selected faces + empty space" then regenerates
+(pipeline/2_inpainting/2.6_manual_correction/scripts/find_part.py, installed by install_mask.sh); Box = "Selected faces + empty space" then regenerates
 that part and the empty space in the box and keeps every other surface exactly. Every face has one of three colours or none:
 red goes completely, yellow may be changed by the AI, green is never touched; Q starts the brush that paints them (E yellow,
 R green, W erase, Shift + click the whole piece under the mouse, Ctrl + Z undo). Optionally a prompt (and a reference picture)
@@ -574,7 +574,7 @@ class INPAINT_GGT_box_sides(bpy.types.GizmoGroup):
 
 
 # ---------------------------------------------------------------- finding a part in the box (the mask AI)
-# Blender takes pictures of the space box from the directions that show it best, pipeline/2_masking/2.6_manual_correction/scripts/find_part.py (in its
+# Blender takes pictures of the space box from the directions that show it best, pipeline/2_inpainting/2.6_manual_correction/scripts/find_part.py (in its
 # own environment, made by install_mask.sh) finds the part in each, and every face in the box is voted on
 # by the pictures that see it.
 
@@ -1285,7 +1285,7 @@ def project_command(script, *arguments):
 
 
 def part_pictures(reference, sides, folder):
-    """The new part's pictures cut out on transparent by the project's background AI (pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py parts,
+    """The new part's pictures cut out on transparent by the project's background AI (pipeline/2_inpainting/2.10_picture_swap/scripts/picture_check.py parts,
     outside Blender): a video gives its four sides, a picture with a background loses it. Returns (the pictures, "")
     or (None, why not): without the project on this PC the pictures are taken as they are."""
     project = project_folder()
@@ -1404,7 +1404,7 @@ class INPAINT_OT_make_picture(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------- the picture judged and made better, before regenerating
-# pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py (outside Blender): "judge" measures every side's pictures and asks the local vision
+# pipeline/2_inpainting/2.10_picture_swap/scripts/picture_check.py (outside Blender): "judge" measures every side's pictures and asks the local vision
 # AI, "improve" lets the local picture AI rework the AFTER pictures as the user's words say, "restore" brings the first
 # pictures back. One of them at a time, in the background; the panel shows its last line.
 
