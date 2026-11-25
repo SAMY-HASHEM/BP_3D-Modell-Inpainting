@@ -190,7 +190,14 @@ def content_box(canvas, margin=0.06):
     ys, xs = np.nonzero(on)
     x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
     m = int(margin * max(x1 - x0, y1 - y0))
-    box = (max(0, x0 - m), max(0, y0 - m), min(w, x1 + m + 1), min(h, y1 + m + 1))
+    box = [max(0, x0 - m), max(0, y0 - m), min(w, x1 + m + 1), min(h, y1 + m + 1)]
+    # not narrower than 2:5: a very thin crop (a figure from the side, 15 % as wide as tall) came back stretched,
+    # 10 % taller and wider (the edit model does not keep such a shape; Nov 25)
+    bw, bh = box[2] - box[0], box[3] - box[1]
+    if bw < 0.4 * bh:
+        grow = (0.4 * bh - bw) / 2
+        box[0], box[2] = int(max(0, box[0] - grow)), int(min(w, box[2] + grow))
+    box = tuple(box)
     if (box[2] - box[0]) * (box[3] - box[1]) > 0.9 * w * h:
         return None
     return box

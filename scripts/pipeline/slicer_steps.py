@@ -61,7 +61,7 @@ def silhouette(picture):
     import slicer_pictures as sp
     cut = sp.cut_out(picture, keep_frame=True)
     cut = cut[0] if isinstance(cut, tuple) else cut
-    return np.asarray(cut.getchannel("A")) > 128
+    return np.asarray(cut.getchannel("A").resize(picture.size)) > 128  # (BiRefNet's cut is 2048: back to the picture)
 
 
 def matches(front, back):
@@ -357,6 +357,172 @@ def solid_mask(name, bones, room=0.02, grid=160):
     main_bone = w["bones"][idx, np.argmax(w["weights"][idx], 1)]
     ids = [BONES.index(b) for b in bones]
     return pts[near & np.isin(main_bone, ids)]
+
+
+# the 12 views: the 4 main directions level, and 4 diagonals from 45 degrees above and from 45 degrees below
+# (azimuth: 0 her front, 90 her left; elevation: up +); from below they see between the legs, under the bottom
+TWELVE = ([(az, 0) for az in (0, 90, 180, 270)] + [(az, 45) for az in (45, 135, 225, 315)] +
+          [(az, -45) for az in (45, 135, 225, 315)])
+
+
+def camera(az, el):
+    """World -> camera axes (x right, y up, z towards the camera) for a camera at azimuth az, elevation el."""
+    a, e = np.radians(az), np.radians(el)
+    z = np.array([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)])
+    x = np.cross([0, 1, 0], z); x /= np.linalg.norm(x)
+    return np.stack([x, np.cross(z, x), z])
+
+
+def photograph(mesh_path, views=TWELVE, size=1024):
+    """Photos of a 3D model (not generated: rasterised, an orthographic camera per view, all at one scale so every
+    view shows the body the same size), in plain grey clay on #808080. Returns the pictures and, per view, the
+    function from model points to picture pixels."""
+    import nvdiffrast.torch as dr
+    import torch
+    import trimesh
+    m = trimesh.load(mesh_path, force="mesh")
+    v, f, vn = np.asarray(m.vertices), np.asarray(m.faces), np.asarray(m.vertex_normals)
+    centre = (v.min(0) + v.max(0)) / 2
+    scale = 0.92 / np.linalg.norm(v - centre, axis=1).max()  # the whole body fits every view
+    ctx = dr.RasterizeCudaContext()
+    ft = torch.tensor(f, dtype=torch.int32, device="cuda")
+    pics, maps, depths = [], [], []
+    for az, el in views:
+        R = camera(az, el)
+        p = (v - centre) @ R.T * scale
+        clip = torch.tensor(np.stack([p[:, 0], p[:, 1], -p[:, 2] * 0.5, np.ones(len(p))], 1), dtype=torch.float32, device="cuda")
+        rast, _ = dr.rasterize(ctx, clip[None], ft, (size, size))
+        n, _ = dr.interpolate(torch.tensor(vn @ R.T, dtype=torch.float32, device="cuda")[None], rast, ft)
+        n = torch.nn.functional.normalize(n[0], dim=-1).cpu().numpy()
+        hit = rast[0, ..., 3].cpu().numpy() > 0
+        dz, _ = dr.interpolate(torch.tensor(-p[:, 2:3], dtype=torch.float32, device="cuda")[None], rast, ft)
+        depths.append(np.flipud(np.where(hit, dz[0, ..., 0].cpu().numpy(), np.inf)))  # nearest surface per pixel
+        light = np.clip(0.35 + 0.65 * np.clip(n @ np.array([0.3, 0.5, 0.81]), 0, 1), 0, 1)  # soft clay shading
+        img = np.full((size, size, 3), 128.0)
+        img[hit] = (np.array([200, 200, 202]) * light[hit][:, None])
+        pics.append(Image.fromarray(np.flipud(img).astype(np.uint8)))
+        maps.append(lambda q, R=R: np.stack([((q - centre) @ R.T * scale)[..., 0] * size / 2 + size / 2,
+                                             size / 2 - ((q - centre) @ R.T * scale)[..., 1] * size / 2,
+                                             -((q - centre) @ R.T * scale)[..., 2]], -1))  # x, y pixels; depth
+    photograph.depths = depths  # per view: the depth of the nearest surface at every pixel (as maps' third value)
+    return pics, maps
+
+
+def line_up(before, after):
+    """The after picture moved and scaled (height and width apart) onto the before picture: the picture model
+    stretches some views (the side views came back 7-10 % taller) and shifts the body a little. Fitted on the
+    outlines (the bodysuit is tight, so after's outline is nearly the body's): a coarse search, small pictures."""
+    from scipy import ndimage
+    b = np.abs(np.asarray(before.convert("RGB")).astype(int) - 128).max(-1) > 6
+    a_rgb = np.asarray(after.convert("RGB").resize(before.size)).astype(int)
+    # the figure by BiRefNet (the edit model's background is a slightly different grey: a colour test took the whole
+    # background around the body in, and the fit went wrong)
+    a = silhouette(Image.fromarray(a_rgb.astype(np.uint8)))
+    a &= ndimage.binary_dilation(b, iterations=40)  # a floor shadow away from the body does not count
+    k = 256 / b.shape[0]
+    bs = np.asarray(Image.fromarray(b.astype(np.uint8) * 255).resize((256, 256))) > 127
+    ys, xs = np.nonzero(a)
+    cy, cx = ys.mean(), xs.mean()
+    best = (-1, None)
+    for sy in np.arange(0.88, 1.03, 0.01):
+        for sx in np.arange(0.9, 1.11, 0.02):
+            ty0, tx0 = np.nonzero(bs)[0].mean() / k, np.nonzero(bs)[1].mean() / k
+            for dy in range(-12, 13, 3):
+                for dx in range(-12, 13, 3):
+                    # after pixel (y, x) -> before: ((y - cy) * sy + ty0 + dy, (x - cx) * sx + tx0 + dx)
+                    yy = ((ys - cy) * sy + ty0 + dy) * k
+                    xx = ((xs - cx) * sx + tx0 + dx) * k
+                    ok = (yy >= 0) & (yy < 256) & (xx >= 0) & (xx < 256)
+                    m = np.zeros((256, 256), bool)
+                    m[yy[ok].astype(int), xx[ok].astype(int)] = True
+                    score = (m & bs).sum() / max((m | bs).sum(), 1)
+                    if score > best[0]:
+                        best = (score, (sy, sx, ty0 + dy - cy * sy, tx0 + dx - cx * sx))
+    sy, sx, oy, ox = best[1]
+    # inverse map for warping: before (y, x) <- after ((y - oy) / sy, (x - ox) / sx)
+    moved = Image.fromarray(a_rgb.astype(np.uint8)).transform(
+        before.size, Image.AFFINE, (1 / sx, 0, -ox / sx, 0, 1 / sy, -oy / sy), Image.BILINEAR, fillcolor=(128, 128, 128))
+    return moved, best[0], (sy, sx)
+
+
+def change_mask(before, after, band=5, near=30):
+    """Where the outfit is in one view: what changed from the photo of the bare base body (before) to the same photo
+    with the outfit put on (after), after lining the two up (line_up). Three kinds of change (the user, Nov 25: by
+    colour and by shape):
+      colour   the mannequin is light colourless grey: darker or coloured pixels are the outfit
+      shape    outside the body's old outline, but close to it: something stands off the body (a collar)
+      surface  the fine pattern changed (seams, lace, folds): grey-on-grey clothes
+    Only on the body or within `near` pixels of it: a shadow on the floor is not the outfit."""
+    from scipy import ndimage
+    after, fit, _ = line_up(before, after)
+    a = np.asarray(after.convert("RGB")).astype(float)
+    b = np.asarray(before.convert("RGB")).astype(float)
+    body = np.abs(b - 128).max(-1) > 6
+    around = ndimage.binary_dilation(body, iterations=near)
+    figure = silhouette(after) & around
+    lum, sat = a.mean(-1), a.max(-1) - a.min(-1)
+    mannequin = np.median(b.mean(-1)[body])
+    colour = ((lum < mannequin * 0.62) | (sat > 40)) & ndimage.binary_dilation(body, iterations=band)
+    shape = figure & ~ndimage.binary_dilation(body, iterations=band) & (lum < mannequin * 0.8)
+    edges = lambda x: np.hypot(ndimage.sobel(x.mean(-1), 0), ndimage.sobel(x.mean(-1), 1))
+    surface = (ndimage.uniform_filter(np.abs(edges(a) - edges(b)), 9) > 18) & ndimage.binary_erosion(body, iterations=band)
+    change = (colour | shape | surface) & figure
+    change = ndimage.binary_opening(change, iterations=2)
+    change = ndimage.binary_closing(change, iterations=4)  # lace: the mannequin shows through its holes
+    lab, k = ndimage.label(change)
+    if k:
+        sizes = ndimage.sum(change, lab, range(1, k + 1))
+        change = np.isin(lab, 1 + np.nonzero(sizes > 0.01 * sizes.max())[0])
+    return ndimage.binary_fill_holes(change), after, fit
+
+
+def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, near=1.5):
+    """The mask VoxHammer uses, on its own grid: TRELLIS.2's 64^3 voxels around the model, placed exactly as
+    inpaint.py places the model (Placement). Each view votes only for the voxels it can see (on the body's surface
+    and in front of it, by the photo's depth): yes when the voxel falls on the outfit's 2D mask there. A voxel is in
+    the mask when at least `share` of the views that see it say yes. (Asking every view, also those where the voxel
+    is hidden, left out the bottom and the crotch: from the front they lie behind the thighs, Nov 25.) Then the
+    inside is filled: a solid, the outfit and the body under it. Returns the voxel centres (model coordinates),
+    their grid indices and the cube scale."""
+    from scipy import ndimage
+    sys.path.insert(0, os.path.join(HERE, "..", "inpainting"))
+    from inpaint import Placement, load_model
+    place = Placement(load_model(model_path).vertices)
+    idx = np.stack(np.meshgrid(*[np.arange(grid)] * 3, indexing="ij"), -1).reshape(-1, 3)
+    cube = (idx + 0.5) / grid - 0.5  # cube: x, -z, y + lift (Z up)
+    model = np.stack([cube[:, 0], cube[:, 2] - place.lift, -cube[:, 1]], 1) / place.scale + place.center
+    size = masks[0].shape[0]
+    _, maps = photograph(model_path, views, size=size)
+    depths = photograph.depths
+    voxel_px = size * 0.92 / grid  # about how wide a voxel is in these pictures
+    voxel_depth = 2 * 0.92 / grid  # and how deep, in the photos' depth units
+    yes = np.zeros(len(model), int)
+    seen = np.zeros(len(model), int)
+    for m, f, d in zip(masks, maps, depths):
+        m = ndimage.binary_dilation(m, iterations=max(1, int(voxel_px / 2)))
+        q = f(model)
+        xy = np.round(q[:, :2]).astype(int)
+        ok = (xy[:, 0] >= 0) & (xy[:, 0] < size) & (xy[:, 1] >= 0) & (xy[:, 1] < size)
+        # the nearest surface around the voxel's spot (a voxel covers several pixels): its smallest depth there
+        dmin = ndimage.minimum_filter(np.where(np.isfinite(d), d, 1e9), size=int(voxel_px) | 1)
+        visible = np.zeros(len(model), bool)
+        # on the surface this camera sees: at its depth (within a voxel or so), not in the empty space in front of it
+        # (counting the space in front too gave whole rays of red in front of every view)
+        visible[ok] = np.abs(q[ok, 2] - dmin[xy[ok, 1], xy[ok, 0]]) <= near * voxel_depth
+        hit = np.zeros(len(model), bool)
+        hit[ok] = m[xy[ok, 1], xy[ok, 0]]
+        seen += visible
+        yes += visible & hit
+    surface = (seen >= 3) & (yes >= share * np.maximum(seen, 1))
+    g = np.zeros((grid,) * 3, bool)
+    g[tuple(idx[surface].T)] = True
+    g = ndimage.binary_closing(g, iterations=1)
+    g = ndimage.binary_fill_holes(g)  # solid: the body under the outfit too
+    lab, k = ndimage.label(g)  # one piece: loose specks (a strip along a leg in two or three views) fall away
+    if k > 1:
+        g = lab == 1 + np.argmax(ndimage.sum(g, lab, range(1, k + 1)))
+    keep = g[tuple(idx.T)]
+    return model[keep], idx[keep], place.scale
 
 
 if __name__ == "__main__":
