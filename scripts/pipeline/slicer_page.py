@@ -566,6 +566,9 @@ class Page(BaseHTTPRequestHandler):
         try:
             if address.path == "/":
                 return self.send(open(PAGE, "rb").read(), "text/html; charset=utf-8", extra=[("Cache-Control", "no-store")])
+            if address.path == "/api/pipeline":  # developer mode: the pipeline as nodes (pipeline_graph.py)
+                import pipeline_graph
+                return self.answer(pipeline_graph.graph())
             if address.path == "/api/projects":
                 return self.answer(projects())
             if address.path == "/api/project":

@@ -122,6 +122,26 @@
   #onebyone.show { display:flex; }
   #onebyone span { min-width:140px; text-align:center; color:var(--sand); font-weight:600; }
   #modes { top:56px; }
+  /* developer mode: the pipeline as nodes */
+  #dev { position:fixed; inset:52px 0 0 0; background:var(--ink); z-index:8; display:flex; flex-direction:column; }
+  #dev[hidden] { display:none; }
+  .devbar { display:flex; gap:10px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); }
+  .devbar .grow { flex:1; }
+  #devgraph { flex:1; overflow:auto; padding:24px 16px; display:flex; flex-wrap:wrap; gap:34px 46px; align-content:flex-start; }
+  .gnode { position:relative; width:230px; background:var(--raised); border:1px solid var(--line); border-radius:10px;
+           cursor:pointer; box-shadow:0 2px 0 #0006; }
+  .gnode:hover, .gnode.sel { border-color:var(--sand); }
+  .gnode .head { background:#3a2d14; border-radius:10px 10px 0 0; padding:6px 10px; font:600 13px Inter; color:var(--sand);
+                 display:flex; justify-content:space-between; gap:8px; }
+  .gnode .head .n { color:var(--dim); font-weight:500; }
+  .gnode .body { padding:8px 10px; font-size:12px; line-height:1.4; }
+  .gnode .body code { color:var(--text); font-size:11.5px; overflow-wrap:anywhere; }
+  .gnode .sock { position:absolute; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--ok); }
+  .gnode .sock.in { left:-6px; } .gnode .sock.out { right:-6px; }
+  .gnode:not(:last-child)::after { content:"→"; position:absolute; right:-36px; top:50%; margin-top:-11px; color:var(--dim); font-size:18px; }
+  .gnode.group { width:300px; border-width:2px; }
+  .gnode .missing { color:var(--bad); }
+  #devinfo { border-top:1px solid var(--line); padding:12px 16px; min-height:92px; white-space:pre-wrap; }
   @media (max-width:820px) { main, main.swapped { flex-direction:column; } #divider { flex:0 0 10px; cursor:row-resize; } .half { flex:1 1 50%; } #slicer { border:0; border-bottom:1px solid var(--line); } .msg { max-width:96%; } }
 </style>
 </head>
@@ -134,6 +154,7 @@
   <span id="status" class="muted"></span>
   <span class="grow"></span>
   <button id="swap" title="Swap the two halves">⇄ Swap halves</button>
+  <button id="devbtn" title="Developer mode: the pipeline as nodes, each with its script and last change">Dev</button>
 </header>
 <main id="main">
   <section class="half" id="slicer" aria-label="The Slicer chat">
@@ -167,6 +188,12 @@
   </section>
 </main>
 <div id="zoom"><img alt=""></div>
+<section id="dev" aria-label="Developer mode" hidden>
+  <div class="devbar"><b id="devtitle">Developer mode: the pipeline</b><span class="muted" id="devhint"></span>
+    <span class="grow"></span><button id="devback" hidden>◀ Up</button><button id="devclose">Close</button></div>
+  <div id="devgraph"></div>
+  <div id="devinfo" class="muted">Click a node.</div>
+</section>
 <dialog id="delbox">
   <form method="dialog" id="delform">
     <h3>Delete</h3>
@@ -232,6 +259,46 @@ $("#chatfull").onclick = () => full("chat");
 $("#viewfull").onclick = () => full("view");
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && (main.classList.contains("full-chat") || main.classList.contains("full-view"))) {
   main.classList.remove("full-chat", "full-view"); $("#chatfull").textContent = $("#viewfull").textContent = "⛶ Full screen"; setTimeout(resize, 50); } });
+
+// ---- developer mode: the pipeline as nodes (the same graph as Blender's outputs/pipeline_nodes.blend)
+let devData = null, devGroup = null;
+async function devOpen() {
+  $("#dev").hidden = false;
+  try { devData = await (await fetch("api/pipeline")).json(); } catch (e) { $("#devgraph").textContent = "Could not load the pipeline: " + e; return; }
+  devShow(null);
+}
+function devNode(title, n, lines, cls, onclick) {
+  const el = h("div", { class: "gnode " + cls, tabindex: "0" },
+    h("span", { class: "sock in" }), h("span", { class: "sock out" }),
+    h("div", { class: "head" }, h("span", {}, title), h("span", { class: "n" }, n)),
+    h("div", { class: "body" }, ...lines));
+  el.onclick = onclick; el.onkeydown = e => { if (e.key === "Enter") onclick(); };
+  return el;
+}
+function devShow(group) {
+  devGroup = group; const g = $("#devgraph"); g.replaceChildren();
+  $("#devback").hidden = !group;
+  if (!group) {
+    $("#devtitle").textContent = "Developer mode: the pipeline"; $("#devhint").textContent = "Click a node to open its pipeline.";
+    for (const gr of devData) g.append(devNode(gr.name, `${gr.steps.length} nodes`,
+      [h("div", {}, gr.description), h("div", { class: "muted" }, "last change " + gr.modified)], "group", () => devShow(gr)));
+    $("#devinfo").textContent = "Click a node.";
+    return;
+  }
+  $("#devtitle").textContent = group.name; $("#devhint").textContent = "Its pipeline, in the order it runs. Click a node for its details.";
+  group.steps.forEach((s, k) => {
+    const el = devNode(s.name, String(k + 1).padStart(2, "0"),
+      [h("code", {}, s.script.split("/").pop()), h("div", { class: s.exists ? "muted" : "missing" }, s.exists ? "changed " + s.modified : "file missing")], "", () => {
+        for (const o of g.querySelectorAll(".gnode")) o.classList.toggle("sel", o === el);
+        $("#devinfo").textContent = `${String(k + 1).padStart(2, "0")} ${s.name}\nscript: ${s.script.split("/").pop()}   call: ${s.call}\naddress: ${s.address}\nlast change: ${s.modified}\n\n${s.description}`;
+      });
+    g.append(el);
+  });
+  $("#devinfo").textContent = "Click a node.";
+}
+$("#devbtn").onclick = () => $("#dev").hidden ? devOpen() : ($("#dev").hidden = true);
+$("#devclose").onclick = () => { $("#dev").hidden = true; };
+$("#devback").onclick = () => devShow(null);
 
 // ---- the 3D environment
 const view = $("#view");
