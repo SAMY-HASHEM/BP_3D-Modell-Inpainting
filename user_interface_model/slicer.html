@@ -46,6 +46,8 @@
   .pics { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
   .pics figure { margin:0; flex:1 1 160px; max-width:260px; }
   .pics img { width:100%; border-radius:8px; background:var(--deep); display:block; cursor:zoom-in; }
+  .pics.row3 { flex-wrap:nowrap; }
+  .pics.row3 figure { flex:1 1 0; min-width:0; }
   .pics figcaption { font-size:11.5px; color:var(--dim); margin-top:2px; }
   .pics figcaption.tag { color:var(--sand); font-weight:600; cursor:pointer; }
   .pics figcaption.tag:hover { text-decoration:underline; }
@@ -345,7 +347,7 @@ function message(m, st, last) {
   if ((m.image === "source" || m.image === "sources") && (st.source_urls || []).length)
     el.append(h("div", { class: "pics" }, ...st.source_urls.map((u, i) => u ? pic(u, `#${i + 1}`) : null).filter(Boolean)));
   if (m.sources && (st.source_urls || []).length)
-    el.append(h("div", { class: "pics" }, ...m.sources.filter(i => st.source_urls[i]).map(i => pic(st.source_urls[i], `#${i + 1}`))));
+    el.append(h("div", { class: m.views ? "pics row3" : "pics" }, ...m.sources.filter(i => st.source_urls[i]).map((i, k) => pic(st.source_urls[i], `#${i + 1}` + (m.views ? " · " + m.views[k] : "")))));
   if (m.images) el.append(h("div", { class: "pics" }, ...m.images.map((u, i) => pic(u, (m.sources ? ["grey", "back", "back, grey"] : ["coloured", "grey", "back", "back, grey"])[i] || ""))));
   const part = m.part && st.parts[m.part];
   if (m.kind === "step" && part && last) el.append(promptEditor(part));
