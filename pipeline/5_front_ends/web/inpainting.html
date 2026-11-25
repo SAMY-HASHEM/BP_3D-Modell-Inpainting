@@ -439,11 +439,25 @@ function fit() {
 $("#fit").onclick = fit;
 $("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; $("#layout").textContent = sideBySide ? "Side by side" : "Assembled"; arrange(); fit(); };
 
-function show3d(part) {  // a part's model: loaded once per new file (its address has the file's time)
+let shown = 0;  // which project the 3D view shows: goes up at every switch, so a load still under way for the old project is thrown away
+function clear3d() {  // the 3D view empty: every model, the skeleton, the move tool, one by one
+  shown++;
+  if (typeof gizmo !== "undefined") gizmo.detach(); selected = null; $("#modes").classList.remove("show");
+  for (const id in loaded) { const o = loaded[id].object; parts.remove(o);
+    o.traverse(m => { if (m.isMesh) { m.geometry?.dispose(); for (const mat of [].concat(m.material)) { for (const k in mat) mat[k]?.isTexture && mat[k].dispose(); mat.dispose?.(); } } });
+    delete loaded[id]; }
+  parts.clear();
+  for (const b of boneViews.splice(0)) { scene.remove(b.helper); for (const s of b.balls) scene.remove(s); }
+  oneAt = null; $("#onebyone").classList.remove("show"); $("#one").classList.remove("on");
+  legend(); arrange(); seen = -1; lastKey = "";
+}
+function show3d(part, epoch = shown) {  // a part's model: loaded once per new file (its address has the file's time)
+  if (epoch !== shown) return;
   const url = part.files.model, have = loaded[part.id];
   if (!url) { if (have) { parts.remove(have.object); delete loaded[part.id]; arrange(); } return; }
   if (have && have.url === url) { if (JSON.stringify(have.place) !== JSON.stringify(part.place)) { have.place = part.place; arrange(); } return; }
   loader.load(url, g => {
+    if (epoch !== shown || loaded[part.id] !== have) return;  // another project by now, or a newer file came first
     if (have) parts.remove(have.object);
     loaded[part.id] = { url, object: g.scene, home: g.scene.position.clone(), on: have ? have.on : true, name: part.name,
                         place: part.place, manual: part.manual || null, opacity: have ? have.opacity : 1 };
@@ -640,11 +654,13 @@ $("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shift
 async function refresh() {
   if (!current) return;
   try {
-    const st = await api("api/chat?name=" + encodeURIComponent(current));
+    const asked = current, epoch = shown;
+    const st = await api("api/chat?name=" + encodeURIComponent(asked));
+    if (asked !== current || epoch !== shown) return;  // the project was switched while this answer was on its way
     const key = JSON.stringify([st.messages.length, st.waiting, st.thinking, Object.values(st.parts).map(p => p.files)]);
     const typing = document.activeElement?.closest?.(".prompt");
     if (key !== lastKey && !typing) { drawChat(st); lastKey = key; }
-    for (const part of Object.values(st.parts)) show3d(part);
+    for (const part of Object.values(st.parts)) show3d(part, epoch);
     const made = Object.values(st.parts).filter(p => p.status === "made").length;
     $("#status").textContent = `${made} of ${Object.keys(st.parts).length} parts in 3D`; $("#status").className = "muted";
   } catch (e) { $("#status").textContent = e.message; $("#status").className = "error"; }
@@ -690,11 +706,10 @@ async function start(again) {
     const sel = $("#project"); sel.replaceChildren(...names.map(n => h("option", { value: n }, n)));
     current = names.includes(store.get("inpainting.project")) ? store.get("inpainting.project") : names[0] || null;
     if (current) sel.value = current;
-    sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); for (const id in loaded) parts.remove(loaded[id].object);
-                           for (const id in loaded) delete loaded[id]; legend(); arrange(); seen = -1; lastKey = ""; refresh(); };
+    sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); clear3d(); $("#messages").replaceChildren(); refresh(); };
     if (!current) $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: playground/outputs/inpainting/<name>/inpainting.json"));
   } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python pipeline/5_front_ends/scripts/inpainting_page.py")); }
-  if (again) { for (const id in loaded) { parts.remove(loaded[id].object); delete loaded[id]; } legend(); arrange(); seen = -1; lastKey = ""; }
+  if (again) clear3d();
   refresh(); if (!ticking) { ticking = true; setInterval(refresh, 2000); }
 }
 resize(); start();
