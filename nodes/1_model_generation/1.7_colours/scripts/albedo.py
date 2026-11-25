@@ -7,7 +7,7 @@ viewer) then adds its own light; the model only keeps how its surface reflects.
 colour / blur(clay brightness), clamped, then scaled so the overall brightness stays the picture's
 (an earlier de-light by the edit model made the skin pale and wiped the detail).
 
-usage: python slicer_albedo.py <folder> torso:1054 legs:1368 boots   (as slicer_assemble.py)   (regions from top to bottom: each is
+usage: python albedo.py <folder> torso:1054 legs:1368 boots   (as inpainting_assemble.py)   (regions from top to bottom: each is
        colour-matched to the one above on their overlap)
        reads <part>_colour.png, <part>_grey.png (+ _back), <part>_3d/shape.glb;
        writes <part>_albedo.png (+ _back) and <part>_3d/painted.glb
@@ -114,7 +114,7 @@ def paint(folder, part, least=60):
     out = f"{folder}/{part}_3d/painted.glb"
     # (TRELLIS.2 sometimes folds the surface over itself in patches: speckled dark even in grey clay,
     # whatever is painted on. Turning faces round, peeling the inner layer, painting both sides: none
-    # helped (Nov 25). Such a model is remade with another seed: see speckles() in slicer_assemble.)
+    # helped (Nov 25). Such a model is remade with another seed: see speckles() in inpainting_assemble.)
     shape = f"{folder}/{part}_3d/shape.glb"
     for _ in range(2):
         r = subprocess.run([sys.executable, os.path.basename(PAINT), os.path.abspath(shape),

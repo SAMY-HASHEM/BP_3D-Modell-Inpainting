@@ -8,10 +8,10 @@ goes to outputs/<name>/work/run.log); a flow.py started in a terminal is followe
     python nodes/5_front_ends/scripts/flow_page.py            # then open http://127.0.0.1:8777
     python nodes/5_front_ends/scripts/flow_page.py --open     # opens the browser by itself
 
-All pages are in user_interface_model/: http://127.0.0.1:8777/app is the main page (app.html: the chat, the data and the
+All pages are in nodes/5_front_ends/web/: http://127.0.0.1:8777/app is the main page (app.html: the chat, the data and the
 city that shows the run); / is the node page (old/nodes.html), /old/app the main page before it (old/app.html).
 
-For other people (e.g. on the uni server, inside the uni network): --accounts asks for a login first (user_interface_model/login.html).
+For other people (e.g. on the uni server, inside the uni network): --accounts asks for a login first (nodes/5_front_ends/web/login.html).
 The accounts are handed out with accounts.py, nobody makes one on the page. Only with --accounts may --host be
 another address than this PC's own:
 
@@ -71,7 +71,7 @@ import accounts
 import flow as flows
 import nodes_core as core
 
-UI = os.path.join(core.PROJECT, "user_interface_model")  # every page of the web site
+UI = os.path.join(core.PROJECT, "nodes", "5_front_ends", "web")  # every page of the web site
 PAGE = os.path.join(UI, "old", "nodes.html")  # the node page (GET /)
 APP = os.path.join(UI, "app.html")  # the main page (GET /app): the chat, the data, the city
 OLD_APP = os.path.join(UI, "old", "app.html")  # the main page before it (GET /old/app): data rows, the developer view

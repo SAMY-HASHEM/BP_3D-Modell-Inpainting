@@ -10,7 +10,7 @@ the base model, every part before and after, and the final model in a 3D viewer,
 
 ## Set up (once)
 ```
-ln -sfn ~/inpainting-3D/comfyui/bp_inpainting ~/ai-models/tools/ComfyUI/custom_nodes/bp_inpainting
+ln -sfn ~/inpainting-3D/nodes/5_front_ends/comfyui/bp_inpainting ~/ai-models/tools/ComfyUI/custom_nodes/bp_inpainting
 ~/ai-models/tools/ComfyUI/start.sh
 ```
 In ComfyUI: **Workflows → "BP Inpainting - pictures to model"**. (Rebuild it after changing nodes:
@@ -39,12 +39,12 @@ The 3D viewer is ComfyUI's own **Preview 3D** node (connect `model_3d`).
 - **Cancel** in ComfyUI stops the running script.
 
 ## The same nodes in Blender
-`blender/pipeline_nodes.py` is a node editor of its own in Blender ("BP Pipeline" in the node editor's tree
+`nodes/5_front_ends/blender/pipeline_nodes.py` is a node editor of its own in Blender ("BP Pipeline" in the node editor's tree
 menu). Blender's Geometry Nodes can't run outside programs (TRELLIS.2, the vision AI), so it is a separate node
-tree; only the hair node uses real Geometry Nodes. Both editors use `scripts/pipeline/nodes_core.py`, so they do
+tree; only the hair node uses real Geometry Nodes. Both editors use `nodes/5_front_ends/scripts/nodes_core.py`, so they do
 exactly the same and share one cache: a result made in ComfyUI is found in Blender and the other way round.
 ```
-ln -sfn ~/inpainting-3D/blender/pipeline_nodes.py ~/.config/blender/5.2/scripts/addons/pipeline_nodes.py
+ln -sfn ~/inpainting-3D/nodes/5_front_ends/blender/pipeline_nodes.py ~/.config/blender/5.2/scripts/addons/pipeline_nodes.py
 ```
 Blender: Edit → Preferences → Add-ons → enable **BP Pipeline Nodes**. In a node editor choose the tree type
 **BP Pipeline**, sidebar (N) → **BP** → **New pipeline**. Each node: its picture (data sheet, before / after),

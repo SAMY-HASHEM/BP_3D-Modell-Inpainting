@@ -1,4 +1,4 @@
-"""Keeps TRELLIS.2 loaded and runs inpainting jobs sent by the Blender add-on (blender/inpaint_addon.py).
+"""Keeps TRELLIS.2 loaded and runs inpainting jobs sent by the Blender add-on (nodes/5_front_ends/blender/inpaint_addon.py).
 
 Two ways to use it:
   * on this computer (default): Blender on the same PC talks to http://127.0.0.1:8765

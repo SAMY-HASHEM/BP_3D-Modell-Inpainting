@@ -1,11 +1,11 @@
-"""The Slicer's plan for any character: Qwen3-VL looks at the picture(s) and says what is there; the parts and
+"""The Inpainting page's plan for any character: Qwen3-VL looks at the picture(s) and says what is there; the parts and
 their prompts are then written from one fixed template, so every project has the same locks.
 
 Always: 00 the whole character in an A-pose, 01 the base body (the same body without its outfit and accessories, in
 a matte grey shop mannequin: what every piece is put on), then every piece Qwen3-VL finds made alone: hair, what is worn on the
 head, each piece of clothing (empty, as on an invisible mannequin), gloves, shoes, accessories, props.
 
-    python nodes/5_front_ends/scripts/slicer_plan.py outputs/slicer/<name>      # reads its sources/, writes its slicer.json
+    python nodes/5_front_ends/scripts/inpainting_plan.py outputs/inpainting/<name>      # reads its sources/, writes its inpainting.json
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -86,7 +86,7 @@ COMPLETE_TEXT = ("This picture shows {piece} cut out from a character: the parts
                  "background, soft even studio light, no shadow, no text.")
 
 EYES = ("No image model: the eyes are found on the A-pose picture, the iris colour is measured in them, and two round "
-        "eyeballs are made with a painted iris (slicer_eyes.py), sized and placed from the picture.")
+        "eyeballs are made with a painted iris (inpainting_eyes.py), sized and placed from the picture.")
 
 # the order the layers are made in, inside to outside (the user's, Nov 24): body, clothes, shoes, hands, what the
 # hands hold, the bald head, the hair with what is worn on the head, then wings and tails
@@ -183,7 +183,7 @@ def plan_from(answer, name, sources):
 def make_plan(folder, cpu=False, note="", model=None):
     from organise_pictures import ask, load, shrink
     from describe_colours import on_grey
-    plan_file = os.path.join(folder, "slicer.json")
+    plan_file = os.path.join(folder, "inpainting.json")
     old = json.load(open(plan_file)) if os.path.isfile(plan_file) else {}
     if old.get("sources") and len(old["sources"]) > 4:
         print(f"{len(old['sources'])} pictures: Qwen3-VL sees the first 4", flush=True)
@@ -204,7 +204,7 @@ def make_plan(folder, cpu=False, note="", model=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("folder", help="outputs/slicer/<name> with its pictures in sources/")
+    p.add_argument("folder", help="outputs/inpainting/<name> with its pictures in sources/")
     p.add_argument("--cpu", action="store_true")
     p.add_argument("--note", default="", help="what the user wrote with the pictures")
     a = p.parse_args()

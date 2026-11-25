@@ -1,4 +1,4 @@
-"""The Slicer's pictures: an edit asked for in words, made locally like Gemini does it.
+"""The Inpainting page's pictures: an edit asked for in words, made locally like Gemini does it.
 
 1. the picture goes on a square plain grey canvas (the model keeps the canvas: room for straight arms and legs);
 2. Qwen-Image-Edit 2511 (ComfyUI, picture_from_prompt.py next to this file) paints the instruction, always on a plain
@@ -6,7 +6,7 @@
 3. BiRefNet (RMBG-2.0) cuts the figure out for real: a transparent PNG, and the same on flat #808080;
 4. both brought to 2048 x 2048 (the locked size) by Real-ESRGAN x4 (upscale).
 
-The instruction is written by Qwen3-VL from what you typed (slicer_worker.py): the edit model follows long, exact
+The instruction is written by Qwen3-VL from what you typed (inpainting_worker.py): the edit model follows long, exact
 sentences much better than a short wish (Lou, Nov 24: "make only the character in pose A with no background" kept her
 pose and the gun and painted a checkerboard; the exact instruction gave her standing, without the gun, on grey).
 """

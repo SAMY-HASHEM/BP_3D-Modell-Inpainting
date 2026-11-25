@@ -1,7 +1,7 @@
 """Node 2.4 marking: where the object is in one view: marked flat green by the picture model (light and shadow
 cannot pass for it), or the change from before to after.
 
-(Split out of the Slicer's slicer_steps.py, Nov 25.)
+(Split out of the Inpainting page's picture_steps.py, Nov 25.)
 """
 import os
 import sys
@@ -14,7 +14,7 @@ import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.p
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
 import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 HERE = os.path.dirname(os.path.realpath(__file__))
-import slicer_page as page  # noqa: E402  (the project's chat and pictures)
+import inpainting_page as page  # noqa: E402  (the project's chat and pictures)
 from line_up import line_up  # noqa: E402
 from picture_steps import silhouette  # noqa: E402
 
@@ -63,7 +63,7 @@ def marked(after, thing):
     """The outfit marked by the picture model itself: the after picture with the outfit painted flat green.
     Light and shadow cannot pass for the outfit then (by brightness they could: the picture model shades the far
     side of a leg nearly black, as dark as black cloth; Nov 25)."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     return sp.edit(after, GREEN.format(thing=thing), seed=1).resize(after.size)
 
 

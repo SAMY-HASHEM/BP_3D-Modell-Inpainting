@@ -1,6 +1,6 @@
 """What every pipeline node does: which commands it runs, in which folder, with which result files.
 
-Shared by both node editors, ComfyUI (comfyui/bp_inpainting) and Blender (blender/pipeline_nodes.py), so a
+Shared by both node editors, ComfyUI (nodes/5_front_ends/comfyui/bp_inpainting) and Blender (nodes/5_front_ends/blender/pipeline_nodes.py), so a
 node does exactly the same in both. Only Python's standard library is used, so it also loads inside Blender
 and inside ComfyUI's own Python. The commands themselves run in the project environment (activate.sh).
 

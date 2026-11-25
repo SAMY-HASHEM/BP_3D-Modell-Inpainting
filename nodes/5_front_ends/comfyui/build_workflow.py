@@ -201,7 +201,7 @@ def main():
     info = json.load(urllib.request.urlopen(f"{args.url}/object_info"))
     missing = [c for c in ("BP_Pictures", "BP_Sort", "BP_BaseModel", "BP_RefinePart") if c not in info]
     if missing:
-        raise SystemExit(f"ComfyUI doesn't know {missing}: is comfyui/bp_inpainting linked into custom_nodes?")
+        raise SystemExit(f"ComfyUI doesn't know {missing}: is nodes/5_front_ends/comfyui/bp_inpainting linked into custom_nodes?")
     layout()
     workflow, api = build(info)
     out = os.path.join(HERE, "workflows", "BP Inpainting - pictures to model.json")

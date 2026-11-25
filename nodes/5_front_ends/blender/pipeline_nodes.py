@@ -4,7 +4,7 @@ A node tree of its own ("BP Pipeline", in the node editor's tree menu), with the
 
     Pictures -> Sort (data sheet) -> Base model -> Refine part (x N) -> Combine -> Hair -> Show in scene
 
-What each node does is in scripts/pipeline/nodes_core.py, shared with ComfyUI (comfyui/bp_inpainting), so
+What each node does is in nodes/5_front_ends/scripts/nodes_core.py, shared with ComfyUI (nodes/5_front_ends/comfyui/bp_inpainting), so
 both do exactly the same. Blender's Geometry Nodes can't run outside programs (TRELLIS.2, the vision AI), so
 this is its own node editor; only the hair node uses real Geometry Nodes. Every node shows its picture
 (data sheet, before / after) and can put its model into the scene. Run = every node up to the selected one,
@@ -42,14 +42,16 @@ PROJECT_NOTE = os.path.expanduser("~/.config/inpainting3d/project_path")  # writ
 def find_project():
     """The project folder: next to this file when it is linked (Linux), or as noted by `cloud.py device` (on
     Windows "Install from Disk" copies this file away from the project), or a usual place."""
-    here = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+    here = os.path.dirname(os.path.realpath(__file__))  # the add-on inside the project: up to activate.sh
+    while here != os.path.dirname(here) and not os.path.exists(os.path.join(here, "activate.sh")):
+        here = os.path.dirname(here)
     candidates = [here]
     if os.path.isfile(PROJECT_NOTE):
         candidates.append(open(PROJECT_NOTE).read().strip())
     home = os.path.expanduser("~")
     candidates += [os.path.join(home, n) for n in ("inpainting-3D", "BP_3D-Modell-Inpainting", "bp_samy_hashem")]
     for path in candidates:
-        if os.path.isfile(os.path.join(path, "scripts", "pipeline", "nodes_core.py")):
+        if os.path.isfile(os.path.join(path, "nodes", "5_front_ends", "scripts", "nodes_core.py")):
             return path
     return None
 
@@ -74,7 +76,7 @@ def use_project():
     global PROJECT, core, CAN_RUN
     PROJECT = find_project()
     if PROJECT:
-        core = load_module("bp_nodes_core", os.path.join(PROJECT, "scripts", "pipeline", "nodes_core.py"))  # standard library only
+        core = load_module("bp_nodes_core", os.path.join(PROJECT, "nodes", "5_front_ends", "scripts", "nodes_core.py"))  # standard library only
     # the nodes run here only where the project's environment is (Linux, with conda); else through the server
     CAN_RUN = bool(PROJECT) and os.name != "nt" and os.path.isdir(os.path.join(PROJECT, "conda", "envs"))
 

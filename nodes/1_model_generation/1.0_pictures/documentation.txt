@@ -28,14 +28,14 @@ What happens inside, in order
 5. stop() frees the GPU (ComfyUI stopped, BiRefNet dropped): one model on the GPU at a time.
 
 Also here (used by other nodes): cut_out (BiRefNet: the figure alone, transparent), upscale, content_box, and the
-older Slicer helpers (cut, redo, piece, fill, back, skin_tone, tint, same_tone).
+older Inpainting helpers (cut, redo, piece, fill, back, skin_tone, tint, same_tone).
 
 
 What is inside
 --------------
 scripts/
   picture_generation.py    the node's entry: generate(picture, command, reference, seed)
-  slicer_pictures.py       the work: edit, cut_out, upscale, stop (and the older Slicer helpers)
+  picture_tools.py       the work: edit, cut_out, upscale, stop (and the older Inpainting helpers)
   picture_from_prompt.py   ComfyUI: start, upload, the Qwen-Image-Edit workflow (comfy_edit), wait for the picture
   comfyui_paths.yaml       where ComfyUI finds this node's models (base_path ../model/comfyui/)
 

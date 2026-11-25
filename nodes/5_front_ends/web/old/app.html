@@ -921,7 +921,7 @@ function facts(n) {
   if (n.hand) rows.push(["Placed", n.hand.by_hand ? "by hand" : "measured"],
     ["Part", `left ${n.hand.part[0]}, top ${n.hand.part[1]}, ${n.hand.part[2]} × ${n.hand.part[3]} px`],
     ["3D area", `${n.hand.cubes.edit} cubes empty room, ${n.hand.cubes.delete} old surface, ${n.hand.cubes.keep} kept`]);
-  // Blender: a model opens in a new Blender window; there the Inpaint add-on (blender/inpaint_addon.py) goes on with it
+  // Blender: a model opens in a new Blender window; there the Inpaint add-on (nodes/5_front_ends/blender/inpaint_addon.py) goes on with it
   const blender = path => h("button", { class: "btn small", title: "A new Blender window with only this model; the Inpaint add-on works on it there",
     onclick: async event => { event.target.disabled = true; try { await send("/api/blender", { model: path }); } catch (error) { problem(error.message); } setTimeout(() => { event.target.disabled = false; }, 4000); } }, "Open in Blender");
   if (n.model) rows.push(["Model", h("span", { class: "path" }, n.model), " ", blender(n.model)]);

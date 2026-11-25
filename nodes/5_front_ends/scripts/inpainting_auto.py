@@ -1,4 +1,4 @@
-"""The Slicer on its own, every step in a row, the way the user led it by hand on the gunner (Nov 25): each step's
+"""The Inpainting page on its own, every step in a row, the way the user led it by hand on the gunner (Nov 25): each step's
 pictures and models go into the project's chat on the page as it goes.
 
   1 A-pose        front and back (and the side), without light, the back keeping the front's pose
@@ -12,10 +12,10 @@ pictures and models go into the project's chat on the page as it goes.
                   neck), objects standing off the body get a free zone of empty space to grow into; a masked place that
                   did not really change is made again with another seed (the user's rule)
 
-    python nodes/5_front_ends/scripts/slicer_auto.py <project> <character.json>
+    python nodes/5_front_ends/scripts/inpainting_auto.py <project> <character.json>
 
 character.json: {"pictures": [front, back, three-quarter...], "objects": [{"name", "thing", "sections",
-"free" or "keep": true, "room"}...]} (sections: slicer_steps.SEGMENTS names, "thighs<0.2" for the first fifth).
+"free" or "keep": true, "room"}...]} (sections: picture_steps.SEGMENTS names, "thighs<0.2" for the first fifth).
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -35,7 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "inpainting"))
 import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
-import slicer_page as page  # noqa: E402
+import inpainting_page as page  # noqa: E402
 import mask_file, picture_steps, views12, voxel_mask  # noqa: E402  (the nodes' steps)
 
 PROJECT = page.PROJECT
@@ -74,7 +74,7 @@ def object_reference(name, points, obj, margin=0.25):
 
 def say(name, text, pictures=(), views=None):
     idx = [page.add_made(name, p) for p in pictures]
-    page.slicer_says(name, text, sources=idx or None, views=views)
+    page.inpainting_says(name, text, sources=idx or None, views=views)
     print(time.strftime("%H:%M"), text, flush=True)
 
 
@@ -106,7 +106,7 @@ def base_3d(name):
 
 def inject(name, current, obj, k, reference, seed):
     """One object into the current model by VoxHammer. Returns the new model's path and (voxels, new ones)."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     folder = os.path.join(page.ROOT, name, "objects", f"{k:02d}_{obj['name']}")
     os.makedirs(folder, exist_ok=True)
     before = views12.photograph(current, views=[(0, 0)])[0][0]
