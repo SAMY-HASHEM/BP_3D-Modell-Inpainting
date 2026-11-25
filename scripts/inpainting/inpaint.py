@@ -273,7 +273,7 @@ def mixed_cond(cond, source_cond, picture_mask, resolution, patch=16):
 
 
 def inpaint(pipeline, model_path, picture_path, points, out, grow=2, seed=42, steps=generate.DEFAULT_STEPS, report=print,
-            method="repaint", source_path=None, start="inverted", soft=0, picture_mask_path=None, swap=True,
+            method="repaint", source_path=None, start="inverted", soft=0, free=0, picture_mask_path=None, swap=True,
             solver="midpoint", inject=1.0, room=0.0, more_pictures=(), main_role="both", mode="stochastic", texture_guidance=None, faces=1_000_000, keep_shape=False, keep_structure=False,
             split_sheet=True, more_edits=(), loose=1.0):
     """Regenerates the area around `points` (model coordinates; none = only rebuild) and writes `out`.
@@ -397,7 +397,17 @@ def inpaint(pipeline, model_path, picture_path, points, out, grow=2, seed=42, st
         flow = all_pictures(pipeline.models["sparse_structure_flow_model"], shape_rows)
         noise = torch.randn(1, flow.in_channels, flow.resolution, flow.resolution, flow.resolution, device=device)
         cell = GRID // flow.resolution
-        cell_mask = F.max_pool3d(mask[None, None].float(), cell, cell)[0, 0] > 0
+        # free: empty space within `free` voxels around the mask where the new part may also grow (a jacket stands off
+        # the body, the user, Nov 25: "it can be outside it a bit, and not noise any other voxel around"): those cells'
+        # structure is made new too, but only voxels that were empty and connect to the new part are taken from it;
+        # everything that exists outside the mask stays exactly as it was
+        old_occupied = occupied[0, 0] > 0
+        free_zone = None
+        if free > 0:
+            grown = F.max_pool3d(mask[None, None].float(), 2 * free + 1, 1, free)[0, 0] > 0
+            free_zone = grown & ~mask & ~old_occupied
+            report(f"    free zone: {int(free_zone.sum()):,} empty voxels around the mask where the new part may grow")
+        cell_mask = F.max_pool3d((mask if free_zone is None else mask | free_zone)[None, None].float(), cell, cell)[0, 0] > 0
         if keep_shape or keep_structure:
             report("    the structure stays the model's own")
             z = None
@@ -419,7 +429,16 @@ def inpaint(pipeline, model_path, picture_path, points, out, grow=2, seed=42, st
                 new_occupied = decoder(z)[0, 0] > 0
             if loose < 1:
                 new_occupied = without_loose_pieces(new_occupied, mask, loose, report)
-            occupied = torch.where(mask, new_occupied, occupied[0, 0] > 0)
+            occupied = torch.where(mask, new_occupied, old_occupied)
+            if free_zone is not None:  # new voxels in the free zone, only those connected to the new part
+                take = free_zone & new_occupied
+                reach = mask & new_occupied
+                for _ in range(free + 1):
+                    reach = (F.max_pool3d(reach[None, None].float(), 3, 1, 1)[0, 0] > 0) & (reach | take)
+                take &= reach
+                report(f"    {int(take.sum()):,} new voxels grew outside the mask (into empty space only)")
+                occupied = occupied | take
+                mask = mask | take  # they are new: the shape and colour stages generate them
         coords = torch.argwhere(occupied).int()
         coords = torch.cat([torch.zeros_like(coords[:, :1]), coords], 1)
         inside = mask[coords[:, 1].long(), coords[:, 2].long(), coords[:, 3].long()]
@@ -636,6 +655,8 @@ def main():
     parser.add_argument("--source", help="inversion: a picture of the original model (default: the picture)")
     parser.add_argument("--start", choices=["inverted", "random"], default="inverted",
                         help="inversion: where the area's structure starts (the original's noise or new noise)")
+    parser.add_argument("--free", type=int, default=0, help="the new part may also grow this many voxels (of 64) out of "
+                                                           "the mask into empty space; nothing that exists there changes")
     parser.add_argument("--soft", type=int, default=0, help="inversion: soft edge in voxels (default 0: hard)")
     parser.add_argument("--room", type=float, default=0.0,
                         help="share of the cube kept free above the model, for new parts on top (e.g. 0.2)")
@@ -656,7 +677,7 @@ def main():
         points.append(box_points(np.array(args.box), size))
     out = args.out or os.path.splitext(args.model)[0] + f"_inpaint_seed{args.seed}.glb"
     inpaint(pipeline, args.model, args.picture, np.concatenate(points), out, args.grow, args.seed, args.steps,
-            method=args.method, source_path=args.source, start=args.start, soft=args.soft, room=args.room,
+            method=args.method, source_path=args.source, start=args.start, soft=args.soft, free=args.free, room=args.room,
             keep_structure=args.keep_structure, texture_guidance=args.texture_guidance)
     print(out)
 
