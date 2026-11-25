@@ -623,6 +623,8 @@ def main():
     parser.add_argument("model", help="the model to change (.glb with one textured mesh)")
     parser.add_argument("picture", help="picture that guides the new area (usually the model's own picture)")
     parser.add_argument("--select", help="mesh of the faces to regenerate, in the model's coordinates")
+    parser.add_argument("--points", help="a .npy of points (N, 3) in the model's coordinates: every voxel with a point "
+                                         "in it is regenerated (a solid mask: the outfit and what is under it)")
     parser.add_argument("--box", type=float, nargs=6, metavar=("X0", "Y0", "Z0", "X1", "Y1", "Z1"),
                         help="regenerate everything inside this box (model coordinates)")
     parser.add_argument("--grow", type=int, default=2, help="grow the mask by this many voxels of 64 (default 2)")
@@ -647,6 +649,8 @@ def main():
     if args.select:
         selected = trimesh.load(args.select, force="mesh")
         points += [selected.vertices, trimesh.sample.sample_surface(selected, 200000, seed=0)[0]]
+    if args.points:
+        points.append(np.load(args.points))
     if args.box:
         size = np.ptp(load_model(args.model).vertices, 0).max()
         points.append(box_points(np.array(args.box), size))
