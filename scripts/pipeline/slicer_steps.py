@@ -285,6 +285,32 @@ def trim(name, picture, view, neck=True, hands=True, below=None):
     return Image.fromarray(a)
 
 
+def worn_only(dressed, base, grow=3):
+    """What was put on the grey base body, alone: the dressed picture minus the bare base picture (same frame, the
+    mannequin plain grey), so no head, hands or legs come with it (the user: they would confuse the 3D, Nov 25).
+    A pixel is the garment where it differs clearly from the base; small specks dropped, holes in it closed."""
+    from scipy import ndimage
+    a = np.asarray(dressed.convert("RGB")).astype(int)
+    b = np.asarray(base.convert("RGB").resize(dressed.size)).astype(int)
+    diff = np.abs(a - b).max(-1) > 38
+    # the edit model moves the mannequin a little, so its edges differ too: the garment must also not look like the
+    # mannequin (light, colourless grey): darker than it, or coloured (a gold zip)
+    lum, sat = a.mean(-1), a.max(-1) - a.min(-1)
+    mannequin = np.median(lum[np.abs(b - 128).max(-1) > 14])
+    diff &= (lum < mannequin - 45) | (sat > 40)
+    diff = ndimage.binary_closing(diff, iterations=4)  # lace: the mannequin shows through its holes
+    diff = ndimage.binary_opening(diff, iterations=2)
+    diff = ndimage.binary_closing(diff, iterations=grow)
+    lab, n = ndimage.label(diff)
+    if n:
+        sizes = ndimage.sum(diff, lab, range(1, n + 1))
+        diff = np.isin(lab, 1 + np.nonzero(sizes > 0.02 * sizes.max())[0])
+    diff = ndimage.binary_fill_holes(diff)
+    out = dressed.convert("RGBA")
+    out.putalpha(Image.fromarray((diff * 255).astype(np.uint8)))
+    return out
+
+
 if __name__ == "__main__":
     cmd, name = sys.argv[1], sys.argv[2]
     if cmd == "new":
