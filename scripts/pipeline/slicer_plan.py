@@ -7,6 +7,9 @@ head, each piece of clothing (empty, as on an invisible mannequin), gloves, shoe
 
     python scripts/pipeline/slicer_plan.py outputs/slicer/<name>      # reads its sources/, writes its slicer.json
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import json
 import os
@@ -16,7 +19,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "generation"))
 import _paths  # noqa: F401,E402
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT, "local_ai_models"))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 

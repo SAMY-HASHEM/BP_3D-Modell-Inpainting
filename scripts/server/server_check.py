@@ -7,6 +7,9 @@ for a part from words, the mask AI and the skeleton model. This lists each of th
 
     python scripts/server/server_check.py --out some_folder        # prints the list, writes check.json and check.zip
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import json
 import os
@@ -16,7 +19,7 @@ import sys
 import urllib.request
 import zipfile
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 
 
 def run(*command, timeout=60):

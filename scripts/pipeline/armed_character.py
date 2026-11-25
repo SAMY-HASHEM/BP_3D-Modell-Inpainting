@@ -13,12 +13,15 @@ The pictures with their background (it is taken away) or cut out (RGBA). Writes 
 rig_rigged.blend, held.blend (press Space), held.glb, held_swing.mp4 and pictures. A step whose result is there is
 skipped (to redo one, delete its file). ~15 min on the uni server.
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import os
 import subprocess
 import sys
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 PY = sys.executable
 BLENDER = os.environ.get("BLENDER") or next(
     (b for b in (os.path.join(PROJECT, "blender", "blender"),) if os.path.exists(b)), "blender")
@@ -47,16 +50,16 @@ def main():
     views = [os.path.abspath(v) for v in args.views]
     if len(views) > 1:
         run("character (TRELLIS.2, %d views)" % len(views),
-            [PY, S("generation", "multi_image.py"), *views, "--out", o("character.glb")], o("character.glb"))
+            [PY, _paths.script("multi_image.py"), *views, "--out", o("character.glb")], o("character.glb"))
     else:
-        run("character (TRELLIS.2)", [PY, S("generation", "generate.py"), views[0], "--out", o("character.glb")],
+        run("character (TRELLIS.2)", [PY, _paths.script("generate.py"), views[0], "--out", o("character.glb")],
             o("character.glb"))
-    run("item (TRELLIS.2)", [PY, S("generation", "generate.py"), os.path.abspath(args.item), "--out", o("item.glb")],
+    run("item (TRELLIS.2)", [PY, _paths.script("generate.py"), os.path.abspath(args.item), "--out", o("item.glb")],
         o("item.glb"))
-    run("rig", [PY, S("rigging", "rig_from_glb.py"), o("character.glb"), "--out", o("rig")], o("rig_rigged.blend"))
-    run("hold", [BLENDER, "-b", "--python", S("rigging", "hold_item.py"), "--", o("rig_rigged.blend"), o("item.glb"),
+    run("rig", [PY, _paths.script("rig_from_glb.py"), o("character.glb"), "--out", o("rig")], o("rig_rigged.blend"))
+    run("hold", [BLENDER, "-b", "--python", _paths.script("hold_item.py"), "--", o("rig_rigged.blend"), o("item.glb"),
                  o("held"), "--size", args.size, "--hand", args.hand, "--swing"], o("held.blend"))
-    run("video", [BLENDER, "-b", "--python", S("rigging", "render_video.py"), "--", o("held.blend"), o("held_swing")],
+    run("video", [BLENDER, "-b", "--python", _paths.script("render_video.py"), "--", o("held.blend"), o("held_swing")],
         o("held_swing.mp4"))
     print("done:", o("held.blend"), o("held_swing.mp4"))
 

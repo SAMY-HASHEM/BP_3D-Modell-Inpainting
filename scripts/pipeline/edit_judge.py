@@ -25,6 +25,9 @@ ties within 5 points and is written down next to it. Nothing is chosen by hand, 
 
 Writes judge.json (all numbers, "best", "verdict": pass / redo) and compare.jpg.
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import _paths  # noqa: F401  (the scripts of the other folders)
 
 import argparse
@@ -35,7 +38,7 @@ import subprocess
 import numpy as np
 from PIL import Image, ImageDraw
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 BLENDER = os.environ.get("BLENDER", os.path.expanduser("~/Applications/blender/blender"))
 GREY = (190, 190, 192)
 
@@ -159,7 +162,7 @@ def chamfer_kept(original, candidate, points, count=200_000):
 
 def render(model, folder, frame):
     if not os.path.isfile(os.path.join(folder, "view_3.png")):
-        subprocess.run([BLENDER, "-b", "--python", os.path.join(PROJECT, "scripts/tools/render_views.py"), "--",
+        subprocess.run([BLENDER, "-b", "--python", _paths.script("render_views.py"), "--",
                         os.path.abspath(model), os.path.abspath(folder), "--frame", os.path.abspath(frame)],
                        check=True, stdout=subprocess.DEVNULL)
     return [Image.open(os.path.join(folder, f"view_{k}.png")).convert("RGBA") for k in range(4)]

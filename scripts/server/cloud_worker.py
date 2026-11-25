@@ -23,6 +23,9 @@ Usage (TRELLIS.2 environment, on the server, after python3 scripts/server/cloud.
     tail -f outputs/cloud_worker.log                                               # watch it
     python scripts/server/cloud_worker.py --once                                          # one round only
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import json
 import os
@@ -122,7 +125,7 @@ def use_code(branch, project=PROJECT_DIR):
     commit ("<hash> <subject>") and whether this worker's own file changed (then it must restart)."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,59}", branch) or ".." in branch:
         raise ValueError(f"not a branch name: {branch}")
-    me = os.path.join(project, "scripts", "server", "cloud_worker.py")
+    me = _paths.script("cloud_worker.py")
     before = open(me, "rb").read() if os.path.isfile(me) else None
     git = lambda *a: subprocess.run(["git", "-C", project, *a], check=True, capture_output=True, text=True,
                                     env=git_env()).stdout.strip()

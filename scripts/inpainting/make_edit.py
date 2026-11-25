@@ -32,6 +32,9 @@ angle, instead of the measured place on the top (the edit node's `at`; tried Nov
 
 Writes before.png, after.png, mask.png, area.npy, area_map.jpg, edit.json, then send with cloud.py inpaint (edit.json has the line).
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import _paths  # noqa: F401  (the scripts of the other folders)
 
 import argparse
@@ -44,7 +47,7 @@ import trimesh
 from PIL import Image, ImageFilter
 from scipy import ndimage
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 BLENDER = os.environ.get("BLENDER", os.path.expanduser("~/Applications/blender/blender"))
 GREY = (190, 190, 192)
 GRID = 64  # TRELLIS.2's voxels per side
@@ -253,7 +256,7 @@ def main():
     os.makedirs(args.out, exist_ok=True)
 
     if not os.path.isfile(os.path.join(args.out, "views.json")):
-        subprocess.run([BLENDER, "-b", "--python", os.path.join(PROJECT, "scripts/tools/render_views.py"), "--",
+        subprocess.run([BLENDER, "-b", "--python", _paths.script("render_views.py"), "--",
                         os.path.abspath(args.model), os.path.abspath(args.out)], check=True, stdout=subprocess.DEVNULL)
     info = json.load(open(os.path.join(args.out, "views.json")))
     renders = [Image.open(os.path.join(args.out, f"view_{k}.png")).convert("RGBA") for k in range(4)]

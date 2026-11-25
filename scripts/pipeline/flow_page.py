@@ -47,6 +47,9 @@ reads the chat's words and data and says which data is the model and which the n
                                 the part in words, when there is no picture of it (the edit's "prompt")
     GET /file/<path>.glb        a model out of outputs/, for the 3D view on the main page
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import base64
 import json
@@ -484,7 +487,7 @@ def start_run(file, upto=None):
     folder = core.flow_folder(json.load(open(path))["name"])
     os.makedirs(folder, exist_ok=True)
     log = os.path.join(folder, "run.log")
-    command = [python, os.path.join(core.SCRIPTS, "pipeline", "flow.py"), path] + (["--upto", upto] if upto else [])
+    command = [python, _paths.script("flow.py"), path] + (["--upto", upto] if upto else [])
     with open(log, "w") as out:
         out.write(f"$ {' '.join(command)}\n")
         out.flush()
@@ -870,7 +873,7 @@ def server_jobs(only=None):
     if only is not None and not only:
         return {"jobs": [], "read": time.strftime("%H:%M:%S"), "text": "No node of this flow was sent to the uni server yet."}
     try:
-        answer = subprocess.run([python, os.path.join(core.SCRIPTS, "server", "cloud.py"), "status", *(only or [])], cwd=core.PROJECT,
+        answer = subprocess.run([python, _paths.script("cloud.py"), "status", *(only or [])], cwd=core.PROJECT,
                                 env=env, capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:
         raise ValueError("the cloud did not answer within five minutes") from None

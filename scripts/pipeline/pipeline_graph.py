@@ -9,12 +9,15 @@ In Blender: open the file, the Geometry Nodes editor shows the tree "Slicer"; se
 press Tab to go inside its pipeline (Tab again to come out). Each step is a node in a frame; the frame shows its script,
 address, description and last change, and the node's own properties (sidebar, N) hold the same.
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import json
 import os
 import subprocess
 import sys
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 
 # the groups and their steps, in the order they run (the gunner and the mushroom, Nov 25)
 PIPELINE = [

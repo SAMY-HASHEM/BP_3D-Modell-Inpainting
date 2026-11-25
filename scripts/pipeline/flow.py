@@ -19,6 +19,9 @@ PC's GPU work (data sheet, edit, judge) one after another.
 Writes outputs/<name>/work/flow.html (the structure with every node's state and picture, refreshed while it
 runs) and flow_state.json (every node's result).
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import html
 import json
@@ -108,7 +111,7 @@ def with_preview(outputs, folder, render=True):
         return outputs
     sheet = os.path.join(folder, "preview.jpg")
     if not os.path.exists(sheet) and render:
-        subprocess.run([sys.executable, os.path.join(core.SCRIPTS, "pipeline", "preview.py"), "compare", sheet, model],
+        subprocess.run([sys.executable, _paths.script("preview.py"), "compare", sheet, model],
                        env={**os.environ, "BLENDER": BLENDER}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return {**outputs, "sheet": sheet} if os.path.exists(sheet) else outputs
 
@@ -256,7 +259,7 @@ class Flow:
               + (f", failed: {failed}" if failed else "") + (f", not reached: {left}" if left else ""), flush=True)
         print(f"Result: {os.path.join(self.folder, 'flow.html')}", flush=True)
         # the flow's models as versions with a title in outputs/<object>, next to its work folder
-        subprocess.run([sys.executable, os.path.join(core.SCRIPTS, "tools", "arrange_outputs.py"), "--do"],
+        subprocess.run([sys.executable, _paths.script("arrange_outputs.py"), "--do"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return not failed
 

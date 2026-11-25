@@ -19,6 +19,9 @@ Usage (TRELLIS.2 environment, everything on this computer's GPU):
     python scripts/pipeline/run_pipeline.py "pictures/local model" --name morrigan --round 2 --only 04_refine_head
     python scripts/pipeline/run_pipeline.py "pictures/local model" --name morrigan --compare-only
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import _paths  # noqa: F401  (the scripts of the other folders)
 
 import argparse
@@ -31,7 +34,7 @@ import time
 
 from PIL import Image, ImageDraw
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 SCRIPTS = os.path.join(PROJECT, "scripts")
 PYTHON = sys.executable
 BLENDER = os.environ.get("BLENDER", "blender")
@@ -213,7 +216,7 @@ def render(model, out, focus=None, size=384, clay=False):
     names = ["front", "left", "right", "back"] if focus is not None else ["0", "1", "2", "3"]
     paths = [f"{out}_{n}.png" for n in names]
     if not all(os.path.exists(p) for p in paths):
-        subprocess.call([BLENDER, "-b", "--python", os.path.join(SCRIPTS, "tools", "render_preview.py"), "--",
+        subprocess.call([BLENDER, "-b", "--python", _paths.script("render_preview.py"), "--",
                          os.path.abspath(model), os.path.abspath(out), "--size", str(size), *extra],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return [p for p in paths if os.path.exists(p)]
@@ -240,7 +243,7 @@ def sheet(rows, out, cell=320):
 def node_01_sort(p):
     folder = p.folder("01_sort")
     out = os.path.join(folder, "sorted.json")
-    ok = p.run("01_sort", [PYTHON, os.path.join(SCRIPTS, "pipeline", "sort_pictures.py"), p.pictures, "--out", folder,
+    ok = p.run("01_sort", [PYTHON, _paths.script("sort_pictures.py"), p.pictures, "--out", folder,
                            "--model", settings("01_sort", p.round)["model"]], [out])
     if ok:
         sheet([("01_sort: every view with the vision AI's tags (contact.jpg)", [os.path.join(folder, "contact.jpg")])],
@@ -269,7 +272,7 @@ def node_02_base(p):
         lists = {**lists, "colour_only": lists["colour_only"] + sorted(set(more), key=more.index)}
     folder = p.folder("02_base")
     out = os.path.join(folder, f"base_seed{s['seed']}.glb")
-    command = [PYTHON, os.path.join(SCRIPTS, "generation", "multi_image.py"), *path(lists["both"]),
+    command = [PYTHON, _paths.script("multi_image.py"), *path(lists["both"]),
                "--mode", s["mode"], "--resolution", s["resolution"], "--steps", str(s["steps"]),
                "--faces", str(s["faces"]), "--seed", str(s["seed"]), "--out", out]
     if lists["shape_only"]:
@@ -292,7 +295,7 @@ def node_04_refine(p, part):
     base = p.newest("02_base", "base_seed*.glb")
     folder = p.folder(node)
     out = os.path.join(folder, f"{part}.glb")
-    command = [PYTHON, os.path.join(SCRIPTS, "inpainting", "refine_region.py"), base,
+    command = [PYTHON, _paths.script("refine_region.py"), base,
                "--sorted", p.newest("01_sort", "sorted.json"), "--part", part, "--method", s["method"],
                "--margin", str(s["margin"]), "--steps", str(s["steps"]), "--mode", s["mode"], "--seed", str(s["seed"]),
                "--grow", str(s["grow"]), "--out", out]
@@ -337,7 +340,7 @@ def node_05_combine(p):
     base = p.newest("02_base", "base_seed*.glb")
     folder = p.folder("05_combine")
     out = os.path.join(folder, "combined.glb")
-    ok = p.run("05_combine", [PYTHON, os.path.join(SCRIPTS, "pipeline", "combine_parts.py"), base, *parts, "--out", out],
+    ok = p.run("05_combine", [PYTHON, _paths.script("combine_parts.py"), base, *parts, "--out", out],
                [out], {"parts": parts})
     if ok:
         sheet([("02_base", render(base, os.path.join(folder, "base"))),
@@ -363,7 +366,7 @@ def node_06_hair(p):
     front = next(v for v in result["views"] if v["name"] == result["lists"]["base"]["front"])
     hair_box = front["part_boxes"].get("hair") or front.get("part_boxes_seen", {}).get("hair")
     share = (hair_box[3] - front["box"][1]) / (front["box"][3] - front["box"][1]) + 0.05 if hair_box else 1.0
-    command = [BLENDER, "-b", "--python", os.path.join(SCRIPTS, "pipeline", "hair_strands.py"), "--", model, out,
+    command = [BLENDER, "-b", "--python", _paths.script("hair_strands.py"), "--", model, out,
                "--hair-share", f"{share:.3f}",
                "--hair-colour", hair["hair_colour"], "--count", str(s["count"]), "--length", str(s["length"]),
                "--points", str(s["points"]), "--hue-tolerance", str(s["hue_tolerance"]), "--glb"]

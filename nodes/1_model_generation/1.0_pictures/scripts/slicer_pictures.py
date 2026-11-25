@@ -10,6 +10,9 @@ The instruction is written by Qwen3-VL from what you typed (slicer_worker.py): t
 sentences much better than a short wish (Lou, Nov 24: "make only the character in pose A with no background" kept her
 pose and the gun and painted a checkerboard; the exact instruction gave her standing, without the gun, on grey).
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import os
 import sys
 
@@ -83,7 +86,7 @@ def clean_alpha(alpha):
 
 
 MASK_PYTHON = os.path.join(PROJECT, "conda", "envs", "mask-ai", "bin", "python")
-FIND_PART = os.path.join(PROJECT, "scripts", "inpainting", "find_part.py")
+FIND_PART = _paths.script("find_part.py")
 
 
 def find(image, word, boxes=None):

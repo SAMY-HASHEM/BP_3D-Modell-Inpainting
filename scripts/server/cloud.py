@@ -28,6 +28,9 @@ Usage:
 In the cloud: <job>.zip (the job), <job>.status (written by the worker: queued, running, done or
 failed, with a message), <job>__<file>.glb (the results).
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import base64
 import getpass
@@ -42,7 +45,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
-PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT_DIR = _paths.PROJECT
 CONFIG = os.path.expanduser("~/.config/inpainting3d/cloud.json")
 DEFAULT_URL = "https://uni-duisburg-essen.sciebo.de/remote.php/webdav"
 FOLDER = "inpainting-jobs"
@@ -413,7 +416,7 @@ def inpaint(args):
         local = os.path.join(args.wait, "job.zip")
         shutil.move(path, local)
         start = time.time()
-        subprocess.run([sys.executable, "-u", os.path.join(PROJECT_DIR, "scripts", "server", "run_job.py"), local], check=True)
+        subprocess.run([sys.executable, "-u", _paths.script("run_job.py"), local], check=True)
         results = sorted(os.path.join(args.wait, f) for f in os.listdir(args.wait) if f.startswith("job_") and f.endswith(".glb"))
         if not results:
             raise SystemExit("the job on this PC gave no model")
@@ -464,7 +467,7 @@ def edit(args):
     if args.details or args.colours:
         folder = os.path.join(args.edit, "colours" if args.colours else "details")
         os.makedirs(folder, exist_ok=True)
-        subprocess.run([BLENDER, "-b", "--python", os.path.join(PROJECT, "scripts/tools/render_views.py"), "--",
+        subprocess.run([BLENDER, "-b", "--python", _paths.script("render_views.py"), "--",
                         os.path.abspath(args.model), os.path.abspath(folder), "--frame",
                         os.path.abspath(os.path.join(args.edit, "views.json"))], check=True, stdout=subprocess.DEVNULL)
         befores = []

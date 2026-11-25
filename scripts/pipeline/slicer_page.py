@@ -16,6 +16,9 @@ Every address in the page is relative, so it works behind such a path too.
 
 Only on this computer (127.0.0.1): it can change the plans.
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import base64
 import json
@@ -27,7 +30,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 PAGE = os.path.join(PROJECT, "user_interface_model", "slicer.html")
 ROOT = os.path.join(PROJECT, "outputs", "slicer")
 FILES = ("colour.png", "grey.png", "colour_back_clear.png", "grey_back_clear.png", "model.glb")  # what a part can have

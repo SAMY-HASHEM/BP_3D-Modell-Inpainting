@@ -19,6 +19,9 @@ best on colour (16.3 against 23-27) on the very pictures it had projected, and g
 The motorcycle girl, Nov 23 (front, side, back): N4 (de-lit colours) outline 0.841, colour 23.3, sharpness 0.74;
 the merge with MV-Adapter 0.841, 23.2, 1.45: its colours as faithful, twice as sharp.
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import json
 import os
@@ -61,7 +64,7 @@ BOXES = {}
 CAMERAS = {}  # (the shape's point count, size, picture) -> its camera: models that differ only in colour share it
 
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 _dino = {}
 
 
@@ -90,7 +93,7 @@ def find_box(picture_path, word):
     shutil.copy(picture_path, os.path.join(folder, "view.png"))
     js.dump({"word": word, "views": [{"picture": "view.png", "clicks": []}]}, open(os.path.join(folder, "views.json"), "w"))
     subprocess.run([os.path.join(PROJECT, "conda", "envs", "mask-ai", "bin", "python"),
-                    os.path.join(PROJECT, "scripts", "inpainting", "find_part.py"), folder], capture_output=True)
+                    _paths.script("find_part.py"), folder], capture_output=True)
     try:
         m = np.load(os.path.join(folder, "masks.npz"))["view"]
     except Exception:

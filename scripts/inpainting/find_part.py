@@ -22,6 +22,9 @@ How the part is found in one picture:
   2. SAM 2.1 cuts out the exact outline in each box. Clicks keep only the boxes they lie in; the clicks
      outside every box are cut out as one more thing (all of them together as one object).
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import json
 import os
@@ -31,7 +34,7 @@ import numpy as np
 import torch
 from PIL import Image
 
-PROJECT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT_DIR = _paths.PROJECT
 MODELS_DIR = os.path.join(PROJECT_DIR, "local_ai_models", "mask")
 DINO = "IDEA-Research/grounding-dino-base"
 SAM = "facebook/sam2.1-hiera-large"

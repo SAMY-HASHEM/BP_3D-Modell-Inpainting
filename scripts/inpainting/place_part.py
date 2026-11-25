@@ -34,6 +34,9 @@ for the shape step from noise (cloud.py edit <out> <out>/before.glb), which did 
 Writes the same files as make_edit.py (before.png, after.png, mask.png, after_1.png ..., area.npy, edit.json), so
 cloud.py edit, edit_check.py and edit_judge.py take the folder as it is; and after.glb (the placed part, to look at).
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import _paths  # noqa: F401  (the scripts of the other folders)
 
 import argparse
@@ -116,7 +119,7 @@ def old_part_by_word(mesh, word, folder):
     whole = os.path.join(folder, "model.glb")
     trimesh.Scene([mesh]).export(whole)
     if not os.path.isfile(os.path.join(folder, "render", "views.json")):
-        subprocess.run([BLENDER, "-b", "--python", os.path.join(PROJECT, "scripts/tools/render_views.py"), "--", os.path.abspath(whole),
+        subprocess.run([BLENDER, "-b", "--python", _paths.script("render_views.py"), "--", os.path.abspath(whole),
                         os.path.abspath(os.path.join(folder, "render")), "--turn", "45", "--samples", "16"], check=True, stdout=subprocess.DEVNULL)
     info = json.load(open(os.path.join(folder, "render", "views.json")))
     for k in range(8):
@@ -133,7 +136,7 @@ def old_part_by_word(mesh, word, folder):
                 os.symlink(os.path.abspath(os.path.join(folder, f"view_{k}.png")), os.path.join(sub, f"view_{k}.png"))
         json.dump({"word": name, "views": [{"picture": f"view_{k}.png", "clicks": []} for k in range(8)]}, open(os.path.join(sub, "views.json"), "w"))
         if not os.path.isfile(os.path.join(sub, "masks.npz")):
-            subprocess.run([os.path.join(PROJECT, "conda/envs/mask-ai/bin/python"), os.path.join(PROJECT, "scripts/inpainting/find_part.py"),
+            subprocess.run([os.path.join(PROJECT, "conda/envs/mask-ai/bin/python"), _paths.script("find_part.py"),
                             os.path.abspath(sub)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         found = np.load(os.path.join(sub, "masks.npz"))
         for k in range(8):
@@ -520,7 +523,7 @@ def main():
     # the pictures: the same frame and light for BEFORE and AFTER, and both models saved the same way (a model saved
     # again by trimesh shines differently than its file did: the whole robot counted as changed), so only the change differs
     folder = os.path.join(args.out, "after_views")
-    render = [BLENDER, "-b", "--python", os.path.join(PROJECT, "scripts/tools/render_views.py"), "--"]
+    render = [BLENDER, "-b", "--python", _paths.script("render_views.py"), "--"]
     turn = ["--turn", "45"] if args.sides == 8 else []
     subprocess.run([*render, os.path.abspath(os.path.join(args.out, "before.glb")), os.path.abspath(args.out), *turn],
                    check=True, stdout=subprocess.DEVNULL)
