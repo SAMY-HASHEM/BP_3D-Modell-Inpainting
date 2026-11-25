@@ -1,0 +1,12 @@
+NODE 2.8  ENCODE
+================
+
+What it does
+------------
+Not built yet. Will hold the encoding of the model into TRELLIS.2's latent (today inside inpaint.py).
+
+Goes in      a 3D model
+Comes out    its structured latent
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

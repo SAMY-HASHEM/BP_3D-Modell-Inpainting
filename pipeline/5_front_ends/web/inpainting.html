@@ -172,7 +172,7 @@
   <span id="status" class="muted"></span>
   <span class="grow"></span>
   <button id="swap" title="Swap the two halves">⇄ Swap halves</button>
-  <button id="devbtn" title="Developer mode: the pipeline as nodes, each with its script and last change">Dev</button>
+  <button id="devbtn" title="The pipeline map: every node with its scripts, judges, models and last change (opens in a new tab)">Dev</button>
 </header>
 <main id="main">
   <section class="half" id="inpainting" aria-label="The Inpainting page chat">
@@ -362,7 +362,7 @@ function devShow(group) {
   g.addEventListener("wheel", e => { e.preventDefault(); const r = g.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
     const k = Math.min(2, Math.max(0.3, cam.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
     cam.x = mx - (mx - cam.x) * k / cam.k; cam.y = my - (my - cam.y) * k / cam.k; cam.k = k; devView(); }, { passive: false }); }
-$("#devbtn").onclick = () => $("#dev").hidden ? devOpen() : ($("#dev").hidden = true);
+$("#devbtn").onclick = () => window.open("structure", "_blank");  // the pipeline map (pipeline_structure/), in its own tab
 $("#devclose").onclick = () => { $("#dev").hidden = true; };
 $("#devback").onclick = () => devShow(null);
 if (location.hash.startsWith("#dev")) devOpen().then(() => { if (location.hash === "#dev-open" && devData) devShow(devData[0]); });  // #dev, #dev-open

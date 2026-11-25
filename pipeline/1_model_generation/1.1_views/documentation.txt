@@ -1,0 +1,12 @@
+NODE 1.1  VIEWS
+===============
+
+What it does
+------------
+Every picture of the object put in order before 3D: a vision AI sorts the photos and videos, picks the views (front, back, sides), and takes evenly spaced frames from a turntable video.
+
+Goes in      photos and/or a turntable video of one object
+Comes out    the sorted views, named by side, ready for 1.4 shape
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

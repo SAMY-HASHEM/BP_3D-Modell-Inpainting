@@ -1,0 +1,1416 @@
+{
+ "built": "2026-11-25T21:12:03",
+ "commit": "8ab7ac1 2026-11-25 Two processes: 1_model_generation and 2_inpainting (masking 2.1-2.7, then 2.8 encode, 2.9 inversion, ",
+ "processes": [
+  {
+   "key": "1_model_generation",
+   "title": "Model generation",
+   "kind": "process",
+   "driver": [
+    {
+     "name": "make_model.py",
+     "about": "The whole pipeline in one go (docs/PIPELINE.md): pictures or turntable videos -> a finished model, each stage with the tool that won on Nov 23 (the motorcycle girl, Erik's bust, the Plague Knight):",
+     "lines": 216,
+     "changed": "2026-11-25",
+     "judge": false
+    }
+   ],
+   "nodes": [
+    {
+     "id": "1.0",
+     "folder": "pipeline/1_model_generation/1.0_pictures",
+     "number": "1.0",
+     "title": "pictures",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "picture_from_prompt.py",
+       "about": "Make the picture for inpainting from a text prompt: picture the model, paint the prompt into the area.",
+       "lines": 331,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "picture_generation.py",
+       "about": "Node 1.0 pictures: picture generation: a picture and a command in, the picture made from them out.",
+       "lines": 44,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "picture_steps.py",
+       "about": "The picture steps (node 1.0 pictures): a project from pictures, the A-pose, the base body, the side views, a detail redrawn, a piece of the A-pose; and the outline tools the other nodes use (silhouette, rows, matches).",
+       "lines": 272,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "picture_tools.py",
+       "about": "The Inpainting page's pictures: an edit asked for in words, made locally like Gemini does it.",
+       "lines": 489,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [
+      {
+       "name": "ComfyUI_program",
+       "bytes": 1423292592,
+       "link": true
+      },
+      {
+       "name": "RealESRGAN_x4plus.pth",
+       "bytes": 67040989,
+       "link": false
+      },
+      {
+       "name": "birefnet_RMBG-2.0",
+       "bytes": 884995969,
+       "link": true
+      },
+      {
+       "name": "comfyui",
+       "bytes": 31317009207,
+       "link": false
+      }
+     ],
+     "documentation": "A picture and a command go in; the picture made from them comes out. That is the whole job.",
+     "goes_in": "a picture (any size), a command in words, optionally a reference picture to copy a design from, a seed",
+     "comes_out": "the picture, 2048 x 2048, on a plain #808080 grey background",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.1",
+     "folder": "pipeline/1_model_generation/1.1_views",
+     "number": "1.1",
+     "title": "views",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "organise_pictures.py",
+       "about": "Let a local vision AI organise the pictures (and videos) of an object before it is generated in 3D.",
+       "lines": 430,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "sort_pictures.py",
+       "about": "Node 01: the vision AI looks at every picture of one character and the rules turn its answers into picture lists for the other nodes (which picture goes into which stage of which node).",
+       "lines": 338,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "views_from_picture.py",
+       "about": "Prepare the views of an object for multi_image.py: take the pictures there are, make only the missing ones.",
+       "lines": 233,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "views_from_video.py",
+       "about": "Take evenly spaced views from a turntable video (the object or the camera turns once around).",
+       "lines": 221,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Every picture of the object put in order before 3D: a vision AI sorts the photos and videos, picks the views (front, back, sides), and takes evenly spaced frames from a turntable video.",
+     "goes_in": "photos and/or a turntable video of one object",
+     "comes_out": "the sorted views, named by side, ready for 1.4 shape",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.2",
+     "folder": "pipeline/1_model_generation/1.2_cut_out",
+     "number": "1.2",
+     "title": "cut out",
+     "process": "1_model_generation",
+     "scripts": [],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Not built yet. Will cut the figure out of every view (BiRefNet), so shape generation sees only the object. Today 1.0's cut_out does this.",
+     "goes_in": "the views",
+     "comes_out": "each view alone on a clean background",
+     "changed": "2026-11-25",
+     "state": "empty"
+    },
+    {
+     "id": "1.3",
+     "folder": "pipeline/1_model_generation/1.3_de_light",
+     "number": "1.3",
+     "title": "de light",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "delight.py",
+       "about": "De-lighting with a clay render: the colours without the light and shadows baked into them (pipeline stage 3).",
+       "lines": 122,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Takes the light out of the pictures: a grey clay render of the model shows where light and shadow fall, and that is divided out, so the colours carry no baked lamps.",
+     "goes_in": "a coloured picture and its grey clay render",
+     "comes_out": "the picture without light",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.4",
+     "folder": "pipeline/1_model_generation/1.4_shape",
+     "number": "1.4",
+     "title": "shape",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "compare_pixal3d.py",
+       "about": "Pixal3D (Tencent ARC + Tsinghua, SIGGRAPH 2026) from one picture, to compare with TRELLIS.2 (A of compare_hi3d.py).",
+       "lines": 240,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "compare_pixal3d_mv.py",
+       "about": "Multi-view Pixal3D: one model from several views of a character sheet (front, 3/4, back, 3/4 ...), to compare with TRELLIS.2's multi_image.py and single-view Pixal3D (compare_pixal3d.py).",
+       "lines": 296,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "generate.py",
+       "about": "Generate a 3D model (.glb) from one picture with TRELLIS.2.",
+       "lines": 304,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "multi_image.py",
+       "about": "Generate one 3D model from several pictures of the same object (e.g. front and back) with TRELLIS.2.",
+       "lines": 225,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "pick_seed.py",
+       "about": "Judge for seeds: which model fits the pictures best.",
+       "lines": 151,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [
+      {
+       "name": "correct.py",
+       "about": "The correction loop: one consistent model first, then every picture corrects the part of it that it shows.",
+       "lines": 649,
+       "changed": "2026-11-25",
+       "judge": true
+      },
+      {
+       "name": "judge.py",
+       "about": "Node 04b: the local vision AI picks the best of several candidates of one part (e.g. the head with 4 seeds).",
+       "lines": 129,
+       "changed": "2026-11-25",
+       "judge": true
+      },
+      {
+       "name": "score_model.py",
+       "about": "Scores for a model against its pictures (the pipeline's check, at every stage): numbers instead of \"looks good\".",
+       "lines": 172,
+       "changed": "2026-11-25",
+       "judge": true
+      }
+     ],
+     "tests": [],
+     "models": [
+      {
+       "name": "pixal3d",
+       "bytes": 45715017104,
+       "link": false
+      }
+     ],
+     "documentation": "The 3D shape from the pictures: TRELLIS.2 multi-diffusion from one or several views (generate, multi_image), with Pixal3D for comparison. Several seeds are made and the judges keep the best.",
+     "goes_in": "the views (1.1), without light (1.3)",
+     "comes_out": "a 3D model (.glb) and its TRELLIS.2 latent",
+     "judge": "pick_seed, judge (best candidate by vision AI), score_model (model against its pictures), correct (correction loop)",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.5",
+     "folder": "pipeline/1_model_generation/1.5_detail",
+     "number": "1.5",
+     "title": "detail",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "paint_front.py",
+       "about": "Paints the picture itself onto a Pixal3D model where its camera saw it: the front then has exactly the picture's colours (face, lips, emblems), the model's own colours stay where the picture can't see (sides, back).",
+       "lines": 374,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "swap_head.py",
+       "about": "Puts a head made alone (more detail: it fills TRELLIS.2's / Pixal3D's whole cube) onto a whole-body model, in place of the body's own head (a face is only ~40 of 1024 steps tall in a whole-body model: flat, blobby).",
+       "lines": 216,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "More detail where it matters: the picture painted onto the model where its camera saw it, and a head made on its own and swapped in.",
+     "goes_in": "the model (1.4) and its pictures",
+     "comes_out": "the model with sharper detail",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.6",
+     "folder": "pipeline/1_model_generation/1.6_retopology",
+     "number": "1.6",
+     "title": "retopology",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "fix_normals.py",
+       "about": "Turn every face of a model so that it points outward, as Blender expects.",
+       "lines": 111,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "retopo.py",
+       "about": "Retopology (pipeline stage 6): a generated model's dense triangles -> clean quads with a fresh UV layout, its colours baked over from the original.",
+       "lines": 375,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "skin_surface.py",
+       "about": "A closed outer skin around any mesh (for retopo.py): points spread densely over the surface mark the voxels they lie in, the marks grown by --grow voxels, everything enclosed filled, the outside surface taken (marching c",
+       "lines": 53,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [
+      {
+       "name": "instant_meshes",
+       "bytes": 4044657,
+       "link": false
+      }
+     ],
+     "documentation": "Clean geometry: a closed outer skin, normals pointing outward, then quads from Instant Meshes, so the model can be rigged and edited in Blender.",
+     "goes_in": "the dense model from 1.4/1.5",
+     "comes_out": "a light quad mesh",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.7",
+     "folder": "pipeline/1_model_generation/1.7_colours",
+     "number": "1.7",
+     "title": "colours",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "albedo.py",
+       "about": "Colours without light (albedo) for a part, painted onto its 3D model.",
+       "lines": 163,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "describe_colours.py",
+       "about": "A short description of an object's colours, part by part, from its pictures, by a local vision-language model (Qwen3-VL-8B): the text MV-Adapter paints by (texture_mvadapter.py --text).",
+       "lines": 103,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "merge_textures.py",
+       "about": "Two textures of one mesh combined (pipeline stage 7): the colours of the faithful one (e.g. the model's own colours from de-lit views, N4) with the crisp detail of the vivid one (e.g. MV-Adapter's, which paints sharp but",
+       "lines": 157,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "paint_views.py",
+       "about": "(An experiment, Nov 23: on the motorcycle girl worse than the model's own colours.",
+       "lines": 268,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "project_texture.py",
+       "about": "Sharpen a TRELLIS.2 model's texture by projecting the original picture(s) onto it.",
+       "lines": 475,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "texture_mesh.py",
+       "about": "Colours for a given mesh from pictures (pipeline stage 7, a painter): TRELLIS.2's own texturing pipeline (MIT; its weights came with TRELLIS.2-4B), the shape fixed, only the colours and materials made, from one picture o",
+       "lines": 67,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "texture_mvadapter.py",
+       "about": "Colours for a given mesh with MV-Adapter (pipeline stage 7, a painter; Apache-2.0, on SDXL: OpenRAIL++): six views of the mesh are drawn (its own positions and normals), MV-Adapter paints them like the picture, consisten",
+       "lines": 97,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [
+      {
+       "name": "mv_adapter",
+       "bytes": 10909051578,
+       "link": false
+      }
+     ],
+     "documentation": "The colours, at the very end: textures painted onto the mesh from the pictures (MV-Adapter, projection, merging), albedo without light, and a vision AI's description of every part's colours.",
+     "goes_in": "the mesh (1.6) and the pictures",
+     "comes_out": "the textured model",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.8",
+     "folder": "pipeline/1_model_generation/1.8_surface_detail",
+     "number": "1.8",
+     "title": "surface detail",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "detail_normals.py",
+       "about": "Surface detail by material (pipeline stage 8): fine detail normals laid onto a model part by part, as artists do it (an alpha and noise for the skin, a fabric's weave for cloth, a detail normal map per material: Marmoset",
+       "lines": 255,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "picture_normals.py",
+       "about": "The picture's own fine surface detail onto the model (pipeline stage 8b): Marigold (ETH Zurich, OpenRAIL++) reads the surface direction at every pixel of the picture; where the model is seen from that picture's camera, t",
+       "lines": 164,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [
+      {
+       "name": "detail_maps",
+       "bytes": 558131628,
+       "link": false
+      }
+     ],
+     "documentation": "Fine surface detail as normal maps: per material from a library of detail maps, or the picture's own fine detail (Marigold normals).",
+     "goes_in": "the textured model (1.7)",
+     "comes_out": "the model with normal maps",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "1.9",
+     "folder": "pipeline/1_model_generation/1.9_rig",
+     "number": "1.9",
+     "title": "rig",
+     "process": "1_model_generation",
+     "scripts": [
+      {
+       "name": "fit_hands.py",
+       "about": "The hands of a rigged character fitted to its mesh: the finger bones moved into the mesh's own fingers and the fingers' skin made from the mesh, not from the rig head.",
+       "lines": 432,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "hold_item.py",
+       "about": "A rigged character holding an item (a weapon, a tool) in its hand, the fingers closed around the item's handle.",
+       "lines": 638,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "install_gemx.sh",
+       "about": "GEM-X (NVIDIA, github.com/NVlabs/GEM-X): a person's motion from a video, for motion_track.py.",
+       "lines": 49,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "motion_from_video.py",
+       "about": "A video's motion onto a rigged model, in one go: track it (motion_track.py, GEM-X), put it onto the rig (motion_to_rig.py, Blender), and a side-by-side video to check it (the clip left, the model right).",
+       "lines": 71,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "motion_to_rig.py",
+       "about": "A tracked motion (motion_track.py: GEM-X's 77 joints per frame) put onto a rigged model (rig_from_glb.py: 22 body bones and 30 finger bones), as an animation.",
+       "lines": 285,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "motion_track.py",
+       "about": "A person's motion from a video with GEM-X (NVIDIA): the 77 points of the body, the fingers and the face, in 3D, frame by frame.",
+       "lines": 273,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "render_video.py",
+       "about": "A rigged, animated character as a video in its own colours (from the front-left, a little above), plus the pictures of frames 1, 16 and 26 (hold_item.py --swing: held, raised, chopped).",
+       "lines": 32,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig.sh",
+       "about": "A model gets a skeleton with named bones, and its pieces follow one bone each.",
+       "lines": 20,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig_data.py",
+       "about": "Training data for the rig head: rigged humanoids read into TRELLIS.2's shape latent, with their skeleton and skin weights on the latent's voxels.",
+       "lines": 284,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig_from_glb.py",
+       "about": "Rigs a finished humanoid model (a .glb from TRELLIS.2 or Pixal3D) with the rig head (rig_head.py).",
+       "lines": 683,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig_head.py",
+       "about": "The rig head: reads a humanoid skeleton out of TRELLIS.2's shape latent (rig_data.py makes its training data).",
+       "lines": 299,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig_parts.py",
+       "about": "A rigged model made usable: its bones get names (head, hand_left, foot_right, ...), and every loose piece of the mesh follows ONE bone, so hard parts move as solid pieces.",
+       "lines": 293,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig_parts_picture.py",
+       "about": "The picture of a named rig (rig_parts.py): the parts in colours and the bones on them, from the front and from the character's right side.",
+       "lines": 45,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig_picture.py",
+       "about": "The picture of one rig-head example (rig_data.py) or prediction (rig_from_latent.py): the latent's voxels coloured by the bone with the most weight, and the 22 joints with their bones, from the front and from the charact",
+       "lines": 61,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "rig_views.py",
+       "about": "A humanoid model's joints found on pictures of it: the model rendered from 12 sides, GEM-X's 77-point finder (the same that reads the person in a video for motion_track.py) on every picture, each joint put where the pict",
+       "lines": 171,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "transfer_rig.py",
+       "about": "A rig carried from the dense model onto its retopologised one (pipeline stages 6 + 9 in the right order): the skeleton and the hands are fitted on the dense mesh (fit_hands.py needs its fingers: on 39 k quads only one fi",
+       "lines": 75,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "wave_demo.py",
+       "about": "A rigged model (rig_from_glb.py) as a .blend that is ready to play: the bones visible (sticks, in front of the body), in Pose Mode, and a 4-second wave of the right arm (press Space in Blender).",
+       "lines": 46,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [
+      {
+       "name": "rig_head",
+       "bytes": 115799000,
+       "link": false
+      },
+      {
+       "name": "rigging",
+       "bytes": 80816045,
+       "link": false
+      }
+     ],
+     "documentation": "The skeleton: our rig head (22 bones + 30 finger bones) predicts the rig on the TRELLIS.2 latent, UniRig as the other way; the hands are fitted, a rig is carried onto the retopologised mesh, and motion from a video (GEM-X) can drive it.",
+     "goes_in": "the finished model (1.6-1.8)",
+     "comes_out": "the rigged model (.glb / .blend); the base body for 2 inpainting",
+     "changed": "2026-11-25",
+     "state": "documented"
+    }
+   ]
+  },
+  {
+   "key": "2_inpainting",
+   "title": "Inpainting",
+   "kind": "process",
+   "driver": [],
+   "nodes": [
+    {
+     "id": "2.1",
+     "folder": "pipeline/2_inpainting/2.1_views",
+     "number": "2.1",
+     "title": "views",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "views12.py",
+       "about": "Node 2.1 views: photos of a 3D model (rasterised, not generated) from the 12 views: the 4 main directions level, 4 diagonals from 45 degrees above and 4 from 45 degrees below; every camera known exactly.",
+       "lines": 67,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Photos of a 3D model from 12 known cameras: the 4 main directions level, 4 diagonals from 45\u00b0 above and 4 from 45\u00b0 below. Rasterised with nvdiffrast, not generated.",
+     "goes_in": "a 3D model (the rigged base body or the character so far)",
+     "comes_out": "12 pictures with their exact cameras",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.2",
+     "folder": "pipeline/2_inpainting/2.2_put_on",
+     "number": "2.2",
+     "title": "put on",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "put_on.py",
+       "about": "Node 2.2 put on: what helps putting an object on the photos: trim (grey over what is not the object, by the skeleton) and worn_only (an object put on the grey base body, cut off it).",
+       "lines": 75,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Helps put an object onto those photos: everything that is not the object is greyed out by the skeleton, and an object worn on the grey base body can be cut off it.",
+     "goes_in": "the 12 photos and the skeleton",
+     "comes_out": "pictures ready for the picture model",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.3",
+     "folder": "pipeline/2_inpainting/2.3_line_up",
+     "number": "2.3",
+     "title": "line up",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "line_up.py",
+       "about": "Node 2.3 line up: an after picture moved and scaled onto its before picture by the outline.",
+       "lines": 55,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Moves and scales an after picture onto its before picture by the outline (BiRefNet), height and width apart, so before and after match pixel for pixel.",
+     "goes_in": "a before and an after picture",
+     "comes_out": "the after picture lined up",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.4",
+     "folder": "pipeline/2_inpainting/2.4_marking",
+     "number": "2.4",
+     "title": "marking",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "marking.py",
+       "about": "Node 2.4 marking: where the object is in one view: marked flat green by the picture model (light and shadow cannot pass for it), or the change from before to after.",
+       "lines": 83,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Where the object is in one view: the picture model paints it flat green (light and shadow can't pass for it), or the change from before to after is measured.",
+     "goes_in": "a lined-up before/after pair",
+     "comes_out": "a 2D mask per view",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.5",
+     "folder": "pipeline/2_inpainting/2.5_voxel_mask",
+     "number": "2.5",
+     "title": "voxel mask",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "voxel_mask.py",
+       "about": "Node 2.5 voxel mask: the mask VoxHammer uses, on TRELLIS.2's 64^3 grid: from the views (each votes for what it sees) or from whole smooth body sections by the skeleton; the skeleton's joints and the picture mapping.",
+       "lines": 213,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "The mask VoxHammer uses, on TRELLIS.2's 64\u00b3 grid: each view votes for the surface it sees, the solid inside is filled, or whole smooth body sections are taken by the skeleton (vest, leg columns), plus the free zone.",
+     "goes_in": "the 2D masks with their cameras, or section names",
+     "comes_out": "a voxel mask (64\u00b3)",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.6",
+     "folder": "pipeline/2_inpainting/2.6_manual_correction",
+     "number": "2.6",
+     "title": "manual correction",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "cut_part.py",
+       "about": "A part from words gets a picture of its own: what the picture AI painted, cut out of the edit's AFTER picture.",
+       "lines": 67,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "find_part.py",
+       "about": "Finds a part (e.g. \"helmet\") in pictures of a model and writes one black-and-white mask per picture.",
+       "lines": 182,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [
+      {
+       "name": "mask",
+       "bytes": 1832336883,
+       "link": false
+      }
+     ],
+     "documentation": "Correcting a mask by hand or by words: a part found by name (Grounding DINO + SAM 2.1) and cut out with a picture of its own.",
+     "goes_in": "a picture and a part's name",
+     "comes_out": "the part's mask and picture",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.7",
+     "folder": "pipeline/2_inpainting/2.7_mask_file",
+     "number": "2.7",
+     "title": "mask file",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "mask_file.py",
+       "about": "Node 2.7 mask file: a VoxHammer mask for Blender (remade red, kept grey, the voxels).",
+       "lines": 52,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "The mask as a file for Blender: what is regenerated in red, what is kept in grey, the voxels to check before a run.",
+     "goes_in": "the voxel mask (2.5)",
+     "comes_out": "a .glb of the mask",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.8",
+     "folder": "pipeline/2_inpainting/2.8_encode",
+     "number": "2.8",
+     "title": "encode",
+     "process": "2_inpainting",
+     "scripts": [],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Not built yet. Will hold the encoding of the model into TRELLIS.2's latent (today inside inpaint.py).",
+     "goes_in": "a 3D model",
+     "comes_out": "its structured latent",
+     "changed": "2026-11-25",
+     "state": "empty"
+    },
+    {
+     "id": "2.9",
+     "folder": "pipeline/2_inpainting/2.9_inversion",
+     "number": "2.9",
+     "title": "inversion",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "inpaint.py",
+       "about": "Regenerate one area of an existing 3D model with TRELLIS.2 and keep everything else (3D inpainting).",
+       "lines": 693,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inversion.py",
+       "about": "Flow inversion with key-value injection: regenerate an area of a TRELLIS.2 model so that the new part grows into the kept part (inpaint.py's method=\"inversion\"; method=\"repaint\" is the simpler way).",
+       "lines": 250,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [
+      {
+       "name": "edit_judge.py",
+       "about": "Node 05 of the inpainting flow: the local judge of an edit (e.g. the crown on the girl's head).",
+       "lines": 300,
+       "changed": "2026-11-25",
+       "judge": true
+      },
+      {
+       "name": "grid_judge.py",
+       "about": "Node 03: the grid judge.",
+       "lines": 366,
+       "changed": "2026-11-25",
+       "judge": true
+      },
+      {
+       "name": "size_check.py",
+       "about": "The judge's size check: how much bigger a new model is than the old one, height by height.",
+       "lines": 41,
+       "changed": "2026-11-25",
+       "judge": true
+      }
+     ],
+     "tests": [
+      "test_edit_judge.py"
+     ],
+     "models": [],
+     "documentation": "The 3D inpainting itself (VoxHammer): the model is inverted along TRELLIS.2's flow, the masked area is regenerated from the new pictures while the kept parts' keys and values are injected, so everything outside stays exactly as it was.",
+     "goes_in": "the model, the voxel mask (2.5), the new pictures (2.10)",
+     "comes_out": "the model with the area regenerated",
+     "judge": "edit_judge (did the edit work), grid_judge (bad blocks redone), size_check (grew how much, by height)",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.10",
+     "folder": "pipeline/2_inpainting/2.10_picture_swap",
+     "number": "2.10",
+     "title": "picture swap",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "make_edit.py",
+       "about": "The three pictures of inpainting by picture, as in VoxHammer (the crown on the bee): BEFORE (a render of the whole model), AFTER (the same render with the new part on it, a plain collage) and the 2D MASK of the change.",
+       "lines": 477,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [
+      {
+       "name": "edit_check.py",
+       "about": "The judge BEFORE the inpainting: are the edit's pictures and its 3D area fit to be sent? An inpainting takes 20 to 40 minutes on the uni server; what is wrong in its input can be seen in a minute on this PC.",
+       "lines": 204,
+       "changed": "2026-11-25",
+       "judge": true
+      },
+      {
+       "name": "picture_check.py",
+       "about": "The picture of a change (the add-on's \"1. Make picture\") judged before 25 minutes of regenerating, and made better.",
+       "lines": 342,
+       "changed": "2026-11-25",
+       "judge": true
+      }
+     ],
+     "tests": [],
+     "models": [],
+     "documentation": "The pictures of the change: the three pictures VoxHammer needs (before, after, mask), made by the picture model, and checked before an inpainting is sent.",
+     "goes_in": "the photos (2.1) and what to change, in words",
+     "comes_out": "the edit pictures",
+     "judge": "edit_check (fit to send), picture_check (the change's picture)",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.11",
+     "folder": "pipeline/2_inpainting/2.11_protected_mask",
+     "number": "2.11",
+     "title": "protected mask",
+     "process": "2_inpainting",
+     "scripts": [],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Not built yet. Will hold the parts that must never change (the face, finished objects), taken out of every mask.",
+     "goes_in": "finished parts",
+     "comes_out": "a protected-voxel mask",
+     "changed": "2026-11-25",
+     "state": "empty"
+    },
+    {
+     "id": "2.12",
+     "folder": "pipeline/2_inpainting/2.12_place_part",
+     "number": "2.12",
+     "title": "place part",
+     "process": "2_inpainting",
+     "scripts": [
+      {
+       "name": "combine_parts.py",
+       "about": "Node 08: put the refined parts into the base model.",
+       "lines": 114,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "place_part.py",
+       "about": "A new part in place of an old one, placed in 3D: the edit's pictures from all four sides, and a 3D area that is only the new part and the old one.",
+       "lines": 600,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "refine_region.py",
+       "about": "Regenerate one region of a model (e.g. the head) with more detail: zoom in, inpaint, zoom back out.",
+       "lines": 317,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "A new part in its place: placed in 3D on the body, a region regenerated around it, and parts combined into one model.",
+     "goes_in": "a part's model and the body",
+     "comes_out": "the combined model",
+     "changed": "2026-11-25",
+     "state": "documented"
+    },
+    {
+     "id": "2.13",
+     "folder": "pipeline/2_inpainting/2.13_colours",
+     "number": "2.13",
+     "title": "colours",
+     "process": "2_inpainting",
+     "scripts": [],
+     "judges": [],
+     "tests": [],
+     "models": [],
+     "documentation": "Not built yet. Will colour the finished inpainted character at the very end (albedo, textures), like 1.7.",
+     "goes_in": "the finished shape",
+     "comes_out": "the coloured character",
+     "changed": "2026-11-25",
+     "state": "empty"
+    }
+   ]
+  },
+  {
+   "key": "0_common",
+   "title": "Common tools",
+   "kind": "support",
+   "driver": [],
+   "nodes": [
+    {
+     "id": "0",
+     "folder": "pipeline/0_common",
+     "number": "0",
+     "title": "Common tools",
+     "process": "0_common",
+     "scripts": [
+      {
+       "name": "arrange_outputs.py",
+       "about": "playground/outputs/<object>/: one folder per object, everything of it inside.",
+       "lines": 168,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "as_24gb.py",
+       "about": "Runs a Python script as if the GPU had only 24 GB (an RTX 3090 / 4090), to see on the uni server's A40 (46 GB) whether a step fits a home PC: PyTorch may then take at most VRAM_GB of the GPU (default 22.5: of a 3090's 24",
+       "lines": 42,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "clay_views.py",
+       "about": "Grey (\"clay\") pictures of models, to compare their shapes without colours: front, side (the character's left) and back of each model, every model in a row of one sheet.",
+       "lines": 93,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "cloud.py",
+       "about": "Send jobs to the uni GPU server through the Sciebo cloud, and get the results back.",
+       "lines": 716,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "cloud_worker.py",
+       "about": "On the uni GPU server: run the jobs that arrive in the Sciebo cloud folder, one after another.",
+       "lines": 353,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "compare_in_blender.py",
+       "about": "Put all .glb models of one batch into a single Blender scene, as a grid for comparing them.",
+       "lines": 135,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "compare_models.sh",
+       "about": "Pictures of several models next to each other: compare_models.sh out.jpg \"Name\" a.glb \"Name\" b.glb ... Rows = models, columns = the four sides, only the upper part of each picture.",
+       "lines": 25,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "fix_comfy_kitchen.py",
+       "about": "ComfyUI 0.45 needs comfy_kitchen, and comfy_kitchen 0.2.41 does not load with this project's torch 2.6.",
+       "lines": 57,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "hardware.py",
+       "about": "The machine's profile: how the GPU steps run on it (configs/hardware/<name>.json).",
+       "lines": 70,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "preview.py",
+       "about": "The pictures every node shows: renders (Blender on the CPU, render_preview.py) put together into one compare.jpg per node.",
+       "lines": 91,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "render_preview.py",
+       "about": "Render a .glb model from 4 sides (0, 90, 180, 270 degrees) with Blender, on the CPU only.",
+       "lines": 99,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "render_views.py",
+       "about": "Four straight views of a model (orthographic, transparent background), for inpainting by picture: because the camera has no perspective, every pixel of these pictures can be turned back into a place on the model.",
+       "lines": 74,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "run_job.py",
+       "about": "Run an inpainting job package (made in Blender with \"Save job for server\") on a GPU server.",
+       "lines": 154,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [
+      {
+       "name": "server_check.py",
+       "about": "What this computer has for the pipeline: asked through the cloud (cloud.py check), so nobody has to log in on the uni server to find out why a step can't run there.",
+       "lines": 120,
+       "changed": "2026-11-25",
+       "judge": true
+      }
+     ],
+     "tests": [],
+     "models": [
+      {
+       "name": "hf_cache",
+       "bytes": 41963318400,
+       "link": false
+      }
+     ],
+     "documentation": "Tools every node uses: the machine's profile, the Sciebo cloud and the job worker on the uni server, renders and clay views for checking models, and the shared AI model cache (TRELLIS.2, DINOv3, RMBG-2.0, Qwen3-VL, UniRig).",
+     "changed": "2026-11-25",
+     "state": "documented"
+    }
+   ]
+  },
+  {
+   "key": "5_front_ends",
+   "title": "Front ends",
+   "kind": "support",
+   "driver": [],
+   "nodes": [
+    {
+     "id": "5",
+     "folder": "pipeline/5_front_ends",
+     "number": "5",
+     "title": "Front ends",
+     "process": "5_front_ends",
+     "scripts": [
+      {
+       "name": "accounts.py",
+       "about": "The accounts of the web page (flow_page.py --accounts): who may log in.",
+       "lines": 160,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "armed_character.py",
+       "about": "A character with a weapon (or a tool) in its hand, from pictures, in one go:",
+       "lines": 69,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "auto_pipeline.py",
+       "about": "The whole pipeline for one character, on its own (e.g. on the uni server): the user's grid loop.",
+       "lines": 289,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "data_sheet.py",
+       "about": "Node 01 of the inpainting flow: the data sheet of one input (pictures 1..n, videos, or both).",
+       "lines": 352,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "flow.py",
+       "about": "Runs a node flow from a file, without Blender or ComfyUI: the same nodes (nodes_core.py), connected in a .json.",
+       "lines": 375,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "flow_page.py",
+       "about": "The web page of the node flows: the node chain, every node's result pictures, before / after with a slider, the edit by hand (place the part, paint the 2D mask) and the Run buttons.",
+       "lines": 1309,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "hair_strands.py",
+       "about": "Node 05: real hair strands on a TRELLIS.2 model (Blender, Geometry Nodes).",
+       "lines": 302,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inpaint_server.py",
+       "about": "Keeps TRELLIS.2 loaded and runs inpainting jobs sent by the Blender add-on (pipeline/5_front_ends/blender/inpaint_addon.py).",
+       "lines": 238,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inpainting_assemble.py",
+       "about": "Put the region models (regions.py + make_model) together into one character.",
+       "lines": 156,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inpainting_auto.py",
+       "about": "The Inpainting page on its own, every step in a row, the way the user led it by hand on the gunner (Nov 25): each step's pictures and models go into the project's chat on the page as it goes.",
+       "lines": 226,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inpainting_eyes.py",
+       "about": "The Inpainting page's eyes: eyeballs made as real spheres with a painted iris (artists make the eyes alone: a generated mesh is never round), sized and placed from the A-pose picture.",
+       "lines": 98,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inpainting_page.py",
+       "about": "The Inpainting page's web page: a character picture sliced into parts that are each made alone, seen as it grows.",
+       "lines": 669,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inpainting_plan.py",
+       "about": "The Inpainting page's plan for any character: Qwen3-VL looks at the picture(s) and says what is there; the parts and their prompts are then written from one fixed template, so every project has the same locks.",
+       "lines": 218,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "inpainting_worker.py",
+       "about": "The Inpainting page's worker: does what the page asks for, one job at a time on one GPU.",
+       "lines": 733,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "nodes_core.py",
+       "about": "What every pipeline node does: which commands it runs, in which folder, with which result files.",
+       "lines": 498,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "page_place.py",
+       "about": "Where a part sits on the base body in the page's 3D view (place.json).",
+       "lines": 38,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "pipeline_graph.py",
+       "about": "The pipeline as a graph of nodes: one description, shown in Blender (a Geometry Nodes tree) and on the Inpainting page page (developer mode, the \"Dev\" button).",
+       "lines": 187,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "run_flow.py",
+       "about": "On the uni server: one whole flow, every node of it here.",
+       "lines": 165,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "run_pipeline.py",
+       "about": "Many pictures of one character -> one detailed model, as a chain of nodes (like Geometry Nodes).",
+       "lines": 442,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [
+      "test_flow_page.py"
+     ],
+     "models": [],
+     "documentation": "Where people work with the pipeline: the Inpainting page (chat + 3D view), the flow page, the Blender add-ons and the ComfyUI nodes. They call the nodes; they hold no pipeline step of their own.",
+     "changed": "2026-11-25",
+     "state": "documented"
+    }
+   ]
+  },
+  {
+   "key": "99_archive",
+   "title": "Archive",
+   "kind": "support",
+   "driver": [],
+   "nodes": [
+    {
+     "id": "99",
+     "folder": "pipeline/99_archive",
+     "number": "99",
+     "title": "Archive",
+     "process": "99_archive",
+     "scripts": [
+      {
+       "name": "cloth_sleeves.py",
+       "about": "(An experiment, Nov 23, worse than without: the knight's raised sleeve still made an arc and tore into strips, and the decimated copy showed dark specks at its texture seams.",
+       "lines": 106,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "compare_hi3d.py",
+       "about": "TRELLIS.2 alone against TRELLIS.2 + Hi3D 1.0, from one picture and the same rough structure (shapes only).",
+       "lines": 147,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "refine_face_tiles.py",
+       "about": "(An experiment, Nov 22, stopped after 2 of 4 tiles: each tile came out as a block with a face on its front; the merge was not tried yet.) More detail in a Pixal3D face: the face cut into tiles (2 x 2, overlapping), each ",
+       "lines": 182,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "regions.py",
+       "about": "The character cut into regions (the user's idea, Nov 24): no base body; the A-pose itself cut where the body and its clothes belong together (the torso with the corset down to where the leggings start, the legs with the ",
+       "lines": 99,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "run_tests.py",
+       "about": "Run a series of generation tests on the uni GPU server by itself (e.g. overnight), one job at a time.",
+       "lines": 412,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "try_settings.py",
+       "about": "Send several generate jobs to the uni server through the cloud, a few at a time, and fetch each result.",
+       "lines": 63,
+       "changed": "2026-11-25",
+       "judge": false
+      },
+      {
+       "name": "worn.py",
+       "about": "A piece worn on the base body's part under it (the user's idea, Nov 24): a hollow piece alone leaves TRELLIS.2 to guess its inside and thickness (demon's corset came out a front shell); worn on the body part it covers, t",
+       "lines": 252,
+       "changed": "2026-11-25",
+       "judge": false
+      }
+     ],
+     "judges": [],
+     "tests": [],
+     "models": [
+      {
+       "name": "hi3d",
+       "bytes": 10675992460,
+       "link": false
+      },
+      {
+       "name": "hi3d_constraints.txt",
+       "bytes": 788,
+       "link": false
+      }
+     ],
+     "documentation": "Experiments that are finished or stopped (Hi3D, face tiles, sleeves, regions, worn parts). Kept to read, not used by the pipeline.",
+     "changed": "2026-11-25",
+     "state": "documented"
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "from": "1.0",
+   "to": "1.1"
+  },
+  {
+   "from": "1.1",
+   "to": "1.2"
+  },
+  {
+   "from": "1.2",
+   "to": "1.3"
+  },
+  {
+   "from": "1.3",
+   "to": "1.4"
+  },
+  {
+   "from": "1.4",
+   "to": "1.5"
+  },
+  {
+   "from": "1.5",
+   "to": "1.6"
+  },
+  {
+   "from": "1.6",
+   "to": "1.7"
+  },
+  {
+   "from": "1.7",
+   "to": "1.8"
+  },
+  {
+   "from": "1.8",
+   "to": "1.9"
+  },
+  {
+   "from": "2.1",
+   "to": "2.2"
+  },
+  {
+   "from": "2.2",
+   "to": "2.3"
+  },
+  {
+   "from": "2.3",
+   "to": "2.4"
+  },
+  {
+   "from": "2.4",
+   "to": "2.5"
+  },
+  {
+   "from": "2.5",
+   "to": "2.6"
+  },
+  {
+   "from": "2.6",
+   "to": "2.7"
+  },
+  {
+   "from": "2.7",
+   "to": "2.8"
+  },
+  {
+   "from": "2.8",
+   "to": "2.9"
+  },
+  {
+   "from": "2.9",
+   "to": "2.10"
+  },
+  {
+   "from": "2.10",
+   "to": "2.11"
+  },
+  {
+   "from": "2.11",
+   "to": "2.12"
+  },
+  {
+   "from": "2.12",
+   "to": "2.13"
+  },
+  {
+   "from": "1.9",
+   "to": "2.1",
+   "between": true
+  }
+ ]
+}

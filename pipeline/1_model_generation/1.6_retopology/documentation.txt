@@ -1,0 +1,12 @@
+NODE 1.6  RETOPOLOGY
+====================
+
+What it does
+------------
+Clean geometry: a closed outer skin, normals pointing outward, then quads from Instant Meshes, so the model can be rigged and edited in Blender.
+
+Goes in      the dense model from 1.4/1.5
+Comes out    a light quad mesh
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

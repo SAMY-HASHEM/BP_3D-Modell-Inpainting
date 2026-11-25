@@ -1,0 +1,12 @@
+NODE 1.5  DETAIL
+================
+
+What it does
+------------
+More detail where it matters: the picture painted onto the model where its camera saw it, and a head made on its own and swapped in.
+
+Goes in      the model (1.4) and its pictures
+Comes out    the model with sharper detail
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

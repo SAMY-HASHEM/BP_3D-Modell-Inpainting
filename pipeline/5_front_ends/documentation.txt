@@ -1,0 +1,7 @@
+FRONT ENDS
+==========
+
+What it does
+------------
+Where people work with the pipeline: the Inpainting page (chat + 3D view), the flow page, the Blender add-ons and the ComfyUI nodes. They call the nodes; they hold no pipeline step of their own.
+

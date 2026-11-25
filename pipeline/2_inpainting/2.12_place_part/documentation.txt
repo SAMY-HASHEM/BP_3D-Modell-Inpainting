@@ -1,0 +1,12 @@
+NODE 2.12  PLACE PART
+=====================
+
+What it does
+------------
+A new part in its place: placed in 3D on the body, a region regenerated around it, and parts combined into one model.
+
+Goes in      a part's model and the body
+Comes out    the combined model
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

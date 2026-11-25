@@ -1,0 +1,12 @@
+NODE 1.8  SURFACE DETAIL
+========================
+
+What it does
+------------
+Fine surface detail as normal maps: per material from a library of detail maps, or the picture's own fine detail (Marigold normals).
+
+Goes in      the textured model (1.7)
+Comes out    the model with normal maps
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

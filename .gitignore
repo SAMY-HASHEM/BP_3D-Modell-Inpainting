@@ -28,3 +28,6 @@ flows/hand/*/prompt.log
 /datasets/
 pipeline/**/model/
 .ipynb_checkpoints/
+
+# the pipeline map's live data (rebuilt every time)
+pipeline_structure/structure.json

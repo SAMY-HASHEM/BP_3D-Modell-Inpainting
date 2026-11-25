@@ -1,0 +1,12 @@
+NODE 1.4  SHAPE
+===============
+
+What it does
+------------
+The 3D shape from the pictures: TRELLIS.2 multi-diffusion from one or several views (generate, multi_image), with Pixal3D for comparison. Several seeds are made and the judges keep the best.
+
+Goes in      the views (1.1), without light (1.3)
+Comes out    a 3D model (.glb) and its TRELLIS.2 latent
+Judge        pick_seed, judge (best candidate by vision AI), score_model (model against its pictures), correct (correction loop)
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)
