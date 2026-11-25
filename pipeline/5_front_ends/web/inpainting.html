@@ -160,6 +160,36 @@
   .gnode .open { margin-top:8px; padding:3px 9px; font-size:12px; }
   .gnode .missing { color:var(--bad); }
   #devinfo { border-top:1px solid var(--line); padding:12px 16px; min-height:92px; white-space:pre-wrap; }
+  /* the start: two choices (the scenario's User node) */
+  dialog.wide { width:min(760px, calc(100vw - 32px)); }
+  .choices { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:6px 0 14px; }
+  .choice { text-align:left; display:flex; flex-direction:column; gap:8px; padding:20px 20px 18px; min-height:170px; border-radius:14px; background:var(--deep); }
+  .choice:hover { border-color:var(--sand); background:var(--hover); }
+  .choice .n { font:600 13px Inter; color:var(--sand); letter-spacing:.06em; }
+  .choice b { font:600 19px Inter; color:var(--text); }
+  .choice span { color:var(--dim); font-size:14px; line-height:1.5; }
+  @media (max-width:620px) { .choices { grid-template-columns:1fr; } .choice { min-height:0; } }
+  /* edit a part: the request, then the point and the box in 3D */
+  #editpanel { border-top:1px solid var(--line); background:var(--deep); padding:12px 14px 10px; }
+  #editpanel .ephead { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  #editpanel .ephead b { font:600 15px Inter; color:var(--sand); }
+  #editpanel .ephead .muted { flex:1; min-width:0; }
+  #editpanel label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--dim); flex:1 1 200px; min-width:0; }
+  #editpanel input[type=text], #editpanel select { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--line); border-radius:9px; padding:8px 10px; min-height:40px; width:100%; }
+  #editpanel input[type=text]:focus, #editpanel select:focus { outline:none; border-color:var(--sand); }
+  #editpanel input[type=range] { accent-color:var(--sand); width:100%; height:26px; }
+  .eprow { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:10px; }
+  .eprow:last-child { margin-bottom:0; }
+  .eprow .grow { flex:1; }
+  #editpanel button.main { background:var(--sand); color:var(--ink); border-color:var(--sand); font-weight:600; min-height:42px; padding:0 22px; }
+  #editpanel button.main:hover { filter:brightness(1.08); }
+  #editpanel button.on { border-color:var(--sand); color:var(--sand); }
+  #editpanel button:disabled { opacity:.45; cursor:default; }
+  #editpanel p { margin:0 0 10px; font-size:14px; line-height:1.5; }
+  #editpanel .find { color:var(--warn, #d9b26f); }
+  #editpanel.folded #epbody { display:none; }
+  #editpanel .val { font:500 12.5px Inter; color:var(--text); }
+  #view.pointing canvas { cursor:crosshair; }
   @media (max-width:820px) { main, main.swapped { flex-direction:column; } #divider { flex:0 0 10px; cursor:row-resize; } .half { flex:1 1 50%; } #inpainting { border:0; border-bottom:1px solid var(--line); } .msg { max-width:96%; } }
 </style>
 </head>
@@ -168,7 +198,7 @@
   <h1>Inpainting</h1>
   <select id="project" aria-label="Project"></select>
   <button id="del" class="icon" title="Delete: this project, a part's pictures and model, or a picture" aria-label="Delete"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
-  <button id="new" title="A new character from one or more pictures">+ New</button>
+  <button id="new" title="Start: make a 3D model first, or bring your own and inpaint it right away">+ New</button>
   <span id="status" class="muted"></span>
   <span class="grow"></span>
   <button id="swap" title="Swap the two halves">⇄ Swap halves</button>
@@ -179,6 +209,51 @@
     <div class="chatbar"><button class="corner" id="chatfull" title="The chat on the whole screen (again: back)">⛶ Full screen</button></div>
     <div id="messages" aria-live="polite"></div>
     <div id="attached" class="pics"></div>
+    <section id="editpanel" hidden aria-label="Edit a part">
+      <div class="ephead"><b>Edit a part</b><span id="epstate" class="muted"></span>
+        <button type="button" id="epfold" title="Fold or unfold this panel" aria-label="Fold the panel">▾</button></div>
+      <div id="epbody">
+        <form id="epask">
+          <div class="eprow">
+            <label>Which part would you like to edit?<input type="text" id="eppart" placeholder="e.g. boots, the hat, left hand" required autocomplete="off"></label>
+            <label>What should it become?<input type="text" id="epchange" placeholder="e.g. short red sneakers" required autocomplete="off"></label>
+          </div>
+          <div class="eprow">
+            <button type="button" id="eppic" title="A picture of the part as it should look (optional): its design is copied">Picture of the part…</button>
+            <span id="eppicname" class="muted grow"></span>
+            <input type="file" id="eppicfile" accept=".png,.jpg,.jpeg,.webp" hidden>
+            <button type="submit" class="main" id="epfind">Find it</button>
+          </div>
+        </form>
+        <div id="epplace" hidden>
+          <p id="epsay"></p>
+          <div class="eprow">
+            <button type="button" data-boxmode="translate" class="on" title="Drag the box (and the point with it)">Move</button>
+            <button type="button" data-boxmode="scale" title="Make the box bigger or smaller">Size</button>
+            <button type="button" data-boxmode="rotate" title="Turn the box">Turn</button>
+            <button type="button" id="eppoint" title="Then click on the model: the point and the box go there">Put the point here…</button>
+            <button type="button" id="epreset" title="Back to the box the AI fitted">The AI's box</button>
+          </div>
+          <div class="eprow">
+            <label>What in the box is made new<select id="epuse">
+              <option value="part_space">The part + the empty space around it (replace a part)</option>
+              <option value="space">Only the empty space: add something, the model stays</option>
+              <option value="replace">Replace what the new part covers (a helmet for hair)</option>
+              <option value="all">Everything in the box</option>
+              <option value="part">Only the part itself</option></select></label>
+          </div>
+          <div class="eprow">
+            <label>Grow <span class="val" id="epgrowv"></span><input type="range" id="epgrow" min="0" max="8" step="1"></label>
+            <label>Room above <span class="val" id="eproomv"></span><input type="range" id="eproom" min="0" max="0.5" step="0.05"></label>
+          </div>
+          <div class="eprow">
+            <button type="button" class="main" id="epgo">Make it</button>
+            <button type="button" id="epother">Another part instead</button>
+          </div>
+        </div>
+        <p id="epwork" hidden></p>
+      </div>
+    </section>
     <form id="composer">
       <button type="button" id="attach" title="Add pictures (or drop or paste them into the chat)" aria-label="Add pictures"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg></button>
       <input type="file" id="files" accept=".png,.jpg,.jpeg,.webp" multiple hidden>
@@ -220,6 +295,29 @@
     <div class="row"><select id="delwhat" aria-label="What to delete"></select></div>
     <div class="muted" id="delerror"></div>
     <div class="buttons"><button type="submit" class="main" id="delgo">Delete</button><button type="button" id="delcancel">Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="choosebox" class="wide" aria-label="Start">
+  <h3>Start</h3>
+  <p class="muted" style="font-size:14px;margin:0 0 12px">Do you already have a 3D model?</p>
+  <div class="choices">
+    <button type="button" class="choice" id="pickmake"><span class="n">1 · NO</span><b>Make a 3D model first</b>
+      <span>From pictures of your character (front, back, side). It is made in 3D and rigged; then you edit it part by part.</span></button>
+    <button type="button" class="choice" id="pickmodel"><span class="n">2 · YES</span><b>I have a 3D model</b>
+      <span>Upload it and inpaint it right away (.glb, .gltf, .obj, .ply, .stl, .fbx). Without a skeleton it is rigged first.</span></button>
+  </div>
+  <div class="buttons" style="justify-content:flex-end;display:flex"><button type="button" id="choosecancel">Cancel</button></div>
+</dialog>
+<dialog id="modelbox">
+  <form method="dialog" id="modelform">
+    <h3>Your own 3D model</h3>
+    <label>Name <input id="modelname" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="e.g. knight" autocomplete="off"></label>
+    <label>The model (.glb, .gltf, .obj, .ply, .stl, .fbx)
+      <input id="modelfile" type="file" accept=".glb,.gltf,.obj,.ply,.stl,.fbx" required></label>
+    <div class="muted">A .gltf with separate texture files: export it as one .glb. A skeleton in the file is kept; without one
+      the model goes through the rigging (made for humanoids, about 6 minutes).</div>
+    <div class="muted" id="modelerror"></div>
+    <div class="buttons"><button type="submit" class="main" id="modelgo">Upload</button><button type="button" id="modelcancel">Cancel</button></div>
   </form>
 </dialog>
 <dialog id="newbox">
@@ -442,6 +540,7 @@ $("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; $(
 let shown = 0;  // which project the 3D view shows: goes up at every switch, so a load still under way for the old project is thrown away
 function clear3d() {  // the 3D view empty: every model, the skeleton, the move tool, one by one
   shown++;
+  if (typeof dropEdit === "function") dropEdit();
   if (typeof gizmo !== "undefined") gizmo.detach(); selected = null; $("#modes").classList.remove("show");
   for (const id in loaded) { const o = loaded[id].object; parts.remove(o);
     o.traverse(m => { if (m.isMesh) { m.geometry?.dispose(); for (const mat of [].concat(m.material)) { for (const k in mat) mat[k]?.isTexture && mat[k].dispose(); mat.dispose?.(); } } });
@@ -638,7 +737,7 @@ panel.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes
 panel.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; panel.classList.remove("drop"); } });
 panel.addEventListener("drop", e => { e.preventDefault(); depth = 0; panel.classList.remove("drop"); attach(e.dataTransfer.files); });
 document.addEventListener("paste", e => {  // anywhere on the page, not only in the text box
-  if ($("#newbox").open) return;
+  if ($("#newbox").open || $("#modelbox").open || $("#choosebox").open) return;
   const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); attach(f); } });
 $("#composer").addEventListener("submit", async e => {
   e.preventDefault(); const t = $("#input").value.trim(); if ((!t && !attached.length) || !current) return;
@@ -661,9 +760,134 @@ async function refresh() {
     const typing = document.activeElement?.closest?.(".prompt");
     if (key !== lastKey && !typing) { drawChat(st); lastKey = key; }
     for (const part of Object.values(st.parts)) show3d(part, epoch);
+    drawEditPanel(st);
     const made = Object.values(st.parts).filter(p => p.status === "made").length;
     $("#status").textContent = `${made} of ${Object.keys(st.parts).length} parts in 3D`; $("#status").className = "muted";
   } catch (e) { $("#status").textContent = e.message; $("#status").className = "error"; }
+}
+// ---- edit a part (the scenario after the meeting point): which part, the AI's point and box, the user moves them, Make it
+const EDIT = { id: null, key: "", group: null, box: null, ball: null, host: null, offset: null, ai: null, other: null, pointing: false };
+const boxMat = new THREE.MeshBasicMaterial({ color: 0x6fa8dc, transparent: true, opacity: 0.14, depthWrite: false });
+const boxEdge = new THREE.LineBasicMaterial({ color: 0x8cb8cf, transparent: true, opacity: 0.95 });
+const pointMat = new THREE.MeshBasicMaterial({ color: 0xf5d250, depthTest: false, transparent: true });
+const R2D = 180 / Math.PI;
+let edits = [], epPicture = null;
+function hostOf(edit) { return loaded[String(edit.model || "").startsWith("edits/") ? "02_character" : "01_base_body"] || null; }
+function dropEdit() {
+  if (EDIT.box && gizmo.object === EDIT.box) gizmo.detach();
+  if (EDIT.group) { EDIT.group.parent?.remove(EDIT.group);
+    EDIT.group.traverse(m => { m.geometry?.dispose(); }); }
+  Object.assign(EDIT, { id: null, key: "", group: null, box: null, ball: null, host: null, offset: null });
+  pointing(false);
+}
+function drawEditIn3d(edit) {  // the point (yellow) and the box (blue, see-through), in the edited model's own coordinates
+  const c = edit && edit.centre, host = edit && hostOf(edit);
+  if (!c || !c.box || !host) { if (EDIT.group && (!edit || EDIT.id !== edit.id)) dropEdit(); return; }
+  const key = edit.id + JSON.stringify(c.box) + JSON.stringify(c.centre);
+  if (EDIT.group && EDIT.key === key && EDIT.host === host) return;
+  if (EDIT.group && EDIT.id === edit.id && gizmo.dragging) return;  // the user is dragging it right now
+  dropEdit();
+  const g = new THREE.Group(), b = c.box;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
+  box.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), boxEdge));
+  box.position.fromArray(b.centre); box.scale.fromArray(b.size);
+  box.rotation.order = "ZYX"; box.rotation.set(...(b.turn || [0, 0, 0]).map(d => d / R2D));  // as cube_area.turn_matrix
+  const height = new THREE.Box3().setFromObject(host.object).getSize(new THREE.Vector3()).y || 1;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pointMat);
+  ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(c.centre);
+  g.add(box, ball); host.object.add(g);
+  Object.assign(EDIT, { id: edit.id, key, group: g, box, ball, host, offset: ball.position.clone().sub(box.position) });
+  if (!EDIT.ai || EDIT.ai.id !== edit.id) EDIT.ai = { id: edit.id, box: JSON.parse(JSON.stringify(b)), centre: c.ai_centre || c.centre };
+  if (current && $("#epplace") && !$("#epplace").hidden) { gizmo.attach(box); $("#modes").classList.remove("show"); }
+}
+gizmo.addEventListener("objectChange", () => {  // the point goes with the box
+  if (EDIT.box && gizmo.object === EDIT.box && gizmo.mode === "translate") EDIT.ball.position.copy(EDIT.box.position).add(EDIT.offset); });
+gizmo.addEventListener("dragging-changed", e => { if (!e.value && EDIT.box && gizmo.object === EDIT.box) saveBox(); });
+function boxNow() {
+  const b = EDIT.box, r = b.rotation;
+  return { centre: b.position.toArray(), size: b.scale.toArray().map(v => Math.max(Math.abs(v), 1e-3)),
+           turn: [r.x * R2D, r.y * R2D, r.z * R2D], use: $("#epuse").value, grow: +$("#epgrow").value, room: +$("#eproom").value };
+}
+async function saveBox(centre) {
+  if (!EDIT.id) return;
+  try { const r = await api("api/edit_box", { project: current, edit: EDIT.id, centre: centre || EDIT.ball.position.toArray(), box: boxNow() });
+        EDIT.key = EDIT.id + JSON.stringify(r.centre.box) + JSON.stringify(r.centre.centre); }
+  catch (e) { alert(e.message); }
+}
+for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
+  if (!EDIT.box) return; pointing(false); gizmo.attach(EDIT.box); gizmo.setMode(b.dataset.boxmode);
+  for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o === b); };
+// put the point here: the next click on the model moves the point there, and the box with it
+function pointing(on) { EDIT.pointing = on; $("#view").classList.toggle("pointing", on); $("#eppoint")?.classList.toggle("on", on); }
+$("#eppoint").onclick = () => pointing(!EDIT.pointing);
+const ray = new THREE.Raycaster(); let downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!EDIT.pointing || !EDIT.host || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const meshes = []; EDIT.host.object.traverse(m => { if (m.isMesh && !EDIT.group.getObjectById(m.id)) meshes.push(m); });
+  const hit = ray.intersectObjects(meshes, false)[0]; if (!hit) return;
+  const p = EDIT.host.object.worldToLocal(hit.point.clone());
+  EDIT.box.position.copy(p).sub(EDIT.offset); EDIT.ball.position.copy(p);
+  pointing(false); saveBox(p.toArray());
+});
+$("#epreset").onclick = async () => {
+  if (!EDIT.ai || EDIT.ai.id !== EDIT.id) return;
+  const b = EDIT.ai.box; $("#epuse").value = b.use || "part_space"; $("#epgrow").value = b.grow ?? 1; $("#eproom").value = b.room ?? 0; sliders();
+  try { await api("api/edit_box", { project: current, edit: EDIT.id, centre: EDIT.ai.centre, box: b }); EDIT.key = ""; refresh(); } catch (e) { alert(e.message); }
+};
+function sliders() { $("#epgrowv").textContent = `${$("#epgrow").value} voxel${$("#epgrow").value === "1" ? "" : "s"}`;
+  $("#eproomv").textContent = +$("#eproom").value ? `${Math.round($("#eproom").value * 100)} % of the space` : "none"; }
+for (const id of ["#epuse", "#epgrow", "#eproom"]) $(id).addEventListener("change", () => { sliders(); if (EDIT.box) saveBox(); });
+for (const id of ["#epgrow", "#eproom"]) $(id).addEventListener("input", sliders);
+$("#eppic").onclick = () => $("#eppicfile").click();
+$("#eppicfile").onchange = () => { epPicture = $("#eppicfile").files[0] || null; $("#eppicname").textContent = epPicture ? epPicture.name : ""; };
+$("#epfold").onclick = () => { $("#editpanel").classList.toggle("folded"); $("#epfold").textContent = $("#editpanel").classList.contains("folded") ? "▸" : "▾"; };
+$("#epask").addEventListener("submit", async e => {
+  e.preventDefault(); $("#epfind").disabled = true;
+  try {
+    const picture = epPicture ? { name: epPicture.name, data: await readAs(epPicture) } : null;
+    await api("api/edit", { project: current, part: $("#eppart").value, change: $("#epchange").value, picture });
+    $("#epask").reset(); epPicture = null; $("#eppicname").textContent = ""; EDIT.other = null; refresh();
+  } catch (err) { alert(err.message); }
+  $("#epfind").disabled = false;
+});
+$("#epgo").onclick = async () => {
+  if (!EDIT.id) return; $("#epgo").disabled = true;
+  try { await api("api/edit_go", { project: current, edit: EDIT.id, box: boxNow() }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
+  $("#epgo").disabled = false;
+};
+$("#epother").onclick = () => { EDIT.other = EDIT.id; dropEdit(); drawEditPanel(lastState); };
+let lastState = null;
+function drawEditPanel(st) {
+  lastState = st;
+  const panel = $("#editpanel");
+  edits = st.edits || [];
+  const show = !!(st.ready || st.importing);
+  panel.hidden = !show; if (!show) { dropEdit(); return; }
+  const last = edits[edits.length - 1];
+  const stage = st.importing ? "importing" : !last || last.id === EDIT.other ? "ask" : last.stage;
+  $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = stage !== "placed"; $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
+  for (const el of $("#epask").querySelectorAll("input,button")) el.disabled = stage === "importing";
+  const ready = st.ready || {};
+  $("#epstate").textContent = st.importing ? "your model is being imported" :
+    `${ready.source === "uploaded" ? "your model" : "the model you made"}${ready.rigged ? ", rigged" : ""}` + (edits.length ? ` · ${edits.length} edit${edits.length > 1 ? "s" : ""}` : "");
+  if (stage === "importing") $("#epwork").textContent = "Importing your model: its meshes, its colours and its skeleton (rigged first when it has none)…";
+  if (stage === "asked" || stage === "finding") $("#epwork").textContent = `Looking for the ${last.part} on 12 photos of the model…`;
+  if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: the mask, the picture of the change, then VoxHammer (about 15 minutes; the chat says each step).`;
+  if (stage === "done" && last.result) $("#epchange").placeholder = "e.g. short red sneakers";
+  if (stage === "placed") {
+    const c = last.centre, judged = last.centre_check || {};
+    const how = { found: `The AI found the ${last.part} in ${c.found_in} of ${c.of} photos.`,
+                  skeleton: `The ${last.part} isn't on the model yet: the point is on the skeleton's ${c.region}.`,
+                  none: `The ${last.part} wasn't found: put the point by hand.` }[c.how] || "";
+    const look = (judged.findings || []).filter(f => f.level !== "ok").map(f => f.say).join("; ");
+    $("#epsay").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"), how + " Move the box or the point if it's not right, then Make it.",
+      look ? h("span", { class: "find" }, h("br"), "To look at: " + look) : "");
+    if (EDIT.id !== last.id) { const b = c.box || {}; $("#epuse").value = b.use || "part_space"; $("#epgrow").value = b.grow ?? 1; $("#eproom").value = b.room ?? 0; sliders(); }
+    drawEditIn3d(last);
+  } else if (EDIT.group) dropEdit();
 }
 // ---- delete (into the trash)
 $("#del").onclick = async () => {
@@ -686,7 +910,21 @@ $("#delform").addEventListener("submit", async e => {
 });
 // ---- a new character
 const readAs = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
-$("#new").onclick = () => { $("#newform").reset(); $("#newpreview").replaceChildren(); $("#newerror").textContent = ""; $("#newbox").showModal(); };
+$("#new").onclick = () => $("#choosebox").showModal();  // the scenario's User node: two choices
+$("#choosecancel").onclick = () => $("#choosebox").close();
+$("#pickmake").onclick = () => { $("#choosebox").close(); $("#newform").reset(); $("#newpreview").replaceChildren(); $("#newerror").textContent = ""; $("#newbox").showModal(); };
+$("#pickmodel").onclick = () => { $("#choosebox").close(); $("#modelform").reset(); $("#modelerror").textContent = ""; $("#modelbox").showModal(); };
+$("#modelcancel").onclick = () => $("#modelbox").close();
+$("#modelname").oninput = () => { $("#modelname").value = $("#modelname").value.toLowerCase().replace(/ /g, "_"); };
+$("#modelform").addEventListener("submit", async e => {
+  e.preventDefault(); const f = $("#modelfile").files[0]; if (!f) return;
+  $("#modelgo").disabled = true; $("#modelerror").textContent = `Uploading ${(f.size / 1e6).toFixed(1)} MB…`;
+  try {
+    const r = await api("api/new", { name: $("#modelname").value, model: { name: f.name, data: await readAs(f) } });
+    store.set("inpainting.project", r.name); $("#modelbox").close(); await start(true);
+  } catch (err) { $("#modelerror").textContent = err.message; }
+  $("#modelgo").disabled = false;
+});
 $("#newcancel").onclick = () => $("#newbox").close();
 $("#newfiles").onchange = () => $("#newpreview").replaceChildren(...[...$("#newfiles").files].map(f => pic(URL.createObjectURL(f), f.name)));
 $("#newname").oninput = () => { $("#newname").value = $("#newname").value.toLowerCase().replace(/ /g, "_"); };
@@ -706,8 +944,9 @@ async function start(again) {
     const sel = $("#project"); sel.replaceChildren(...names.map(n => h("option", { value: n }, n)));
     current = names.includes(store.get("inpainting.project")) ? store.get("inpainting.project") : names[0] || null;
     if (current) sel.value = current;
-    sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); clear3d(); $("#messages").replaceChildren(); refresh(); };
-    if (!current) $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: playground/outputs/inpainting/<name>/inpainting.json"));
+    sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); dropEdit(); EDIT.ai = null; EDIT.other = null; clear3d(); $("#messages").replaceChildren(); refresh(); };
+    if (!current) { $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: press + New to start."));
+                    if (!again) $("#choosebox").showModal(); }
   } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python pipeline/5_front_ends/scripts/inpainting_page.py")); }
   if (again) clear3d();
   refresh(); if (!ticking) { ticking = true; setInterval(refresh, 2000); }

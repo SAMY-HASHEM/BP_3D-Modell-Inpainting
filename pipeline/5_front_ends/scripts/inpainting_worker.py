@@ -17,6 +17,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
 import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import gc
 import json
+import re
 import os
 import sys
 import time
@@ -683,6 +684,97 @@ def make_step(name, part_id):
             os.remove(request_file)
 
 
+# ---- the scenario: an own 3D model (2.0 import) and edits part by part (2.1 to 2.5, edit_part.py)
+def show_part(name, part_id, model, title, what):
+    """A model into the page's 3D view as a part (parts/<id>/model.glb), listed in the plan once."""
+    import shutil
+    from inpainting_page import LOCK, plan_path, save
+    out = os.path.join(ROOT, name, "parts", part_id)
+    os.makedirs(out, exist_ok=True)
+    shutil.copy(model, os.path.join(out, "model.glb.tmp"))
+    os.replace(os.path.join(out, "model.glb.tmp"), os.path.join(out, "model.glb"))
+    with LOCK:
+        raw = json.load(open(plan_path(name)))
+        if not any(p["id"] == part_id for p in raw["parts"]):
+            raw["parts"].append({"id": part_id, "name": title, "kind": "base" if part_id.startswith("01") else "piece",
+                                 "what": what, "prompt": "", "quiet": True})  # its own message says what it is
+            raw["parts"].sort(key=lambda p: p["id"])
+            save(plan_path(name), raw)
+
+
+def chat_pictures(name, text, paths):
+    from PIL import Image
+    idx = [add_made(name, Image.open(p).convert("RGB")) for p in paths if p and os.path.isfile(p)]
+    inpainting_says(name, text, sources=idx or None)
+
+
+def do_import(name):
+    """The user's own model: read, joined into one textured mesh, rigged when it has no skeleton (2.0 import)."""
+    from import_check import check
+    from import_model import import_model
+    folder = os.path.join(ROOT, name)
+    request_path = os.path.join(folder, "import_request.json")
+    request = json.load(open(request_path))
+    os.remove(request_path)  # once: a failed import is said in the chat, not tried again and again
+    let_go()
+    inpainting_says(name, f"Your model **{request.get('file_name') or 'model'}** is here. I'm reading it: its meshes, its "
+                          "colours, and whether it has a skeleton. Without one it goes through the rigging (about 6 minutes).")
+    print(time.strftime("%H:%M:%S"), "import", name, flush=True)
+    ready = import_model(os.path.join(PROJECT, request["file"]), folder, report=lambda text: print("  ", text, flush=True))
+    base = os.path.join(folder, "base_3d")
+    shown = next(p for p in (os.path.join(base, "rig_rigged.glb"), os.path.join(base, "uploaded.glb"),
+                             os.path.join(base, "shape.glb")) if os.path.isfile(p))
+    show_part(name, "01_base_body", shown, "Your model" + (" (rigged)" if ready["rigged"] else ""),
+              "the uploaded model, ready to edit")
+    judged = check(folder)
+    notes = "; ".join(f["say"] for f in judged["findings"])
+    inpainting_says(name, f"Ready to edit: {ready['how']}. {'; '.join(ready['notes'])}." + (f"\nTo look at: {notes}." if notes else "") +
+                    "\n\nWhich part would you like to edit? Use **Edit a part** below.")
+
+
+def do_edit(name, edit):
+    """One edit from where it stands: up to the centre point (then the user moves the box), or on to the end."""
+    from edit_part import run
+    folder = os.path.join(ROOT, name, "edits", edit)
+    job_path = os.path.join(folder, "run.json")
+    job = json.load(open(job_path))
+    let_go()
+    print(time.strftime("%H:%M:%S"), "edit", name, edit, job.get("until") or "to the end", flush=True)
+
+    def report(text):
+        print("  ", text, flush=True)
+        if re.match(r"(2\.\d|done:|the box)", text):  # the steps go into the chat, the details stay in the log
+            inpainting_says(name, text)
+    try:
+        result = run(folder, job.get("until"), report)
+    finally:
+        if os.path.isfile(job_path):
+            os.remove(job_path)
+    request = json.load(open(os.path.join(folder, "request.json")))
+    say_findings = lambda judged: "; ".join(f["say"] for f in (judged or {}).get("findings", []))
+    if result.get("stopped") == "centre":
+        centre = result["centre"]
+        how = {"found": f"I found the {request['part']} in {centre['found_in']} of {centre['of']} photos",
+               "skeleton": f"I didn't see the {request['part']} on the model, so I put it on the skeleton's {centre.get('region')}",
+               "none": f"I couldn't find the {request['part']}: put the point by hand"}[centre["how"]]
+        found = say_findings(result.get("judge"))
+        chat_pictures(name, f"{how}. The yellow point is its middle, the blue box is what will be made new." +
+                      (f"\nTo look at: {found}." if found else "") +
+                      "\n\nMove or resize the box in 3D if it's not right, choose what in the box is made new, then press **Make it**.",
+                      [os.path.join(folder, "centre.jpg")])
+    elif result.get("stopped"):
+        inpainting_says(name, f"Stopped at the {result['stopped']}: {say_findings(result.get('judge')) or 'see the log'}. "
+                              "Change the box and press Make it again.")
+    elif result.get("model"):
+        if result.get("accepted"):
+            show_part(name, "02_character", result["model"], "Character so far", "the model with every edit so far")
+        chat_pictures(name, f"The {request['part']} is done: {result['say']}. "
+                            "Before and after:" + ("" if result.get("accepted") else "\nIt is not taken over yet: look at it first.") +
+                      "\n\nAnother part? Tell me which one in **Edit a part**.", [result.get("check")])
+    else:
+        inpainting_says(name, f"The edit didn't work: {result.get('say')}")
+
+
 def main():
     global _last
     print("The Inpainting page's worker: watching", ROOT, flush=True)
@@ -695,6 +787,12 @@ def main():
             try:
                 if os.path.isfile(os.path.join(folder, "plan_request.json")):
                     plan(name); busy = True
+                if os.path.isfile(os.path.join(folder, "import_request.json")):
+                    do_import(name); busy = True
+                edits_dir = os.path.join(folder, "edits")
+                for edit in sorted(os.listdir(edits_dir)) if os.path.isdir(edits_dir) else []:
+                    if os.path.isfile(os.path.join(edits_dir, edit, "run.json")):
+                        do_edit(name, edit); busy = True
                 n = unanswered(name)
                 if n is not None:
                     wish = reply(name, n); busy = True

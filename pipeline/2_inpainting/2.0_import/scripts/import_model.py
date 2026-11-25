@@ -145,6 +145,10 @@ def one_mesh(path, z_up=False):
     for kind in sorted(set(kinds)):
         notes.append(f"{kinds.count(kind)} mesh(es): {kind}")
     mesh = meshes[0] if len(meshes) == 1 else trimesh.util.concatenate(meshes)
+    before = len(mesh.vertices)
+    mesh.merge_vertices()  # a corner shared by faces is one vertex (Blender's export repeats it per face); UV seams stay
+    if len(mesh.vertices) < before:
+        notes.append(f"{before - len(mesh.vertices):,} repeated vertices merged")
     if len(meshes) > 1:
         notes.append(f"{len(meshes)} meshes joined into one, their textures packed into one")
     if z_up:  # Z up -> glTF's Y up
