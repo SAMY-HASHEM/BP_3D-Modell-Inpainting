@@ -38,9 +38,34 @@ PROJECT = page.PROJECT
 PY = sys.executable
 BLENDER = os.path.join(PROJECT, "blender", "blender")
 
-DRESS = ("Put onto this grey figure exactly the {thing} from the second picture, and nothing else: the same shape, "
-         "size, colours, material and details, in the same place on the body. Everything already on the figure stays "
-         "exactly as it is; the figure keeps exactly its pose, its size, its position and this camera angle. ")
+DRESS = ("Put onto this grey figure exactly the {thing} shown in the second picture, and nothing else: copy it from the "
+         "second picture exactly, the same design, the same style and proportions (stylised and cartoon-like when it is "
+         "so there), the same shape, height, width, colours, material and details, in the same place on the body. "
+         "Do not draw your own version of it. Everything already on the figure stays exactly as it is; the figure "
+         "keeps exactly its pose, its size, its position and this camera angle. ")
+
+
+def object_reference(name, points, obj, margin=0.25):
+    """The object's own area cut from the A-pose front: the reference the edit model copies it from. (With the whole
+    character as reference it drew its own idea of the thing: tall realistic riding boots for the mushroom's short
+    chunky cartoon boots, Nov 25.) The mask's points are put on the base body's front picture (it shares the
+    A-pose's frame) through the skeleton, and the same box is cut from the A-pose; headwear reaches to the top."""
+    plan = page.state(name)
+    made = plan["made"]
+    apose = Image.open(os.path.join(PROJECT, plan["sources"][made[0]])).convert("RGB")
+    base_front = Image.open(os.path.join(PROJECT, plan["sources"][made[2]])).convert("RGB")
+    xy = st.to_picture(name, base_front, "front")(points)[:, :2]
+    x0, y0 = xy.min(0); x1, y1 = xy.max(0)
+    w, h = x1 - x0, y1 - y0
+    pad = margin * max(w, h, 0.08 * apose.height)
+    box = [x0 - pad, y0 - pad, x1 + pad, y1 + pad]
+    if obj.get("room"):  # a hat or what sits on it: everything above the head too
+        box[1] = 0
+    side = max(box[2] - box[0], box[3] - box[1])
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    box = [int(max(0, cx - side / 2)), int(max(0, cy - side / 2)), int(min(apose.width, cx + side / 2)),
+           int(min(apose.height, cy + side / 2))]
+    return apose.crop(box)
 
 
 def say(name, text, pictures=(), views=None):
@@ -82,11 +107,13 @@ def inject(name, current, obj, k, reference, seed):
     os.makedirs(folder, exist_ok=True)
     before = st.photograph(current, views=[(0, 0)])[0][0]
     before.save(os.path.join(folder, "before.png"))
+    pts, _ = st.section_mask(name, current, obj["sections"])
+    reference = object_reference(name, pts, obj)
+    reference.save(os.path.join(folder, "reference.png"))
     after = sp.edit(before, DRESS.format(thing=obj["thing"]) + st.NO_LIGHT, seed=seed, reference=reference)
     after = after.resize(before.size)
     after.save(os.path.join(folder, "after.png"))
     sp.stop()
-    pts, _ = st.section_mask(name, current, obj["sections"])
     np.save(os.path.join(folder, "mask_points.npy"), pts)
     out = os.path.join(folder, f"model_seed{seed}.glb")
     cmd = [PY, os.path.join(PROJECT, "scripts/inpainting/inpaint.py"), current, os.path.join(folder, "after.png"),
