@@ -2,10 +2,10 @@
 
 Usage:
     source activate.sh
-    python scripts/generation/generate.py pictures/my_picture.png
-    python scripts/generation/generate.py pictures/my_picture.png --resolution 1536 --seed 7
-    python scripts/generation/generate.py pictures/parts/*.png        # several pictures, TRELLIS.2 loaded once
-    python scripts/generation/generate.py pictures/my_picture.png --texture-guidance 3   # colours follow the picture more
+    python nodes/1_model_generation/1.4_shape/scripts/generate.py pictures/my_picture.png
+    python nodes/1_model_generation/1.4_shape/scripts/generate.py pictures/my_picture.png --resolution 1536 --seed 7
+    python nodes/1_model_generation/1.4_shape/scripts/generate.py pictures/parts/*.png        # several pictures, TRELLIS.2 loaded once
+    python nodes/1_model_generation/1.4_shape/scripts/generate.py pictures/my_picture.png --texture-guidance 3   # colours follow the picture more
 
 The results go to outputs/: the picture after background removal (*_input.png) and the model (*.glb).
 """

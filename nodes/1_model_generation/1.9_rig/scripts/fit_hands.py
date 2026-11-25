@@ -22,7 +22,7 @@ On the mesh, for each hand:
                 palm's to the hand, smoothed along the surface a little; the hand's share of a sleeve piece goes to
                 the forearm. Points of a finger belong to that finger only (nothing of the sleeve or the body)
 
-    python scripts/rigging/fit_hands.py rigged.blend out.blend [--glb]      (the project's Python, with scipy)
+    python nodes/1_model_generation/1.9_rig/scripts/fit_hands.py rigged.blend out.blend [--glb]      (the project's Python, with scipy)
 
 Runs Blender twice (read the mesh, write the bones and weights); prints for each finger its length and points.
 """

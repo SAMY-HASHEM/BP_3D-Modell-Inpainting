@@ -9,7 +9,7 @@ points where the same bone of the tracked person points, frame by frame, parents
   every other bone                 the smallest turn that points it the same way, from where its parent has put it
 The hips also move: the tracked hips' way through the room, scaled to the model (by the legs' length), on its floor.
 
-    blender -b --python scripts/rigging/motion_to_rig.py -- rigged.glb joints.npz out_folder [--start 0] [--frames 300]
+    blender -b --python nodes/1_model_generation/1.9_rig/scripts/motion_to_rig.py -- rigged.glb joints.npz out_folder [--start 0] [--frames 300]
         [--keep-colours] [--no-frames]
 
 The model gets one even skin colour (its own colours are often dark: the moving body is hard to see); --keep-colours

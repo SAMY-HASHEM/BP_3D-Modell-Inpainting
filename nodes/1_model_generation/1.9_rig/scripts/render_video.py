@@ -1,7 +1,7 @@
 """A rigged, animated character as a video in its own colours (from the front-left, a little above), plus the
 pictures of frames 1, 16 and 26 (hold_item.py --swing: held, raised, chopped).
 
-    blender -b --python scripts/rigging/render_video.py -- animated.blend out     # out.mp4, out_frame01.png ...
+    blender -b --python nodes/1_model_generation/1.9_rig/scripts/render_video.py -- animated.blend out     # out.mp4, out_frame01.png ...
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

@@ -10,8 +10,8 @@ so the skeleton and the skin weights come from one look at the latent. The finge
 have them (has_fingers); the toes' skin is left out for the rigs whose toes rig_data.py placed itself (has_toes).
 
     source activate.sh
-    python scripts/rigging/rig_head.py train --data datasets/rig_latents --out local_ai_models/rig_head
-    python scripts/rigging/rig_head.py predict local_ai_models/rig_head/best.pt in.npz [more.npz] --out folder
+    python nodes/1_model_generation/1.9_rig/scripts/rig_head.py train --data datasets/rig_latents --out local_ai_models/rig_head
+    python nodes/1_model_generation/1.9_rig/scripts/rig_head.py predict local_ai_models/rig_head/best.pt in.npz [more.npz] --out folder
 
 predict writes <out>/<name>.npz in rig_data.py's format (coords, feats, joints, skin, fingers, has_fingers), so
 rig_picture.py draws it. A model from TRELLIS.2 or Pixal3D is first encoded like the training data (rig_from_glb.py).

@@ -3,7 +3,7 @@ lie in, the marks grown by --grow voxels, everything enclosed filled, the outsid
 Needs no inside / outside from the mesh: TRELLIS.2's 1536 export is open patches facing any way, and Blender's voxel
 remesh made lace of it (the knight made in one go, Nov 23). Thin open sheets become thin closed slabs.
 
-    python scripts/generation/skin_surface.py in.ply out.ply --voxel 0.004 [--grow 1]
+    python nodes/1_model_generation/1.6_retopology/scripts/skin_surface.py in.ply out.ply --voxel 0.004 [--grow 1]
 
 (--voxel in the mesh's own units.) Runs where scikit-image is (MV-Adapter's environment).
 """

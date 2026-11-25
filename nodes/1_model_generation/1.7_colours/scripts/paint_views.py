@@ -15,7 +15,7 @@ own colours. For views whose cameras nobody wrote down (frames of a turntable vi
   3 paint     each texel: seen by which pictures (depth test), how straight (full colour to 50 degrees, none from
               72); the pictures blended by that weight squared; texels no picture sees keep the model's colours
 
-    python scripts/generation/paint_views.py model.glb --pictures front.png back.png side_a.png ... \\
+    python nodes/1_model_generation/1.7_colours/scripts/paint_views.py model.glb --pictures front.png back.png side_a.png ... \\
         --views 0 180 side side 135 45 --out painted.glb
 
 The model in glTF axes, front +Z (as generate.py / multi_image.py write them; the first picture was the front).

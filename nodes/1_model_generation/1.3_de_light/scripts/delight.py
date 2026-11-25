@@ -12,8 +12,8 @@ the result from above. Glowing parts (lamps) are lit in both and come out as the
 Why (Nov 23): the motorcycle girl's model came out a quarter darker than her video (base colour 0.235 vs 0.317
 without the grey views): the video's shadows had gone into the colours.
 
-    python scripts/generation/delight.py colour.png grey.png out.png          # two pictures of the same view
-    python scripts/generation/delight.py --video painted.mp4 grey.mp4 --frames 108 199 58 --out views/ [--names a b c]
+    python nodes/1_model_generation/1.3_de_light/scripts/delight.py colour.png grey.png out.png          # two pictures of the same view
+    python nodes/1_model_generation/1.3_de_light/scripts/delight.py --video painted.mp4 grey.mp4 --frames 108 199 58 --out views/ [--names a b c]
 
 The two must line up (the same view, the same framing; checked: the masks' overlap is printed, under 0.95 it warns).
 Video mode cuts the object out (RMBG-2.0) and crops it like views_from_video.py --cutout; writes delit_<name>.png.

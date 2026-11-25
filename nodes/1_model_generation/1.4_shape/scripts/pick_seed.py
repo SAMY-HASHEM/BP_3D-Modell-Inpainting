@@ -10,7 +10,7 @@ The outline can't see what is wrong inside it (a melted face, a hole, a doubled 
 below, and lists its defects and gives 1 to 10. The model's total is half the outline score and half the AI's; without
 an answer (Ollama not running, --no-ai) the outline alone decides.
 
-    python scripts/pipeline/pick_seed.py --pictures a.png b.png c.png --models seed42.glb seed1.glb seed2.glb --out folder
+    python nodes/1_model_generation/1.4_shape/scripts/pick_seed.py --pictures a.png b.png c.png --models seed42.glb seed1.glb seed2.glb --out folder
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

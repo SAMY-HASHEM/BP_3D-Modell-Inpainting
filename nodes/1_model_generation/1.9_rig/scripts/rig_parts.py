@@ -14,11 +14,11 @@ was turned (the toaster robot, Nov 16).
   parts    parts.json: every named part with its bones, its joint and its box in the model's glTF coordinates:
            where "the left hand" is, for placing a new part or for the area of an inpainting
 
-    blender -b --python scripts/tools/rig_parts.py -- rigged.glb out.glb          # + out.json
+    blender -b --python nodes/1_model_generation/1.9_rig/scripts/rig_parts.py -- rigged.glb out.glb          # + out.json
     python rig_parts_picture.py out                                               # out.jpg: the parts in colours
 
 One fused mesh (what TRELLIS.2 makes) has one piece: it keeps the rig's blended weights, only the names are added.
-The whole way from a model: scripts/tools/rig.sh model.glb out_folder
+The whole way from a model: nodes/1_model_generation/1.9_rig/scripts/rig.sh model.glb out_folder
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

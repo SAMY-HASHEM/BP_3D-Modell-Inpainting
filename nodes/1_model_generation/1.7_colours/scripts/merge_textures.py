@@ -10,7 +10,7 @@ same surface with a few faces fewer: matched by the faces' centres):
   result   faithful_low + vivid_detail + agree x (vivid_low - faithful_low)
            = the vivid texture where they agree, the faithful colours with the vivid one's detail where they don't
 
-    python scripts/generation/merge_textures.py faithful.glb vivid.glb --out merged.glb [--cell 0.015] [--agree 14]
+    python nodes/1_model_generation/1.7_colours/scripts/merge_textures.py faithful.glb vivid.glb --out merged.glb [--cell 0.015] [--agree 14]
 
 Writes merged.glb (the vivid one's mesh and UVs) and merged_agree.png (white: the vivid colours kept).
 """

@@ -1,7 +1,7 @@
 """A rigged model (rig_from_glb.py) as a .blend that is ready to play: the bones visible (sticks, in front of the
 body), in Pose Mode, and a 4-second wave of the right arm (press Space in Blender).
 
-    blender -b --python scripts/rigging/wave_demo.py -- model_rigged.glb model_wave.blend
+    blender -b --python nodes/1_model_generation/1.9_rig/scripts/wave_demo.py -- model_rigged.glb model_wave.blend
 
 The bones are turned about the world's axes (a glTF's bones have their own, turned ones).
 """

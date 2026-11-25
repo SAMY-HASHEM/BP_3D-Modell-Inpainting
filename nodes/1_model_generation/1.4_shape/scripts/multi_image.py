@@ -2,12 +2,12 @@
 
 Usage:
     source activate.sh
-    python scripts/generation/multi_image.py pictures/front.png pictures/back.png
-    python scripts/generation/multi_image.py pictures/front.png pictures/back.png --mode stochastic --resolution 1536
+    python nodes/1_model_generation/1.4_shape/scripts/multi_image.py pictures/front.png pictures/back.png
+    python nodes/1_model_generation/1.4_shape/scripts/multi_image.py pictures/front.png pictures/back.png --mode stochastic --resolution 1536
     # colour pictures for everything, a grey clay render only for structure and shape:
-    python scripts/generation/multi_image.py pictures/m40.jpg pictures/m41.jpg --shape-only pictures/m44_clay.jpg
+    python nodes/1_model_generation/1.4_shape/scripts/multi_image.py pictures/m40.jpg pictures/m41.jpg --shape-only pictures/m44_clay.jpg
     # grey views for the shape, a colour picture of another version (e.g. with extra wings) only for the colours:
-    python scripts/generation/multi_image.py grey_front.png grey_back.png --shape-only --colour-only colour.png
+    python nodes/1_model_generation/1.4_shape/scripts/multi_image.py grey_front.png grey_back.png --shape-only --colour-only colour.png
 
 TRELLIS.2 was trained with one picture only. This is the training-free trick from TRELLIS v1
 (run_multi_image), moved to TRELLIS.2: every sampling step looks at the pictures through the same,

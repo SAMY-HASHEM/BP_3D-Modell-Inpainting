@@ -1,7 +1,7 @@
 """The picture of one rig-head example (rig_data.py) or prediction (rig_from_latent.py): the latent's voxels coloured by
 the bone with the most weight, and the 22 joints with their bones, from the front and from the character's left.
 
-    python scripts/rigging/rig_picture.py datasets/rig_latents/02061.npz [more.npz ...]     # writes 02061.jpg next to it
+    python nodes/1_model_generation/1.9_rig/scripts/rig_picture.py datasets/rig_latents/02061.npz [more.npz ...]     # writes 02061.jpg next to it
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

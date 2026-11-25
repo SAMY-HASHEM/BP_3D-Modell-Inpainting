@@ -21,8 +21,8 @@ with mesh, joints and skin weights (processed.7z, raw_data.npz per model).
              voxel without a point takes its nearest point's)
 
     source activate.sh
-    python scripts/rigging/rig_data.py datasets/rigxl --lists mixamo_train vroid_train --out datasets/rig_latents
-    python scripts/rigging/rig_data.py datasets/rigxl --lists mixamo_test --out datasets/rig_latents --limit 5
+    python nodes/1_model_generation/1.9_rig/scripts/rig_data.py datasets/rigxl --lists mixamo_train vroid_train --out datasets/rig_latents
+    python nodes/1_model_generation/1.9_rig/scripts/rig_data.py datasets/rigxl --lists mixamo_test --out datasets/rig_latents --limit 5
 
 Writes <out>/<id>.npz per model and <out>/report.json (what was skipped and why). Models already done are skipped, so
 a stopped run goes on where it stopped.

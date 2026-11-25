@@ -1,6 +1,6 @@
 """A rigged character holding an item (a weapon, a tool) in its hand, the fingers closed around the item's handle.
 
-    blender -b --python scripts/rigging/hold_item.py -- rigged.blend item.glb <out> [--hand r] [--size 0.45]
+    blender -b --python nodes/1_model_generation/1.9_rig/scripts/hold_item.py -- rigged.blend item.glb <out> [--hand r] [--size 0.45]
         [--grip 0.18] [--swing]
 
   the handle    the item's long axis (its points' main direction); its head is the wider end (an axe's blade, a

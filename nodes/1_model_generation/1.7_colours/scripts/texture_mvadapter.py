@@ -6,7 +6,7 @@ paint_views.py): the views are made for the mesh.
 Runs in its own environment (conda/envs/mvadapter-venv: the main one plus diffusers, cvcuda ...; the models in
 local_ai_models/mv_adapter, downloaded on the home PC: the server can't reach Hugging Face's or GitHub's files):
 
-    conda/envs/mvadapter-venv/bin/python scripts/generation/texture_mvadapter.py model.glb --picture front.png \\
+    conda/envs/mvadapter-venv/bin/python nodes/1_model_generation/1.7_colours/scripts/texture_mvadapter.py model.glb --picture front.png \\
         --out textured.glb [--seed 42] [--text "high quality"] [--steps 50]
 
 The picture: the front view, cut out (RGBA), ideally de-lit (delight.py). The model in glTF axes, front +Z.

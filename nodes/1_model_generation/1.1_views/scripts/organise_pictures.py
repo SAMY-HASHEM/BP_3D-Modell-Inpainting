@@ -20,8 +20,8 @@ AI's own; nothing here knows what the pictures show. They are kept with the test
 the settings can be learned from them.
 
 Usage (TRELLIS.2 environment; the model is downloaded into local_ai_models/ the first time):
-    python scripts/generation/organise_pictures.py pictures/ninja pictures/monster --out outputs/organised
-    python scripts/generation/organise_pictures.py pictures/ninja --model Qwen/Qwen3-VL-2B-Instruct --cpu   # small test
+    python nodes/1_model_generation/1.1_views/scripts/organise_pictures.py pictures/ninja pictures/monster --out outputs/organised
+    python nodes/1_model_generation/1.1_views/scripts/organise_pictures.py pictures/ninja --model Qwen/Qwen3-VL-2B-Instruct --cpu   # small test
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

@@ -5,7 +5,7 @@ GEM-X (local_ai_models/motion/GEM-X, its own environment conda/envs/gemx: PyTorc
 finds the person, reads 77 2D points per frame and turns them into SOMA body parameters in the world (Y up, metres),
 with contact/IK clean-up of the feet. Here they are turned into the 77 joints' positions with SOMA's own model.
 
-    conda/envs/gemx/bin/python scripts/rigging/motion_track.py video.mp4 --out outputs/motion/<name>
+    conda/envs/gemx/bin/python nodes/1_model_generation/1.9_rig/scripts/motion_track.py video.mp4 --out outputs/motion/<name>
         [--start 0] [--duration 10] [--camera static|background]
 
 Writes <out>/joints.npz: joints (T, 77, 3) in the world, names (77), fps (30), view (the way the camera looked, in the
@@ -25,7 +25,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.path.dirname(os.path.dirname(HERE))
+PROJECT = _paths.PROJECT
 GEMX = os.path.join(PROJECT, "local_ai_models", "motion", "GEM-X")
 FPS = 30
 PART, OVERLAP = 50.0, 2.0  # seconds

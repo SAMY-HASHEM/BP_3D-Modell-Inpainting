@@ -22,10 +22,10 @@ Without pictures, --prompt first makes the front picture. Two ways to make a mis
 
 Usage (TRELLIS.2 environment; ComfyUI is started if it isn't running):
     source activate.sh
-    python scripts/generation/views_from_picture.py pictures/bee/bee-front.png pictures/bee/bee-side.png pictures/bee/bee-back.png
-    python scripts/generation/views_from_picture.py pictures/knight/knight.jpg --way sheet
-    python scripts/generation/views_from_picture.py --prompt "a small wooden treasure chest with iron bands"
-    python scripts/generation/multi_image.py outputs/views/bee-front_angles/view_*.png --resolution 1024 --steps 25
+    python nodes/1_model_generation/1.1_views/scripts/views_from_picture.py pictures/bee/bee-front.png pictures/bee/bee-side.png pictures/bee/bee-back.png
+    python nodes/1_model_generation/1.1_views/scripts/views_from_picture.py pictures/knight/knight.jpg --way sheet
+    python nodes/1_model_generation/1.1_views/scripts/views_from_picture.py --prompt "a small wooden treasure chest with iron bands"
+    python nodes/1_model_generation/1.4_shape/scripts/multi_image.py outputs/views/bee-front_angles/view_*.png --resolution 1024 --steps 25
 
 Writes outputs/views/<front picture>_<way>/view_<k>_<angle>deg.png (front first, as views_from_video.py does),
 made.txt (which views were made by Qwen) and overview.jpg; for the sheet also sheet.png.
