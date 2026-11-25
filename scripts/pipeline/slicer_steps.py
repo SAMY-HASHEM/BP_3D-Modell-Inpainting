@@ -561,7 +561,8 @@ def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, n
 # the body's sections as bone segments (joint names of rig_data.BONES: a joint is where its bone starts)
 SEGMENTS = {
     "pelvis": [("hips", "spine"), ("hips", "upper_leg_l"), ("hips", "upper_leg_r")],
-    "torso": [("spine", "chest"), ("chest", "upper_chest"), ("upper_chest", "neck")],
+    "torso": [("spine", "chest"), ("chest", "upper_chest")],
+    "upper_torso": [("upper_chest", "neck")],  # the top of the chest up to the neck's base
     "shoulders": [("upper_chest", "shoulder_l"), ("shoulder_l", "upper_arm_l"), ("upper_chest", "shoulder_r"),
                   ("shoulder_r", "upper_arm_r")],
     "upper_arms": [("upper_arm_l", "lower_arm_l"), ("upper_arm_r", "lower_arm_r")],
@@ -573,8 +574,9 @@ SEGMENTS = {
     "shins": [("lower_leg_l", "foot_l"), ("lower_leg_r", "foot_r")],
     "feet": [("foot_l", "toe_l"), ("foot_r", "toe_r")],
 }
-VEST = ["pelvis", "torso", "shoulders", "upper_arms", "forearms", "thighs<0.2"]  # a bodysuit with sleeves: a vest, its
-# sleeves, and the top fifth of the thighs (the bottom and the crotch reach below the hip joints)
+VEST = ["pelvis", "torso", "upper_torso<0.6", "shoulders", "upper_arms", "forearms", "thighs<0.2"]  # a bodysuit with sleeves: a vest, its
+# sleeves, and the top fifth of the thighs (the bottom and the crotch reach below the hip joints); its top ends below the
+# neck (up to the neck, the new part grew round it and the head sank in)
 
 
 def section_mask(name, model_path, sections, room=2, grid=64, smooth=1.0):
