@@ -122,24 +122,32 @@
   #onebyone.show { display:flex; }
   #onebyone span { min-width:140px; text-align:center; color:var(--sand); font-weight:600; }
   #modes { top:56px; }
-  /* developer mode: the pipeline as nodes */
+  /* developer mode: the pipeline as nodes on a canvas of cells (like ComfyUI): drag nodes, drag the canvas, scroll to zoom */
   #dev { position:fixed; inset:52px 0 0 0; background:var(--ink); z-index:8; display:flex; flex-direction:column; }
   #dev[hidden] { display:none; }
   .devbar { display:flex; gap:10px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); }
   .devbar .grow { flex:1; }
-  #devgraph { flex:1; overflow:auto; padding:24px 16px; display:flex; flex-wrap:wrap; gap:34px 46px; align-content:flex-start; }
-  .gnode { position:relative; width:230px; background:var(--raised); border:1px solid var(--line); border-radius:10px;
-           cursor:pointer; box-shadow:0 2px 0 #0006; }
+  #devgraph { flex:1; position:relative; overflow:hidden; cursor:grab; touch-action:none;
+              background-color:#16110a;
+              background-image:linear-gradient(#2a2214 1px, transparent 1px), linear-gradient(90deg, #2a2214 1px, transparent 1px),
+                               linear-gradient(#211a10 1px, transparent 1px), linear-gradient(90deg, #211a10 1px, transparent 1px);
+              background-size:var(--big) var(--big), var(--big) var(--big), var(--small) var(--small), var(--small) var(--small); }
+  #devgraph.panning { cursor:grabbing; }
+  #devworld { position:absolute; left:0; top:0; transform-origin:0 0; }
+  #devwires { position:absolute; left:0; top:0; overflow:visible; pointer-events:none; }
+  #devwires path { fill:none; stroke:#8fbf6a; stroke-width:3; opacity:.85; }
+  .gnode { position:absolute; width:240px; background:var(--raised); border:1px solid var(--line); border-radius:10px;
+           cursor:move; box-shadow:0 6px 18px #0008; user-select:none; }
   .gnode:hover, .gnode.sel { border-color:var(--sand); }
-  .gnode .head { background:#3a2d14; border-radius:10px 10px 0 0; padding:6px 10px; font:600 13px Inter; color:var(--sand);
+  .gnode .head { background:#3a2d14; border-radius:10px 10px 0 0; padding:7px 12px; font:600 13px Inter; color:var(--sand);
                  display:flex; justify-content:space-between; gap:8px; }
   .gnode .head .n { color:var(--dim); font-weight:500; }
-  .gnode .body { padding:8px 10px; font-size:12px; line-height:1.4; }
+  .gnode .body { padding:9px 12px 11px; font-size:12px; line-height:1.4; }
   .gnode .body code { color:var(--text); font-size:11.5px; overflow-wrap:anywhere; }
-  .gnode .sock { position:absolute; top:50%; width:10px; height:10px; margin-top:-5px; border-radius:50%; background:var(--ok); }
-  .gnode .sock.in { left:-6px; } .gnode .sock.out { right:-6px; }
-  .gnode:not(:last-child)::after { content:"→"; position:absolute; right:-36px; top:50%; margin-top:-11px; color:var(--dim); font-size:18px; }
-  .gnode.group { width:300px; border-width:2px; }
+  .gnode .sock { position:absolute; top:19px; width:12px; height:12px; border-radius:50%; background:#8fbf6a; border:2px solid #16110a; }
+  .gnode .sock.in { left:-7px; } .gnode .sock.out { right:-7px; }
+  .gnode.group { width:320px; border-width:2px; }
+  .gnode .open { margin-top:8px; padding:3px 9px; font-size:12px; }
   .gnode .missing { color:var(--bad); }
   #devinfo { border-top:1px solid var(--line); padding:12px 16px; min-height:92px; white-space:pre-wrap; }
   @media (max-width:820px) { main, main.swapped { flex-direction:column; } #divider { flex:0 0 10px; cursor:row-resize; } .half { flex:1 1 50%; } #slicer { border:0; border-bottom:1px solid var(--line); } .msg { max-width:96%; } }
@@ -260,45 +268,94 @@ $("#viewfull").onclick = () => full("view");
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && (main.classList.contains("full-chat") || main.classList.contains("full-view"))) {
   main.classList.remove("full-chat", "full-view"); $("#chatfull").textContent = $("#viewfull").textContent = "⛶ Full screen"; setTimeout(resize, 50); } });
 
-// ---- developer mode: the pipeline as nodes (the same graph as Blender's outputs/pipeline_nodes.blend)
-let devData = null, devGroup = null;
+// ---- developer mode: the pipeline as nodes on a canvas of cells (the same graph as Blender's outputs/pipeline_nodes.blend)
+// nodes sit on cells and can be dragged (they snap to the cells; their places are remembered on this computer), the
+// wires are curves from a node's right socket to the next one's left socket, the canvas pans (drag) and zooms (wheel)
+const CELL = 40, COLS = 5, STEP_X = 8, STEP_Y = 6;  // a node every 8 cells across, rows 6 cells apart
+let devData = null, devGroup = null, cam = { x: 40, y: 40, k: 1 };
 async function devOpen() {
   $("#dev").hidden = false;
   try { devData = await (await fetch("api/pipeline")).json(); } catch (e) { $("#devgraph").textContent = "Could not load the pipeline: " + e; return; }
-  devShow(null);
+  devShow(devGroup);
 }
-function devNode(title, n, lines, cls, onclick) {
-  const el = h("div", { class: "gnode " + cls, tabindex: "0" },
-    h("span", { class: "sock in" }), h("span", { class: "sock out" }),
-    h("div", { class: "head" }, h("span", {}, title), h("span", { class: "n" }, n)),
-    h("div", { class: "body" }, ...lines));
-  el.onclick = onclick; el.onkeydown = e => { if (e.key === "Enter") onclick(); };
-  return el;
+function devPlaces(key, n) {  // a snake of rows: left to right, then the next row
+  let saved = null; try { saved = JSON.parse(store.get("slicer.dev." + key) || "null"); } catch {}
+  return Array.from({ length: n }, (_, i) => saved?.[i] || { c: (i % COLS) * STEP_X, r: Math.floor(i / COLS) * STEP_Y });
+}
+function devNode(title, n, lines, cls) {
+  return h("div", { class: "gnode " + cls, tabindex: "0" }, h("span", { class: "sock in" }), h("span", { class: "sock out" }),
+    h("div", { class: "head" }, h("span", {}, title), h("span", { class: "n" }, n)), h("div", { class: "body" }, ...lines));
+}
+function devWires(nodes) {
+  const svg = $("#devwires"); svg.replaceChildren();
+  for (let i = 0; i + 1 < nodes.length; i++) {
+    const a = nodes[i], b = nodes[i + 1];
+    const x1 = a.offsetLeft + a.offsetWidth + 1, y1 = a.offsetTop + 25, x2 = b.offsetLeft - 1, y2 = b.offsetTop + 25;
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    if (x2 > x1 + 40) {  // the next node to the right: one curve with horizontal ends (out to the right, in from the left)
+      const bend = Math.max(60, (x2 - x1) * 0.5);
+      path.setAttribute("d", `M${x1},${y1} C${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`);
+    } else {  // back to the left (the next row): out to the right, down into the gap between the rows, left, and in from the left
+      const ym = (Math.max(a.offsetTop + a.offsetHeight, y1) + Math.min(b.offsetTop, y2)) / 2 + (y2 > y1 ? 0 : 0);
+      const r = 50;
+      path.setAttribute("d", `M${x1},${y1} C${x1 + r},${y1} ${x1 + r},${ym} ${x1},${ym} L${x2},${ym} C${x2 - r},${ym} ${x2 - r},${y2} ${x2},${y2}`);
+    }
+    svg.append(path);
+  }
+}
+function devView() {
+  $("#devworld").style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`;
+  const g = $("#devgraph"); g.style.setProperty("--small", CELL * cam.k + "px"); g.style.setProperty("--big", CELL * 4 * cam.k + "px");
+  g.style.backgroundPosition = `${cam.x}px ${cam.y}px`;
 }
 function devShow(group) {
   devGroup = group; const g = $("#devgraph"); g.replaceChildren();
+  const world = h("div", { id: "devworld" }); const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.id = "devwires"; svg.setAttribute("width", "6000"); svg.setAttribute("height", "4000"); world.append(svg); g.append(world);
   $("#devback").hidden = !group;
-  if (!group) {
-    $("#devtitle").textContent = "Developer mode: the pipeline"; $("#devhint").textContent = "Click a node to open its pipeline.";
-    for (const gr of devData) g.append(devNode(gr.name, `${gr.steps.length} nodes`,
-      [h("div", {}, gr.description), h("div", { class: "muted" }, "last change " + gr.modified)], "group", () => devShow(gr)));
-    $("#devinfo").textContent = "Click a node.";
-    return;
-  }
-  $("#devtitle").textContent = group.name; $("#devhint").textContent = "Its pipeline, in the order it runs. Click a node for its details.";
-  group.steps.forEach((s, k) => {
-    const el = devNode(s.name, String(k + 1).padStart(2, "0"),
-      [h("code", {}, s.script.split("/").pop()), h("div", { class: s.exists ? "muted" : "missing" }, s.exists ? "changed " + s.modified : "file missing")], "", () => {
-        for (const o of g.querySelectorAll(".gnode")) o.classList.toggle("sel", o === el);
-        $("#devinfo").textContent = `${String(k + 1).padStart(2, "0")} ${s.name}\nscript: ${s.script.split("/").pop()}   call: ${s.call}\naddress: ${s.address}\nlast change: ${s.modified}\n\n${s.description}`;
-      });
-    g.append(el);
+  const items = group ? group.steps : devData, key = group ? group.name : "top", places = devPlaces(key, items.length), nodes = [];
+  $("#devtitle").textContent = group ? group.name : "Developer mode: the pipeline";
+  $("#devhint").textContent = group ? "Its pipeline in the order it runs: drag the nodes, drag the canvas, scroll to zoom, click a node for its details."
+                                    : "Open a node to see its pipeline.";
+  items.forEach((it, k) => {
+    const el = group
+      ? devNode(it.name, String(k + 1).padStart(2, "0"), [h("code", {}, it.script.split("/").pop()),
+          h("div", { class: it.exists ? "muted" : "missing" }, it.exists ? "changed " + it.modified : "file missing")], "")
+      : devNode(it.name, `${it.steps.length} nodes`, [h("div", {}, it.description), h("div", { class: "muted" }, "last change " + it.modified),
+          h("button", { class: "open", type: "button", onclick: e => { e.stopPropagation(); devShow(it); } }, "Open ▸")], "group");
+    el.style.left = places[k].c * CELL + "px"; el.style.top = places[k].r * CELL + "px";
+    let drag = null;
+    el.addEventListener("pointerdown", e => { if (e.target.closest("button")) return; e.stopPropagation(); el.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, y: e.clientY, l: el.offsetLeft, t: el.offsetTop, moved: false }; });
+    el.addEventListener("pointermove", e => { if (!drag) return; const dx = (e.clientX - drag.x) / cam.k, dy = (e.clientY - drag.y) / cam.k;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      el.style.left = drag.l + dx + "px"; el.style.top = drag.t + dy + "px"; devWires(nodes); });
+    el.addEventListener("pointerup", () => { if (!drag) return; const moved = drag.moved; drag = null;
+      places[k] = { c: Math.round(el.offsetLeft / CELL), r: Math.round(el.offsetTop / CELL) };  // snap to the cells
+      el.style.left = places[k].c * CELL + "px"; el.style.top = places[k].r * CELL + "px"; devWires(nodes);
+      store.set("slicer.dev." + key, JSON.stringify(places));
+      if (!moved) { for (const o of nodes) o.classList.toggle("sel", o === el);
+        $("#devinfo").textContent = group
+          ? `${String(k + 1).padStart(2, "0")} ${it.name}\nscript: ${it.script.split("/").pop()}   call: ${it.call}\naddress: ${it.address}\nlast change: ${it.modified}\n\n${it.description}`
+          : `${it.name}\n${it.steps.length} nodes, last change ${it.modified}\n\n${it.description}`; } });
+    el.addEventListener("dblclick", () => { if (!group) devShow(it); });
+    world.append(el); nodes.push(el);
   });
-  $("#devinfo").textContent = "Click a node.";
+  devWires(nodes); setTimeout(() => devWires(nodes), 60);  // (a frame later too, once the fonts have set the nodes' size)
+  $("#devinfo").textContent = group ? "Click a node." : "Double-click or Open to go inside.";
+  devView();
 }
+{ const g = $("#devgraph"); let pan = null;
+  g.addEventListener("pointerdown", e => { pan = { x: e.clientX, y: e.clientY, vx: cam.x, vy: cam.y }; g.classList.add("panning"); g.setPointerCapture(e.pointerId); });
+  g.addEventListener("pointermove", e => { if (!pan) return; cam.x = pan.vx + e.clientX - pan.x; cam.y = pan.vy + e.clientY - pan.y; devView(); });
+  g.addEventListener("pointerup", () => { pan = null; g.classList.remove("panning"); });
+  g.addEventListener("wheel", e => { e.preventDefault(); const r = g.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const k = Math.min(2, Math.max(0.3, cam.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    cam.x = mx - (mx - cam.x) * k / cam.k; cam.y = my - (my - cam.y) * k / cam.k; cam.k = k; devView(); }, { passive: false }); }
 $("#devbtn").onclick = () => $("#dev").hidden ? devOpen() : ($("#dev").hidden = true);
 $("#devclose").onclick = () => { $("#dev").hidden = true; };
 $("#devback").onclick = () => devShow(null);
+if (location.hash.startsWith("#dev")) devOpen().then(() => { if (location.hash === "#dev-open" && devData) devShow(devData[0]); });  // #dev, #dev-open
 
 // ---- the 3D environment
 const view = $("#view");
