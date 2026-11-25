@@ -115,6 +115,17 @@ def inject(name, current, obj, k, reference, seed):
     after.save(os.path.join(folder, "after.png"))
     sp.stop()
     np.save(os.path.join(folder, "mask_points.npy"), pts)
+    try:  # the mask for Blender, and on Sciebo (the user: "upload the masking")
+        st.mask_glb(current, pts, os.path.join(folder, "mask_blender.glb"))
+        sys.path.insert(0, os.path.join(PROJECT, "scripts", "server"))
+        from cloud import Cloud
+        cloud, where = Cloud(), f"{name}_masks"
+        cloud.make_folder(where)
+        cloud.upload(os.path.join(folder, "mask_blender.glb"), f"{k:02d}_{obj['name']}_mask_open_in_blender.glb", where)
+        cloud.upload(os.path.join(folder, "reference.png"), f"{k:02d}_{obj['name']}_reference.png", where)
+        cloud.upload(os.path.join(folder, "after.png"), f"{k:02d}_{obj['name']}_guide.png", where)
+    except Exception as e:
+        print("   (mask upload:", e, ")", flush=True)
     out = os.path.join(folder, f"model_seed{seed}.glb")
     cmd = [PY, os.path.join(PROJECT, "scripts/inpainting/inpaint.py"), current, os.path.join(folder, "after.png"),
            "--points", os.path.join(folder, "mask_points.npy"), "--grow", "0", "--method", "inversion",
