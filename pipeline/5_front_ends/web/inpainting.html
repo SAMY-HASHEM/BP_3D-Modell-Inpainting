@@ -683,7 +683,7 @@ async function start(again) {
     sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); for (const id in loaded) parts.remove(loaded[id].object);
                            for (const id in loaded) delete loaded[id]; legend(); arrange(); seen = -1; lastKey = ""; refresh(); };
     if (!current) $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: playground/outputs/inpainting/<name>/inpainting.json"));
-  } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python scripts/pipeline/inpainting_page.py")); }
+  } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python pipeline/5_front_ends/scripts/inpainting_page.py")); }
   if (again) { for (const id in loaded) { parts.remove(loaded[id].object); delete loaded[id]; } legend(); arrange(); seen = -1; lastKey = ""; }
   refresh(); if (!ticking) { ticking = true; setInterval(refresh, 2000); }
 }
