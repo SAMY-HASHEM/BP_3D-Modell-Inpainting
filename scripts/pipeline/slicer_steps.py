@@ -647,9 +647,14 @@ def section_mask(name, model_path, sections, room=2, grid=64, smooth=1.0):
     nearest = np.array(names)[best]
     along = tt[np.arange(len(pts)), best]
     chosen = np.zeros(len(pts), bool)
-    for sec in sections:  # "thighs<0.2": only the first fifth of that section's bones (from their top)
-        name_, _, upto = sec.partition("<")
-        chosen |= (nearest == name_) & (along <= (float(upto) if upto else 1.0))
+    for sec in sections:  # "thighs<0.2": the first fifth of the section's bones (from the joint nearer the body's
+        # centre: hip, knee, shoulder, elbow); "shins>0.4": from 40 % on (the lower part of the shin, at the ankle)
+        if ">" in sec:
+            name_, _, frm = sec.partition(">")
+            chosen |= (nearest == name_) & (along >= float(frm))
+        else:
+            name_, _, upto = sec.partition("<")
+            chosen |= (nearest == name_) & (along <= (float(upto) if upto else 1.0))
     take = np.zeros(grid ** 3, bool)
     take[np.nonzero(body.reshape(-1))[0][chosen]] = True
     g = take.reshape((grid,) * 3)
