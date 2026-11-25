@@ -1,6 +1,6 @@
 #!/bin/bash
 # Downloads every AI model this project uses into the nodes' model folders (the shared Hugging Face ones into
-# nodes/0_common/model/hf_cache). What is already there is skipped,
+# pipeline/0_common/model/hf_cache). What is already there is skipped,
 # so it is safe to run again (activate.sh runs it by itself when something is missing).
 #
 #   ./download_models.sh                  # everything
@@ -10,14 +10,14 @@
 #   trellis   TRELLIS.2-4B, the TRELLIS v1 decoder, DINOv3, RMBG-2.0 (Hugging Face cache, about 23 GB;
 #             needs a Hugging Face login with access to DINOv3 and RMBG-2.0)
 #   qwen      Qwen-Image-Edit-2511 for ComfyUI + Lightning LoRA + multiple-angles LoRA (about 30 GB),
-#             in nodes/1_model_generation/1.0_pictures/model/comfyui/<kind>/ as ComfyUI expects them
+#             in pipeline/1_model_generation/1.0_pictures/model/comfyui/<kind>/ as ComfyUI expects them
 #   mask      Grounding DINO + SAM 2.1 (only if ./install_mask.sh made the mask-ai environment)
 #   vision    Qwen3-VL-8B-Instruct, the vision AI that organises pictures (about 17 GB; not in the default list)
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODELS_DIR="$PROJECT_DIR/nodes/0_common/model/hf_cache"
-PICTURE_MODELS="$PROJECT_DIR/nodes/1_model_generation/1.0_pictures/model"  # the picture generation node's own models
+MODELS_DIR="$PROJECT_DIR/pipeline/0_common/model/hf_cache"
+PICTURE_MODELS="$PROJECT_DIR/pipeline/1_model_generation/1.0_pictures/model"  # the picture generation node's own models
 CONDA_DIR="$PROJECT_DIR/conda"
 WANTED=${*:-trellis qwen mask}
 
@@ -26,7 +26,7 @@ conda activate inpainting-3d-modelling  # for the hf command
 export HF_HUB_CACHE="$MODELS_DIR" HF_MODULES_CACHE="$MODELS_DIR/modules"
 mkdir -p "$MODELS_DIR"
 
-# one file of a Hugging Face repo, flat into nodes/1_model_generation/1.0_pictures/model/comfyui/<kind>/
+# one file of a Hugging Face repo, flat into pipeline/1_model_generation/1.0_pictures/model/comfyui/<kind>/
 comfy_file() {
     local kind=$1 repo=$2 path=$3
     local target="$PICTURE_MODELS/comfyui/$kind/$(basename "$path")"
@@ -70,7 +70,7 @@ for group in $WANTED; do
         ;;
     mask)
         if [ -d "$CONDA_DIR/envs/mask-ai" ]; then
-            conda run -n mask-ai python "$PROJECT_DIR/nodes/2_masking/2.6_manual_correction/scripts/find_part.py" --download
+            conda run -n mask-ai python "$PROJECT_DIR/pipeline/2_masking/2.6_manual_correction/scripts/find_part.py" --download
         else
             echo "  skipped: no mask-ai environment (./install_mask.sh)"
         fi
