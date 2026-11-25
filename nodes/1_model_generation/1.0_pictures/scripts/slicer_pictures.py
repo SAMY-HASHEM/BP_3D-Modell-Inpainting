@@ -143,7 +143,7 @@ def cut_out(image, only=None, keep_frame=False):
 
 
 _upscaler = None
-UPSCALER = os.path.join(PROJECT, "nodes", "03_picture_generation", "model", "RealESRGAN_x4plus.pth")
+UPSCALER = os.path.join(PROJECT, "nodes", "1_model_generation", "1.0_pictures", "model", "RealESRGAN_x4plus.pth")
 
 
 def upscale(image, size=SIZE):

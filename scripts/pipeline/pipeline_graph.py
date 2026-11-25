@@ -26,8 +26,8 @@ PIPELINE = [
          {"name": "A-pose", "script": "scripts/pipeline/slicer_steps.py", "call": "apose",
           "description": "The character alone in a wide A-pose, front and back, without lamp light; the back made with "
                          "the front as reference and checked to keep its pose (outline match)."},
-         {"name": "Picture generation", "script": "nodes/03_picture_generation/scripts/picture_generation.py",
-          "call": "generate(picture, command)", "folder": "nodes/03_picture_generation",
+         {"name": "Picture generation", "script": "nodes/1_model_generation/1.0_pictures/scripts/picture_generation.py",
+          "call": "generate(picture, command)", "folder": "nodes/1_model_generation/1.0_pictures",
           "description": "A picture and a command in, the picture made from them out: Qwen-Image-Edit 2511 (local, "
                          "ComfyUI), cut to the figure's shape, then Real-ESRGAN to 2048. Its scripts and models are in "
                          "its node folder."},

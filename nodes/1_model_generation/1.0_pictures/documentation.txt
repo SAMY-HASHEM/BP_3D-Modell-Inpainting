@@ -1,12 +1,12 @@
-NODE 03  PICTURE GENERATION
+NODE 1.0  PICTURES (picture generation)
 ===========================
 
 What it does
 ------------
 A picture and a command go in; the picture made from them comes out. That is the whole job.
 
-    python nodes/03_picture_generation/scripts/picture_generation.py in.png "the command" out.png
-    python nodes/03_picture_generation/scripts/picture_generation.py in.png "the command" out.png --reference ref.png --seed 2
+    python nodes/1_model_generation/1.0_pictures/scripts/picture_generation.py in.png "the command" out.png
+    python nodes/1_model_generation/1.0_pictures/scripts/picture_generation.py in.png "the command" out.png --reference ref.png --seed 2
 
     from picture_generation import generate          (any script: scripts/_paths.py puts every node's scripts/ on the path)
     picture = generate(picture, "the command", reference=None, seed=1)

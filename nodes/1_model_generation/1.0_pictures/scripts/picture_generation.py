@@ -1,7 +1,7 @@
-"""Node 03, picture generation: a picture and a command in, the picture made from them out.
+"""Node 1.0 pictures: picture generation: a picture and a command in, the picture made from them out.
 
-    python nodes/03_picture_generation/scripts/picture_generation.py in.png "the command" out.png
-    python nodes/03_picture_generation/scripts/picture_generation.py in.png "the command" out.png --reference ref.png --seed 2
+    python nodes/1_model_generation/1.0_pictures/scripts/picture_generation.py in.png "the command" out.png
+    python nodes/1_model_generation/1.0_pictures/scripts/picture_generation.py in.png "the command" out.png --reference ref.png --seed 2
 
     from picture_generation import generate
     picture = generate(picture, "the command", reference=None, seed=1)

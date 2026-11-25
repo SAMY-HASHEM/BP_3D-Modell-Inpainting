@@ -23,7 +23,7 @@ else
     export HF_HUB_CACHE="$_project_dir/local_ai_models" HF_MODULES_CACHE="$_project_dir/local_ai_models/modules"
     # Download what is missing (download_models.sh skips what is already there)
     if [ ! -d local_ai_models/models--microsoft--TRELLIS.2-4B ] \
-        || [ ! -f nodes/03_picture_generation/model/comfyui/loras/qwen-image-edit-2511-multiple-angles-lora.safetensors ]; then
+        || [ ! -f nodes/1_model_generation/1.0_pictures/model/comfyui/loras/qwen-image-edit-2511-multiple-angles-lora.safetensors ]; then
         echo "some AI models are missing, downloading them into ./local_ai_models"
         "$_project_dir/download_models.sh"
     fi

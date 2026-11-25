@@ -9,14 +9,14 @@
 #   trellis   TRELLIS.2-4B, the TRELLIS v1 decoder, DINOv3, RMBG-2.0 (Hugging Face cache, about 23 GB;
 #             needs a Hugging Face login with access to DINOv3 and RMBG-2.0)
 #   qwen      Qwen-Image-Edit-2511 for ComfyUI + Lightning LoRA + multiple-angles LoRA (about 30 GB),
-#             in nodes/03_picture_generation/model/comfyui/<kind>/ as ComfyUI expects them
+#             in nodes/1_model_generation/1.0_pictures/model/comfyui/<kind>/ as ComfyUI expects them
 #   mask      Grounding DINO + SAM 2.1 (only if ./install_mask.sh made the mask-ai environment)
 #   vision    Qwen3-VL-8B-Instruct, the vision AI that organises pictures (about 17 GB; not in the default list)
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODELS_DIR="$PROJECT_DIR/local_ai_models"
-PICTURE_MODELS="$PROJECT_DIR/nodes/03_picture_generation/model"  # the picture generation node's own models
+PICTURE_MODELS="$PROJECT_DIR/nodes/1_model_generation/1.0_pictures/model"  # the picture generation node's own models
 CONDA_DIR="$PROJECT_DIR/conda"
 WANTED=${*:-trellis qwen mask}
 
@@ -25,7 +25,7 @@ conda activate inpainting-3d-modelling  # for the hf command
 export HF_HUB_CACHE="$MODELS_DIR" HF_MODULES_CACHE="$MODELS_DIR/modules"
 mkdir -p "$MODELS_DIR"
 
-# one file of a Hugging Face repo, flat into nodes/03_picture_generation/model/comfyui/<kind>/
+# one file of a Hugging Face repo, flat into nodes/1_model_generation/1.0_pictures/model/comfyui/<kind>/
 comfy_file() {
     local kind=$1 repo=$2 path=$3
     local target="$PICTURE_MODELS/comfyui/$kind/$(basename "$path")"
