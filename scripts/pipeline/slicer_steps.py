@@ -105,7 +105,28 @@ BASE = ("Turn the character into a smooth bare mannequin body with exactly its b
         "the body under them is a normal body of the same build. A smooth bald head with its face shape, smooth "
         "hands and bare feet standing flat. Like a shop mannequin it has no anatomical details: a smooth rounded chest "
         "without any points, a smooth plain crotch, no muscle lines. Uncoloured: one even matte light-grey clay "
-        "material all over, like an untextured 3D model. ")
+        "material all over, like an untextured 3D model. "
+        "Keep the character's own proportions exactly, also when it is a stylised cartoon or toy figure: the head as big "
+        "as it is here (under any hat or hair), the torso as short or long, the arms and legs as short, long, thin or "
+        "thick, the hands and feet as big as here, the same height and width in the picture as its body. Do not turn it "
+        "into a realistic adult human and do not add muscles. ")
+
+
+UNDRESS = ("Take off everything this character wears and carries: hats and headwear and what sticks out of them, "
+           "collars, plates, bands, belts, aprons, skirts, rings, ropes, shoes, boots and every other piece. Show the "
+           "character's own bare body underneath, exactly as this character is built: the same proportions (also when "
+           "it is a cartoon or toy figure), the same head (its shape under any hat or hair), the same body, the same "
+           "arms, hands, legs and feet, the same wide A-pose, size and position. A plain smooth doll body: no clothes, "
+           "no nipples, no genitals, no muscles. ")
+
+
+def bare(picture, words="", seed=1, reference=None):
+    """The base body in two steps: the character undressed to its own bare body, then grey clay. (Asked for a
+    "mannequin" in one go, the edit model drew a realistic muscular adult man for a toy-like mushroom figure, twice:
+    the word pulls it to a shop mannequin whatever proportions are asked for, Nov 25.)"""
+    import slicer_pictures as sp
+    body = sp.edit(picture, UNDRESS + words + NO_LIGHT, seed=seed, reference=reference)
+    return sp.edit(body, GREY_CLAY + NO_LIGHT, seed=1), body
 
 
 def base(name):
@@ -115,12 +136,12 @@ def base(name):
     plan = page.state(name)
     made = plan.get("made") or []
     front_apose, back_apose = (Image.open(os.path.join(page.PROJECT, plan["sources"][i])).convert("RGB") for i in made[:2])
-    front = sp.edit(front_apose, BASE + "Seen from the front. " + NO_LIGHT, seed=1)
+    front, front_body = bare(front_apose, "Seen from the front. ")
     i_front = page.add_made(name, front)
     best = None
     for seed in (1, 2, 3):
-        back = sp.edit(back_apose, BASE + "Seen from behind, the back to the camera: the same body, pose, size and "
-                       "position as the second picture, seen from the back. " + NO_LIGHT, seed=seed, reference=front)
+        back, _ = bare(back_apose, "Seen from behind, the back to the camera: the same body, pose, size and position as "
+                       "the second picture, seen from the back. ", seed=seed, reference=front_body)
         score = matches(front, back)
         print(f"back seed {seed}: outline on the front's {score:.0%}", flush=True)
         if best is None or score > best[0]:
@@ -169,8 +190,10 @@ def sides(name):
     pic = lambda i: Image.open(os.path.join(page.PROJECT, plan["sources"][made[i]])).convert("RGB")
     off, apose_side = side(name, pic(0), pic(1), SIDE + KEEP, "A-pose")
     i_a = page.add_made(name, apose_side)
-    off_b, base_side = side(name, apose_side, pic(3), BASE + "Seen exactly from its left side in profile, the same as "
-                            "this picture: the same pose, height, size and position. ", "base", tries=2)
+    import slicer_pictures as sp_
+    base_side, _ = bare(apose_side, "Seen exactly from its left side in profile, the same as this picture: the same "
+                        "pose, height, size and position. ", reference=pic(2))
+    off_b = 0.0
     i_b = page.add_made(name, base_side)
     sp.stop()
     page.slicer_says(name, f"Side views (her left), for forward and backward: the A-pose #{i_a + 1} (head and feet "
