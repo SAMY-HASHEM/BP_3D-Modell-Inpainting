@@ -6,8 +6,8 @@ mixing the picture in through attention. For that it needs the camera: MoGe-2 es
 and NAF sharpens DINOv3's features first.
 
     source activate.sh
-    python pipeline/1_model_generation/1.4_shape/scripts/compare_pixal3d.py outputs/hi3d_compare/warrior/picture.png --name F_pixal3d \
-        --out outputs/hi3d_compare/warrior
+    python pipeline/1_model_generation/1.4_shape/scripts/compare_pixal3d.py playground/outputs/hi3d_compare/warrior/picture.png --name F_pixal3d \
+        --out playground/outputs/hi3d_compare/warrior
 
 Writes <out>/<name>.glb, <name>_input.png (what Pixal3D saw) and <name>.json (camera, time, GPU memory, faces).\n--colour-picture: the shape from the picture, the colours from another one of the same view (_colour_input.png).\npaint_front.py then puts the picture's own pixels onto what the camera saw.
 Same seed and resolution as TRELLIS.2's A; the export is generate.py's (remeshed at 1024, 1M faces).

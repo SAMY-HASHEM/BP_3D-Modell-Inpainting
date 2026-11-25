@@ -4,7 +4,7 @@ A flow file is a node tree written down: every node has an id, a type, its setti
 result goes into which of its inputs (as the links between sockets in a node editor).
 
     {"name": "girl_crown", "nodes": [
-        {"id": "object", "type": "input", "files": ["pictures/girl.jpg"]},
+        {"id": "object", "type": "input", "files": ["playground/pictures/girl.jpg"]},
         {"id": "object_sheet", "type": "data_sheet", "role": "object", "in": {"pictures": "object"}}, ...]}
 
     source activate.sh
@@ -16,7 +16,7 @@ A node whose result is already there (the same settings and inputs) is done at o
 started again. Nodes that don't depend on each other run at the same time: the server's work side by side, this
 PC's GPU work (data sheet, edit, judge) one after another.
 
-Writes outputs/<name>/work/flow.html (the structure with every node's state and picture, refreshed while it
+Writes playground/outputs/<name>/work/flow.html (the structure with every node's state and picture, refreshed while it
 runs) and flow_state.json (every node's result).
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
@@ -258,7 +258,7 @@ class Flow:
         print(f"flow {self.name}: {sum(self.state[k]['status'] == 'done' for k in keys)} of {len(keys)} nodes done"
               + (f", failed: {failed}" if failed else "") + (f", not reached: {left}" if left else ""), flush=True)
         print(f"Result: {os.path.join(self.folder, 'flow.html')}", flush=True)
-        # the flow's models as versions with a title in outputs/<object>, next to its work folder
+        # the flow's models as versions with a title in playground/outputs/<object>, next to its work folder
         subprocess.run([sys.executable, _paths.script("arrange_outputs.py"), "--do"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return not failed

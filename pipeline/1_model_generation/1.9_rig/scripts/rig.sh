@@ -1,6 +1,6 @@
 #!/bin/bash
 # A model gets a skeleton with named bones, and its pieces follow one bone each.
-#     bash pipeline/1_model_generation/1.9_rig/scripts/rig.sh model.glb outputs/x/work/rig
+#     bash pipeline/1_model_generation/1.9_rig/scripts/rig.sh model.glb playground/outputs/x/work/rig
 # UniRig (pipeline/1_model_generation/1.9_rig/model/rigging/UniRig, its own environment conda/envs/unirig) predicts the skeleton and the weights;
 # rig_parts.py names the bones and makes the pieces rigid. Writes rigged.glb, rigged.json (the parts) and rigged.jpg.
 set -e

@@ -7,7 +7,7 @@
 <!-- The Inpainting page (Nov 24): a character picture sliced into parts that are each made alone.
      Left: the Inpainting page (source, locked settings, prompt, the parts in order, centre first, each with its coloured and
      grey reference). Right: the 3D environment, every part's model shown live. The halves swap.
-     Served by scripts/pipeline/inpainting_page.py; the plan is outputs/inpainting/<name>/inpainting.json. -->
+     Served by scripts/pipeline/inpainting_page.py; the plan is playground/outputs/inpainting/<name>/inpainting.json. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script type="importmap">
@@ -208,7 +208,7 @@
   <form method="dialog" id="delform">
     <h3>Delete</h3>
     <div class="muted" style="margin-bottom:10px">Nothing is wiped at once: it goes into a trash folder
-      (outputs/inpainting/.trash or the project's trash/) and can be brought back.</div>
+      (playground/outputs/inpainting/.trash or the project's trash/) and can be brought back.</div>
     <div class="row"><select id="delwhat" aria-label="What to delete"></select></div>
     <div class="muted" id="delerror"></div>
     <div class="buttons"><button type="submit" class="main" id="delgo">Delete</button><button type="button" id="delcancel">Cancel</button></div>
@@ -270,7 +270,7 @@ $("#viewfull").onclick = () => full("view");
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && (main.classList.contains("full-chat") || main.classList.contains("full-view"))) {
   main.classList.remove("full-chat", "full-view"); $("#chatfull").textContent = $("#viewfull").textContent = "⛶ Full screen"; setTimeout(resize, 50); } });
 
-// ---- developer mode: the pipeline as nodes on a canvas of cells (the same graph as Blender's outputs/pipeline_nodes.blend)
+// ---- developer mode: the pipeline as nodes on a canvas of cells (the same graph as Blender's playground/outputs/pipeline_nodes.blend)
 // nodes sit on cells and can be dragged (they snap to the cells; their places are remembered on this computer), the
 // wires are curves from a node's right socket to the next one's left socket, the canvas pans (drag) and zooms (wheel)
 const CELL = 40, COLS = 5, STEP_X = 8, STEP_Y = 6;  // a node every 8 cells across, rows 6 cells apart
@@ -682,7 +682,7 @@ async function start(again) {
     if (current) sel.value = current;
     sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); for (const id in loaded) parts.remove(loaded[id].object);
                            for (const id in loaded) delete loaded[id]; legend(); arrange(); seen = -1; lastKey = ""; refresh(); };
-    if (!current) $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: outputs/inpainting/<name>/inpainting.json"));
+    if (!current) $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: playground/outputs/inpainting/<name>/inpainting.json"));
   } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python scripts/pipeline/inpainting_page.py")); }
   if (again) { for (const id in loaded) { parts.remove(loaded[id].object); delete loaded[id]; } legend(); arrange(); seen = -1; lastKey = ""; }
   refresh(); if (!ticking) { ticking = true; setInterval(refresh, 2000); }

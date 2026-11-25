@@ -2352,8 +2352,8 @@ SERVER_STEPS = {
         "commands": ["cd ~/projects/bp_samy_hashem && git pull",
                      "pkill -u $USER -f cloud_worker.py",
                      "source activate.sh",
-                     "nohup python -u pipeline/0_common/scripts/cloud_worker.py > outputs/cloud_worker.log 2>&1 &",
-                     "sleep 5; tail -n 5 outputs/cloud_worker.log"],
+                     "nohup python -u pipeline/0_common/scripts/cloud_worker.py > playground/outputs/cloud_worker.log 2>&1 &",
+                     "sleep 5; tail -n 5 playground/outputs/cloud_worker.log"],
         "explain": ["",
                     "stop an old worker, if one runs",
                     "turn on the project's Python",
@@ -2429,7 +2429,7 @@ class INPAINT_OT_start_local(bpy.types.Operator):
         if ask("/status") is not None:
             status["server"] = "already running"
             return {"FINISHED"}
-        log = os.path.join(project, "outputs", "local_server.log")
+        log = os.path.join(project, "playground", "outputs", "local_server.log")
         os.makedirs(os.path.dirname(log), exist_ok=True)
         local_server["log"] = log
         command = ["bash", "-c", f"source activate.sh && INPAINT_PORT={LOCAL_PORT} exec python -u pipeline/5_front_ends/scripts/inpaint_server.py"]

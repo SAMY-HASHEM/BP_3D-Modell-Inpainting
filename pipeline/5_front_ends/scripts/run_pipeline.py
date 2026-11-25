@@ -15,9 +15,9 @@ Rounds: ROUNDS holds what changed in each round and why. A node's results go to 
 Later nodes take the newest round of the nodes before them.
 
 Usage (TRELLIS.2 environment, everything on this computer's GPU):
-    python pipeline/5_front_ends/scripts/run_pipeline.py "pictures/local model" --name morrigan --round 1
-    python pipeline/5_front_ends/scripts/run_pipeline.py "pictures/local model" --name morrigan --round 2 --only 04_refine_head
-    python pipeline/5_front_ends/scripts/run_pipeline.py "pictures/local model" --name morrigan --compare-only
+    python pipeline/5_front_ends/scripts/run_pipeline.py "playground/pictures/local model" --name morrigan --round 1
+    python pipeline/5_front_ends/scripts/run_pipeline.py "playground/pictures/local model" --name morrigan --round 2 --only 04_refine_head
+    python pipeline/5_front_ends/scripts/run_pipeline.py "playground/pictures/local model" --name morrigan --compare-only
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -159,7 +159,7 @@ def settings(node, round_):
 class Pipeline:
     def __init__(self, pictures, name, round_):
         self.pictures, self.round = pictures, round_
-        self.root = os.path.join(PROJECT, "outputs", name, "work")
+        self.root = os.path.join(PROJECT, "playground", "outputs", name, "work")
 
     def folder(self, node, round_=None):
         path = os.path.join(self.root, node, f"r{round_ or self.round}")
@@ -415,7 +415,7 @@ def node_99_compare(p):
 def main():
     parser = argparse.ArgumentParser(description="Many pictures of one character -> one detailed model (node pipeline)")
     parser.add_argument("pictures", help="the folder with all pictures of the character")
-    parser.add_argument("--name", required=True, help="name of the character (outputs/<name>/work)")
+    parser.add_argument("--name", required=True, help="name of the character (playground/outputs/<name>/work)")
     parser.add_argument("--round", type=int, default=max(ROUNDS))
     parser.add_argument("--only", nargs="+", help="run only these nodes (e.g. 04_refine_head 05_combine)")
     parser.add_argument("--compare-only", action="store_true", help="only build the comparison pictures")

@@ -5,13 +5,13 @@ This script picks one frame every 360/N degrees and saves them as pictures for m
 
 Usage (TRELLIS.2 environment):
     source activate.sh
-    python pipeline/1_model_generation/1.1_views/scripts/views_from_video.py pictures/sequence1.mp4                     # 8 views from one full turn
+    python pipeline/1_model_generation/1.1_views/scripts/views_from_video.py playground/pictures/sequence1.mp4                     # 8 views from one full turn
     python pipeline/1_model_generation/1.1_views/scripts/views_from_video.py turn.mp4 --views 12 --front 40             # 12 views, front at frame 40
     python pipeline/1_model_generation/1.1_views/scripts/views_from_video.py turn.mp4 --turn-frames 600                 # one turn takes 600 frames
-    python pipeline/1_model_generation/1.1_views/scripts/views_from_video.py pictures/sequence1.mp4 --cutout            # clean cut-outs (see below)
-    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py pictures/sequence1/view_*.png --resolution 1024 --steps 25
+    python pipeline/1_model_generation/1.1_views/scripts/views_from_video.py playground/pictures/sequence1.mp4 --cutout            # clean cut-outs (see below)
+    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py playground/pictures/sequence1/view_*.png --resolution 1024 --steps 25
 
-Writes pictures/<video name>/view_<k>_<angle>deg.png (front first, so multi_image.py takes it as the
+Writes playground/pictures/<video name>/view_<k>_<angle>deg.png (front first, so multi_image.py takes it as the
 main view) and overview.jpg with all chosen views.
 
 --cutout removes the background already here (RMBG-2.0, like TRELLIS.2) and keeps only the object:
@@ -134,7 +134,7 @@ def main():
     parser.add_argument("--front", type=int, default=0, help="frame that shows the front (default 0)")
     parser.add_argument("--turn-frames", type=int,
                         help="frames for one full turn (default: the whole video is one turn)")
-    parser.add_argument("--out", help="folder for the pictures (default: pictures/<video name>/)")
+    parser.add_argument("--out", help="folder for the pictures (default: playground/pictures/<video name>/)")
     parser.add_argument("--cutout", action="store_true",
                         help="remove the background and keep only the object (needs the TRELLIS.2 environment)")
     parser.add_argument("--frames", type=int, nargs="+",
@@ -154,7 +154,7 @@ def main():
         parser.error(f"can't read the video: {args.video}")
     turn = args.turn_frames or count
     name = os.path.splitext(os.path.basename(args.video))[0]
-    out = args.out or os.path.join(PROJECT_DIR, "pictures", name)
+    out = args.out or os.path.join(PROJECT_DIR, "playground", "pictures", name)
     os.makedirs(out, exist_ok=True)
     print(f"{count} frames, {video.get(cv2.CAP_PROP_FPS):.0f} fps; one turn = {turn} frames; {args.views} views")
 

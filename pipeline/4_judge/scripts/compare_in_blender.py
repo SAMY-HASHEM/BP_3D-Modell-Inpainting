@@ -7,7 +7,7 @@ Usage (absolute paths: a Flatpak Blender starts in another folder; there: flatpa
     blender -b --python pipeline/4_judge/scripts/compare_in_blender.py -- "$PWD/outputs/<picture>" --render   # also comparison.png
     blender -b --python pipeline/4_judge/scripts/compare_in_blender.py -- "$PWD/outputs/<picture>" --render --back   # the backs
 
-Saves outputs/<picture>/comparison.blend (open it in Blender) and, with --render, comparison.png
+Saves playground/outputs/<picture>/comparison.blend (open it in Blender) and, with --render, comparison.png
 (comparison_back.* with --back).
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
@@ -62,7 +62,7 @@ def add_label(text, location, size=0.14):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(description="Compare a batch of .glb models in Blender")
-    parser.add_argument("folder", help="folder with the .glb files, e.g. outputs/Kennen_Armored_Render")
+    parser.add_argument("folder", help="folder with the .glb files, e.g. playground/outputs/Kennen_Armored_Render")
     parser.add_argument("--render", action="store_true", help="also render the grid to comparison.png")
     parser.add_argument("--back", action="store_true", help="turn the models around to compare their backs")
     args = parser.parse_args(argv)

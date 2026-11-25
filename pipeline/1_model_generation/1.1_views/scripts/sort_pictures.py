@@ -16,8 +16,8 @@ Writes into --out: sorted.json (all answers + the lists), views/*.png (the cut-o
 contact.jpg (all views with the AI's tags, to check it at a glance).
 
 Usage (TRELLIS.2 environment):
-    python pipeline/1_model_generation/1.1_views/scripts/sort_pictures.py "pictures/local model" --out outputs/morrigan/work/01_sort
-    python pipeline/1_model_generation/1.1_views/scripts/sort_pictures.py turntable.mp4 --frames 12 --out outputs/x/work/00_video   # only a video's frames
+    python pipeline/1_model_generation/1.1_views/scripts/sort_pictures.py "playground/pictures/local model" --out playground/outputs/morrigan/work/01_sort
+    python pipeline/1_model_generation/1.1_views/scripts/sort_pictures.py turntable.mp4 --frames 12 --out playground/outputs/x/work/00_video   # only a video's frames
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -237,7 +237,7 @@ def hair_colour(model, processor, views, out):
 
 
 def choose_lists(views):
-    """Step 4, the rules (from the night tests, outputs/tests/2026-11-03/ROUNDS.md):
+    """Step 4, the rules (from the night tests, playground/outputs/tests/2026-11-03/ROUNDS.md):
     - the shape (stages 1 + 2) only from views of one and the same version: the version most whole views show
       (wings on the back or not); a tie goes to the version of the grey views (clean sculpt renders)
     - colour views of another version only give colours (colour only); grey views never give colours

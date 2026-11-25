@@ -3,7 +3,7 @@ the edit by hand (place the part, paint the 2D mask) and the Run buttons.
 
 A small server on this PC only (127.0.0.1). It reads what the flows in flows/ have made so far (the same nodes and
 folders as flow.py, nodes_core.py) and shows it. "Run" starts flow.py for that flow (as in a terminal, its output
-goes to outputs/<name>/work/run.log); a flow.py started in a terminal is followed the same way.
+goes to playground/outputs/<name>/work/run.log); a flow.py started in a terminal is followed the same way.
 
     python pipeline/5_front_ends/scripts/flow_page.py            # then open http://127.0.0.1:8777
     python pipeline/5_front_ends/scripts/flow_page.py --open     # opens the browser by itself
@@ -27,25 +27,25 @@ The page gets everything from here:
     GET /api/flow?name=<file>   one flow: its nodes, links, states, pictures, and what can be compared
     GET /api/server?flow=<file> the uni server jobs of this flow's nodes and how far they are (cloud.py status; only when
                                 the page asks); ?all = every job in the cloud, that takes over a minute
-    GET /file/<path>            a picture or video from outputs/, pictures/ or flows/ (nothing else is given out)
+    GET /file/<path>            a picture or video from outputs/, playground/pictures/ or flows/ (nothing else is given out)
     POST /api/run               {"flow", "upto"}: start flow.py (upto = only this node and what it needs)
     POST /api/stop              {"flow"}: stop that flow.py (a job on the uni server goes on there and is waited for next time)
     POST /api/edit              {"flow", "node", "place", "side", "replace", "layers", "after", "run"}: the edit by hand; it
                                 is written into the flow file (the node's settings) and flows/hand/ (the painted mask)
     POST /api/settings          {"flow", "node", "settings"}: a node's settings, written into the flow file
-    POST /api/blender           {"model"}: opens a model of outputs/ in a new Blender window
+    POST /api/blender           {"model"}: opens a model of playground/outputs/ in a new Blender window
     POST /api/prompt            {"flow", "node", "prompt", "seed", "reference", "area"}: the local picture AI paints the
                                 prompt into the painted area of the main side (picture_from_prompt.py), into flows/hand/
 
 The main page makes its own flow files with these (POST /api/understand {"prompt", "items"} before them: the local AI
 reads the chat's words and data and says which data is the model and which the new part):
     POST /api/upload?flow=<name>&role=object|part&name=<file>   the request's body is the picture or video itself; it is
-                                saved as pictures/uploads/<flow>/<role>/<file>
+                                saved as playground/pictures/uploads/<flow>/<role>/<file>
     POST /api/app/create        {"flow", "prompt", "items": [{"path", "role", "prompt"}], "part_prompt", "settings": {"seed",
                                 "steps", "resolution", "where"}}: writes flows/<flow>.json from what was uploaded: the object's
                                 base model, and when there is a part the edit and the three inpainting steps. part_prompt:
                                 the part in words, when there is no picture of it (the edit's "prompt")
-    GET /file/<path>.glb        a model out of outputs/, for the 3D view on the main page
+    GET /file/<path>.glb        a model out of playground/outputs/, for the 3D view on the main page
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -77,11 +77,11 @@ APP = os.path.join(UI, "app.html")  # the main page (GET /app): the chat, the da
 OLD_APP = os.path.join(UI, "old", "app.html")  # the main page before it (GET /old/app): data rows, the developer view
 LOGIN = os.path.join(UI, "login.html")  # GET /login, only with --accounts
 COOKIE = "flow_login"
-UPLOADS = os.path.join(core.PROJECT, "pictures", "uploads")  # what the main page sends: uploads/<flow>/<role>/<file>
+UPLOADS = os.path.join(core.PROJECT, "playground", "pictures", "uploads")  # what the main page sends: uploads/<flow>/<role>/<file>
 NAME = r"[A-Za-z0-9_-]{1,40}"  # a flow the main page makes: its name is a file name and a folder name
-FLOWS = os.path.join(core.PROJECT, "flows")
+FLOWS = os.path.join(core.PROJECT, "pipeline", "5_front_ends", "flows")
 HAND = os.path.join(FLOWS, "hand")  # the painted mask corrections of the edits by hand: hand/<flow>_<node>/add_<view>.png
-OPEN = ("outputs", "pictures", "flows")  # the only folders the page gets files from
+OPEN = ("playground/outputs", "playground/pictures", "pipeline/5_front_ends/flows")  # the only folders the page gets files from
 ENV_PYTHON = os.path.join(core.PROJECT, "conda", "envs", "inpainting-3d-modelling", "bin", "python")  # activate.sh's Python
 RUNS = {}  # {flow file: {"process", "upto", "log", "started"}}: the flow.py this page started
 # what can be set on the page per node type, with the value a node has when the flow file doesn't say (as flow.py's TYPES)
@@ -115,11 +115,11 @@ def url(path):
 
 
 def model_url(path):
-    """The page's address of a model in outputs/ (the main page shows it in 3D)."""
+    """The page's address of a model in playground/outputs/ (the main page shows it in 3D)."""
     if not path or not os.path.isfile(path) or not path.lower().endswith(".glb"):
         return None
     relative = os.path.relpath(os.path.abspath(path), core.PROJECT).replace(os.sep, "/")
-    if not relative.startswith("outputs/"):
+    if not relative.startswith("playground/outputs/"):
         return None
     return f"/file/{urllib.parse.quote(relative)}?m={int(os.path.getmtime(path))}"
 
@@ -365,20 +365,20 @@ def without_dead_proxy(env):
 # ---------------------------------------------------------------- a flow that runs completely on the uni server
 # For a computer without a GPU: the flow file says "runs": "server". Run then sends the flow and its files as one job
 # (cloud.py: pack_flow), the server runs every node (run_flow.py) and sends its state every 15 s; a thread here
-# fetches that state and the pictures it names into outputs/server_runs/<job>/, and /api/flow answers with it.
+# fetches that state and the pictures it names into playground/outputs/server_runs/<job>/, and /api/flow answers with it.
 
 REMOTE = {}  # {flow file: {"job", "state", "active", "message"}}
 
 
 def remote_note(file):
-    return os.path.join(core.PROJECT, "outputs", "server_runs", f"{file}.job")
+    return os.path.join(core.PROJECT, "playground", "outputs", "server_runs", f"{file}.job")
 
 
 def remote_follow(file, job):
     sys.path.insert(0, os.path.join(core.SCRIPTS, "server"))
     from cloud import Cloud
     run = REMOTE[file]
-    root = os.path.join(core.PROJECT, "outputs", "server_runs", job)
+    root = os.path.join(core.PROJECT, "playground", "outputs", "server_runs", job)
     os.makedirs(os.path.join(root, "root"), exist_ok=True)
     have, cloud, looks, status = {}, None, 0, {"state": "?", "message": ""}
     while run["active"]:
@@ -424,7 +424,7 @@ def start_remote(file):
         import cloud
         connection = cloud.Cloud()
         job = cloud.send_zip(connection, cloud.pack_flow(path))
-    except SystemExit as e:  # no cloud login yet, or a file from outside pictures/uploads/
+    except SystemExit as e:  # no cloud login yet, or a file from outside playground/pictures/uploads/
         raise ValueError(str(e)) from None
     os.makedirs(os.path.dirname(remote_note(file)), exist_ok=True)
     open(remote_note(file), "w").write(job)
@@ -447,7 +447,7 @@ def remote_state(file):
     if run is None:  # the page was started again: the last server run of this flow, as it was fetched
         try:
             job = open(remote_note(file)).read().strip()
-            saved = json.load(open(os.path.join(core.PROJECT, "outputs", "server_runs", job, "state.json")))
+            saved = json.load(open(os.path.join(core.PROJECT, "playground", "outputs", "server_runs", job, "state.json")))
         except (OSError, ValueError):
             return None
         run = REMOTE[file] = {"job": job, "state": saved, "active": bool(saved.get("running")), "message": ""}
@@ -458,7 +458,7 @@ def remote_state(file):
         state = describe(file)
         for node in state["nodes"]:
             node.update(status="waiting", note="")
-    prefix = f"/file/outputs/server_runs/{run['job']}/root/"
+    prefix = f"/file/playground/outputs/server_runs/{run['job']}/root/"
 
     def here(value):  # the pictures are in this computer's copy
         if isinstance(value, dict):
@@ -545,7 +545,7 @@ def vision_ai_here():
 
 
 def save_upload(address, stream, length):
-    """A picture or a video the main page sends as the request's body: into pictures/uploads/<flow>/<role>/.
+    """A picture or a video the main page sends as the request's body: into playground/pictures/uploads/<flow>/<role>/.
     Gives back its path from the project folder (with /, as the flow files have it)."""
     asked = urllib.parse.parse_qs(urllib.parse.urlparse(address).query)
     flow, role, name = (asked.get(key, [""])[0] for key in ("flow", "role", "name"))
@@ -616,7 +616,7 @@ def create_flow(wanted):
     for role, kept in {**files, "object": files["object"] + models}.items():  # what was taken off the page leaves the upload folder too
         folder = os.path.join(UPLOADS, file, role)
         for name in os.listdir(folder) if os.path.isdir(folder) else []:
-            if f"pictures/uploads/{file}/{role}/{name}" not in kept:
+            if f"playground/pictures/uploads/{file}/{role}/{name}" not in kept:
                 os.remove(os.path.join(folder, name))
     given = wanted.get("settings") or {}
     try:
@@ -828,7 +828,7 @@ def test_server():
     cloud = cloud_module()
     try:
         connection = cloud.Cloud()
-        folder = os.path.join(core.PROJECT, "outputs", "cloud")
+        folder = os.path.join(core.PROJECT, "playground", "outputs", "cloud")
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "check.zip")
         with zipfile.ZipFile(path, "w") as z:
@@ -843,7 +843,7 @@ def test_server():
             if status["state"] == "failed":
                 raise ValueError("the uni server answered, but the check failed: " + str(status.get("message", ""))[:200])
             if status["state"] == "done":
-                local = os.path.join(core.PROJECT, "outputs", "server_runs", job, "check.zip")
+                local = os.path.join(core.PROJECT, "playground", "outputs", "server_runs", job, "check.zip")
                 os.makedirs(os.path.dirname(local), exist_ok=True)
                 connection.download(status["results"][0], local)
                 with zipfile.ZipFile(local) as z:
@@ -925,9 +925,9 @@ def set_settings(file, wanted):
 
 
 def open_in_blender(model):
-    """A model of outputs/ in a new Blender window (an empty scene with only this model)."""
+    """A model of playground/outputs/ in a new Blender window (an empty scene with only this model)."""
     path = os.path.realpath(os.path.join(core.PROJECT, str(model)))
-    if not path.startswith(os.path.realpath(os.path.join(core.PROJECT, "outputs")) + os.sep) or not path.endswith(".glb") \
+    if not path.startswith(os.path.realpath(os.path.join(core.PROJECT, "playground", "outputs")) + os.sep) or not path.endswith(".glb") \
             or not os.path.isfile(path):
         raise ValueError("no such model")
     blender = flows.BLENDER
@@ -1239,13 +1239,13 @@ class Page(BaseHTTPRequestHandler):
             self.answer({"error": str(e)}, 400)
 
     def file(self, relative):
-        """A picture or a video out of outputs/ or pictures/; a video also in pieces (the browser asks for a Range)."""
-        # the path as written (.. taken out, links not followed): a folder the user linked into outputs/ is served too
+        """A picture or a video out of playground/outputs/ or playground/pictures/; a video also in pieces (the browser asks for a Range)."""
+        # the path as written (.. taken out, links not followed): a folder the user linked into playground/outputs/ is served too
         # (Nov 19: /home was full, the runs' work folders were moved to /tmp and linked back, and the page showed none
-        # of their pictures). Only pictures, videos and models under outputs/, pictures/ and flows/, as before
+        # of their pictures). Only pictures, videos and models under playground/outputs/, playground/pictures/ and the flows, as before
         path = os.path.normpath(os.path.join(os.path.abspath(core.PROJECT), relative))
         inside = any(path.startswith(os.path.join(os.path.abspath(core.PROJECT), top) + os.sep) for top in OPEN)
-        model = path.lower().endswith(".glb") and path.startswith(os.path.join(os.path.abspath(core.PROJECT), "outputs") + os.sep)
+        model = path.lower().endswith(".glb") and path.startswith(os.path.join(os.path.abspath(core.PROJECT), "playground", "outputs") + os.sep)
         if not inside or not (path.lower().endswith(SHOWN) or model) or not os.path.isfile(path):
             return self.answer({"error": "no such picture"}, 404)
         size = os.path.getsize(path)

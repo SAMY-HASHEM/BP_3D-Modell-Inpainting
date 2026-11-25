@@ -21,10 +21,10 @@ model (generate.py from its picture), put where the old part is:
                      (the book reached 3 voxels past it, Nov 16). --finish puts the result's new part back into
                      the whole, untouched model
 
-    python pipeline/3_inversion_generation/3.5_place_part/scripts/place_part.py model.glb book.glb --edit outputs/x/work/edit --out outputs/x/work/edit_3d --zoom 0.5
-    python pipeline/4_judge/scripts/edit_check.py outputs/x/work/edit_3d --part "the toast in the hand is replaced by a book"
-    python pipeline/0_common/scripts/cloud.py edit outputs/x/work/edit_3d outputs/x/work/edit_3d/placed.glb --details --wait outputs/x/work/details
-    python pipeline/3_inversion_generation/3.5_place_part/scripts/place_part.py --finish outputs/x/work/details/result.glb --out outputs/x/work/edit_3d --final outputs/x/book.glb
+    python pipeline/3_inversion_generation/3.5_place_part/scripts/place_part.py model.glb book.glb --edit playground/outputs/x/work/edit --out playground/outputs/x/work/edit_3d --zoom 0.5
+    python pipeline/4_judge/scripts/edit_check.py playground/outputs/x/work/edit_3d --part "the toast in the hand is replaced by a book"
+    python pipeline/0_common/scripts/cloud.py edit playground/outputs/x/work/edit_3d playground/outputs/x/work/edit_3d/placed.glb --details --wait playground/outputs/x/work/details
+    python pipeline/3_inversion_generation/3.5_place_part/scripts/place_part.py --finish playground/outputs/x/work/details/result.glb --out playground/outputs/x/work/edit_3d --final playground/outputs/x/book.glb
 
 The model that goes to the server is <out>/placed.glb: the model (cut to the box with --zoom) and the placed part as one
 mesh; the details step keeps its voxels (docs/FIRST-SUCCESS.md). <out>/before.glb is the model without the new part,

@@ -4,7 +4,7 @@
  "prompt": "Nefertiti with the sun disc of Hathor on her crown",
  "made_by": "app",
  "nodes": [
-  {"id": "object", "type": "input", "label": "00 Input: the object", "files": ["pictures/uploads/nefertiti_words/object/miroslav-dimitrov-nefertiti-front.jpg", "pictures/uploads/nefertiti_words/object/miroslav-dimitrov-nefertiti-left.jpg", "pictures/uploads/nefertiti_words/object/miroslav-dimitrov-nefertiti-right.jpg"]},
+  {"id": "object", "type": "input", "label": "00 Input: the object", "files": ["playground/pictures/uploads/nefertiti_words/object/miroslav-dimitrov-nefertiti-front.jpg", "playground/pictures/uploads/nefertiti_words/object/miroslav-dimitrov-nefertiti-left.jpg", "playground/pictures/uploads/nefertiti_words/object/miroslav-dimitrov-nefertiti-right.jpg"]},
   {"id": "object_sheet", "type": "data_sheet", "role": "object", "in": {"pictures": "object"}},
   {"id": "base", "type": "base", "seed": 42, "where": "server", "resolution": "1024", "steps": 25, "in": {"data": "object_sheet"}},
   {"id": "edit", "type": "edit", "prompt": "a large golden sun disc between two cow horns on top of the crown", "in": {"model": "base", "object": "object_sheet"}},

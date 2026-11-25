@@ -1,7 +1,7 @@
 """The accounts of the web page (flow_page.py --accounts): who may log in.
 
 Nobody makes an account on the page. The accounts are handed out from here, each with a password that is made up
-here and shown once. They are kept in accounts.json in the project folder (not in Git): per name a salt and the
+here and shown once. They are kept in configs/accounts.json (not in Git): per name a salt and the
 password's hash (PBKDF2-SHA256), never the password itself.
 
     python pipeline/5_front_ends/scripts/accounts.py add anna        # makes the account, prints its password once
@@ -25,7 +25,7 @@ import secrets
 import threading
 import time
 
-FILE = os.path.join(_paths.PROJECT, "accounts.json")
+FILE = os.path.join(_paths.PROJECT, "configs", "accounts.json")
 NAME = r"[a-z0-9_.-]{2,30}"  # an account's name; later also its folder
 ROUNDS = 300_000  # of PBKDF2: a guess costs about a fifth of a second
 KEPT = 7 * 24 * 3600  # seconds a login lasts

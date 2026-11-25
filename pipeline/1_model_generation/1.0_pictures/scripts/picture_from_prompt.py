@@ -11,7 +11,7 @@ The result is the picture inpaint.py then uses.
 
 Usage (TRELLIS.2 environment; ComfyUI is started if it isn't running):
     source activate.sh
-    python pipeline/1_model_generation/1.0_pictures/scripts/picture_from_prompt.py outputs/tavern_1536_seed42.glb points.npy out.png \\
+    python pipeline/1_model_generation/1.0_pictures/scripts/picture_from_prompt.py playground/outputs/tavern_1536_seed42.glb points.npy out.png \\
         --prompt "a stone statue of a dancing woman" --yaw 30 --pitch 15 [--reference statue.jpg]
     # or from a ready BEFORE picture and a picture of the area (the web page's edit by hand; see paint_into_picture):
     python pipeline/1_model_generation/1.0_pictures/scripts/picture_from_prompt.py before.png area.png out.png --prompt "a golden crown with pink gems"

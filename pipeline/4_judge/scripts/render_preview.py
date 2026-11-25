@@ -5,8 +5,8 @@ a few samples, grey background, soft light. Writes <out>_0.png ... <out>_3.png; 
 side by side.
 
 Usage:
-    blender -b --python pipeline/4_judge/scripts/render_preview.py -- outputs/model.glb /tmp/model_preview [--size 384]
-    blender -b --python pipeline/4_judge/scripts/render_preview.py -- outputs/model.glb /tmp/model_preview --closeup   # upper part, front
+    blender -b --python pipeline/4_judge/scripts/render_preview.py -- playground/outputs/model.glb /tmp/model_preview [--size 384]
+    blender -b --python pipeline/4_judge/scripts/render_preview.py -- playground/outputs/model.glb /tmp/model_preview --closeup   # upper part, front
     # a box of the model (glTF coordinates, Y up, as in refine.json) from the front, 45° left / right and behind:
     blender -b --python pipeline/4_judge/scripts/render_preview.py -- model.glb /tmp/head --focus X0 Y0 Z0 X1 Y1 Z1 [--samples 32]
     blender -b --python pipeline/4_judge/scripts/render_preview.py -- model.glb /tmp/model --clay   # shape only, no colours

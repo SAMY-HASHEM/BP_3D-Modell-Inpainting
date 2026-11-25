@@ -6,7 +6,7 @@
   4 the hold        hold_item.py: the item in the hand, the fingers closed, a raise-and-chop
   5 the video       render_video.py
 
-    python pipeline/5_front_ends/scripts/armed_character.py front.png side.png back.png --item axe.png --out outputs/knight_axe \\
+    python pipeline/5_front_ends/scripts/armed_character.py front.png side.png back.png --item axe.png --out playground/outputs/knight_axe \\
         [--size 0.5] [--hand r]
 
 The pictures with their background (it is taken away) or cut out (RGBA). Writes into --out: character.glb, item.glb,

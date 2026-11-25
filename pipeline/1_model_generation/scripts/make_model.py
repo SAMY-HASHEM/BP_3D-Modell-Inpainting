@@ -12,9 +12,9 @@ the tool that won on Nov 23 (the motorcycle girl, Erik's bust, the Plague Knight
   9 rig           rig_from_glb.py (--rig; humanoids), on the dense mesh
   6 retopology    retopo.py (--retopo; closed bodies only); with --rig the rig carried onto the quads (transfer_rig.py)
 
-    python pipeline/1_model_generation/scripts/make_model.py --pictures front.png side.png back.png --out outputs/x
+    python pipeline/1_model_generation/scripts/make_model.py --pictures front.png side.png back.png --out playground/outputs/x
     python pipeline/1_model_generation/scripts/make_model.py --video painted.mp4 --grey-video clay.mp4 --frames 108 199 58 149 \\
-        --out outputs/moto --parts "skin=noise:0.35:0.012" "cloth=cotton_jersey:0.6:0.03" --rig
+        --out playground/outputs/moto --parts "skin=noise:0.35:0.012" "cloth=cotton_jersey:0.6:0.03" --rig
 
 Front first (the model's front, and the colours' main view). A stage whose result is there is skipped (delete it
 to redo it). Writes into --out: views/, shape.glb, colours.glb (merged), detail.glb, rig_rigged.blend, retopo.glb, retopo_rigged.blend,

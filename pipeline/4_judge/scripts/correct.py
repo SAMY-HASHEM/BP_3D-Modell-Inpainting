@@ -24,10 +24,10 @@
                undone. Corrections that looked closer from their own view had torn the model seen from the others
 
 Every heavy step is its own process, so the GPU is free for the next one. Results in --out (default
-outputs/<name>/work/correct): 00_views ... 05_model, final.glb, summary.md.
+playground/outputs/<name>/work/correct): 00_views ... 05_model, final.glb, summary.md.
 
-    python pipeline/4_judge/scripts/correct.py pictures/robot/bee-untitled-3.jpg --name robot_bee --sides "front, side, back"
-    python pipeline/4_judge/scripts/correct.py "pictures/robot hand" --name robot_hand_1 --base picked.glb --main in3_view1
+    python pipeline/4_judge/scripts/correct.py playground/pictures/robot/bee-untitled-3.jpg --name robot_bee --sides "front, side, back"
+    python pipeline/4_judge/scripts/correct.py "playground/pictures/robot hand" --name robot_hand_1 --base picked.glb --main in3_view1
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -421,7 +421,7 @@ def main():
     parser = argparse.ArgumentParser(description="The correction loop: one consistent base, corrected picture by picture")
     parser.add_argument("pictures", nargs="*", help="pictures or a folder of them (sheets are cut into views)")
     parser.add_argument("--name", help="the object's name (its folder in outputs)")
-    parser.add_argument("--out", help="default: outputs/<name>/work/correct")
+    parser.add_argument("--out", help="default: playground/outputs/<name>/work/correct")
     parser.add_argument("--sides", default="", help="a sheet's views from left to right, e.g. \"front, side, back\"")
     parser.add_argument("--main", help="the view the base is made from (default: the data sheet's main view)")
     parser.add_argument("--base", nargs="+", help="base models that are there already (.glb), e.g. made on the uni "
@@ -447,7 +447,7 @@ def main():
         return STEPS[args.step](json.load(open(args.task)))
     if not args.pictures or not args.name:
         parser.error("the pictures and --name are needed")
-    out = os.path.abspath(args.out or os.path.join(PROJECT, "outputs", args.name, "work", "correct"))
+    out = os.path.abspath(args.out or os.path.join(PROJECT, "playground", "outputs", args.name, "work", "correct"))
     start = time.time()
     script = lambda path: _paths.script(path.split("/")[-1])
     ai = which_ai(args.ai)
@@ -466,7 +466,7 @@ def main():
             print(f"  not sent: {label} ({type(e).__name__}: {e})", flush=True)
 
     def show(path, title):
-        """The model into outputs/<name> at once, as the next version."""
+        """The model into playground/outputs/<name> at once, as the next version."""
         subprocess.call([sys.executable, script("tools/arrange_outputs.py"), "--do", "--more", args.name, title, path],
                         stdout=subprocess.DEVNULL)
         live(path, title + ".glb")

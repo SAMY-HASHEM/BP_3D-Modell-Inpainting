@@ -11,8 +11,8 @@ faces agree with their neighbours), so a whole patch is flipped when its faces v
 
 Usage (TRELLIS.2 environment):
     source activate.sh
-    python pipeline/1_model_generation/1.6_retopology/scripts/fix_normals.py outputs/model.glb                  # writes outputs/model_fixed.glb
-    python pipeline/1_model_generation/1.6_retopology/scripts/fix_normals.py outputs/model.glb --out fixed.glb
+    python pipeline/1_model_generation/1.6_retopology/scripts/fix_normals.py playground/outputs/model.glb                  # writes playground/outputs/model_fixed.glb
+    python pipeline/1_model_generation/1.6_retopology/scripts/fix_normals.py playground/outputs/model.glb --out fixed.glb
 generate.py and inpaint.py do this by themselves when they save (since this script exists).
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender

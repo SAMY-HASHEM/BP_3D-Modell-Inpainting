@@ -25,7 +25,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(os.path.dirname(HERE))
-ROOT = os.path.join(PROJECT, "outputs", "inpainting")
+ROOT = os.path.join(PROJECT, "playground", "outputs", "inpainting")
 SIZE = 2048
 BASE = "01_base_body"
 

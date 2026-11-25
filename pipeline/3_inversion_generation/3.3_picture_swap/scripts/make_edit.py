@@ -10,7 +10,7 @@ the model's inside (protected, "Teil + leerer Raum" of week 2), DELETE the old s
 under its rim (--replace), EDIT the empty room the new part grows into. Only DELETE + EDIT are regenerated, so the
 rest stays exact.
 
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/make_edit.py model.glb crown.png --reference robot.png --out outputs/edits/robot_crown
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/make_edit.py model.glb crown.png --reference robot.png --out playground/outputs/edits/robot_crown
 
 By hand (the web page's "Edit by hand", pipeline/5_front_ends/scripts/flow_page.py): --place X Y WIDTH puts the part there instead
 of the measured place (pixels of the main side's picture), and --hand FOLDER has the painted corrections of the 2D
@@ -23,12 +23,12 @@ AI (Qwen-Image-Edit, as picture_from_prompt.py) paints the words onto BEFORE of 
 the new part and its 2D mask. Such a part can be anywhere on the model, so the 3D area is put where the model's
 surface is under the part (tried on the wanderer, Nov 11: a hat, a shield in the hand, wings on the back).
 
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/make_edit.py model.glb --prompt "a round wooden shield in the free hand" --out outputs/edits/shield
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/make_edit.py model.glb --prompt "a round wooden shield in the free hand" --out playground/outputs/edits/shield
 
 A picture of the part AND --prompt: the picture AI paints that part where the words say, at the object's scale and
 angle, instead of the measured place on the top (the edit node's `at`; tried Nov 12: the crown on the wanderer).
 
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/make_edit.py model.glb shield.png --prompt "the shield in the left hand" --out outputs/edits/shield
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/make_edit.py model.glb shield.png --prompt "the shield in the left hand" --out playground/outputs/edits/shield
 
 Writes before.png, after.png, mask.png, area.npy, area_map.jpg, edit.json, then send with cloud.py inpaint (edit.json has the line).
 """

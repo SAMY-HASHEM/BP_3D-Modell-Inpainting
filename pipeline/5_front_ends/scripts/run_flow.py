@@ -2,14 +2,14 @@
 and shows the state (cloud.py flow, or the web page with "everything on the uni server").
 
 The job's folder has flow.json and files/ (the flow's input files, at their paths from the project folder). This
-  1 puts the files where the flow file names them (only under pictures/uploads/)
+  1 puts the files where the flow file names them (only under playground/pictures/uploads/)
   2 lets every node run on this computer (a base model and an inpainting are not sent anywhere: they are here)
   3 starts flow.py, and while it runs sends the state to the cloud every 4 s (EVERY seconds): <job>__live_state.json is what the web
     page shows (flow_page.describe: every node's state, note, minutes, pictures), and every picture it names as
     <job>__live_<hash>. The last model goes up when the flow is done
   4 stops flow.py when <job>__stop appears in the cloud (the page's Stop)
 
-    python pipeline/5_front_ends/scripts/run_flow.py outputs/cloud_jobs/<job> --live <job>
+    python pipeline/5_front_ends/scripts/run_flow.py playground/outputs/cloud_jobs/<job> --live <job>
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -52,8 +52,8 @@ def main():
         for one in names:
             relative = os.path.relpath(os.path.join(root, one), files).replace(os.sep, "/")
             target = os.path.realpath(os.path.join(PROJECT, relative))
-            if not relative.startswith("pictures/uploads/") or not target.startswith(os.path.realpath(os.path.join(PROJECT, "pictures", "uploads")) + os.sep):
-                raise SystemExit(f"a flow's files go under pictures/uploads/, not {relative}")
+            if not relative.startswith("playground/pictures/uploads/") or not target.startswith(os.path.realpath(os.path.join(PROJECT, "playground", "pictures", "uploads")) + os.sep):
+                raise SystemExit(f"a flow's files go under playground/pictures/uploads/, not {relative}")
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copy(os.path.join(root, one), target)
     notes = []

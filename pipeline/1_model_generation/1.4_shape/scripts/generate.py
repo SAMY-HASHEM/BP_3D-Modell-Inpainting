@@ -2,12 +2,12 @@
 
 Usage:
     source activate.sh
-    python pipeline/1_model_generation/1.4_shape/scripts/generate.py pictures/my_picture.png
-    python pipeline/1_model_generation/1.4_shape/scripts/generate.py pictures/my_picture.png --resolution 1536 --seed 7
-    python pipeline/1_model_generation/1.4_shape/scripts/generate.py pictures/parts/*.png        # several pictures, TRELLIS.2 loaded once
-    python pipeline/1_model_generation/1.4_shape/scripts/generate.py pictures/my_picture.png --texture-guidance 3   # colours follow the picture more
+    python pipeline/1_model_generation/1.4_shape/scripts/generate.py playground/pictures/my_picture.png
+    python pipeline/1_model_generation/1.4_shape/scripts/generate.py playground/pictures/my_picture.png --resolution 1536 --seed 7
+    python pipeline/1_model_generation/1.4_shape/scripts/generate.py playground/pictures/parts/*.png        # several pictures, TRELLIS.2 loaded once
+    python pipeline/1_model_generation/1.4_shape/scripts/generate.py playground/pictures/my_picture.png --texture-guidance 3   # colours follow the picture more
 
-The results go to outputs/: the picture after background removal (*_input.png) and the model (*.glb).
+The results go to playground/outputs/: the picture after background removal (*_input.png) and the model (*.glb).
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -39,7 +39,7 @@ from fix_normals import fix_face_directions
 # own models: its cascade already refines on fixed voxels, here on a finer grid than it was made for
 PIPELINE_TYPES = {"512": "512", "1024": "1024_cascade", "1536": "1536_cascade", "2048": "1536_cascade"}
 DEFAULT_STEPS = 12  # TRELLIS.2's default number of sampling steps per stage
-OUTPUT_DIR = os.path.join(PROJECT_DIR, "outputs")
+OUTPUT_DIR = os.path.join(PROJECT_DIR, "playground", "outputs")
 
 # CuMesh asks the GPU for memory directly and can't use the memory PyTorch keeps cached.
 # Without freeing the cache first, hole filling runs out of memory at 1536 on a 24 GB GPU.
@@ -136,7 +136,7 @@ INPUTS = {}  # "folder": where the pictures as TRELLIS.2 saw them are saved (set
 
 
 def inputs_folder(out=None):
-    """The folder for what TRELLIS.2 saw of every picture: inputs/ next to the model `out`, else outputs/inputs."""
+    """The folder for what TRELLIS.2 saw of every picture: inputs/ next to the model `out`, else playground/outputs/inputs."""
     if out:
         INPUTS["folder"] = os.path.join(os.path.dirname(os.path.abspath(out)), "inputs")
     folder = INPUTS.get("folder") or os.path.join(OUTPUT_DIR, "inputs")
@@ -225,7 +225,7 @@ def main():
     parser.add_argument("--max-tokens", type=int,
                         help="limit for the fine stage (TRELLIS.2 default 49152); lower it when a big object runs "
                              "out of GPU memory at 1536: the resolution then drops a little instead")
-    parser.add_argument("--out", help="the model's file, for one picture (default: outputs/<name>.glb)")
+    parser.add_argument("--out", help="the model's file, for one picture (default: playground/outputs/<name>.glb)")
     parser.add_argument("--faces", type=int, default=1_000_000,
                         help="faces in the saved model (default 1,000,000); more keeps finer detail, e.g. 4000000")
     parser.add_argument("--rig", action="store_true",
@@ -235,7 +235,7 @@ def main():
     for path in args.images:
         if not os.path.isfile(path):
             # Check before loading TRELLIS.2, which takes about a minute.
-            parser.error(f"picture not found: {path} (is it in pictures/? e.g. pictures/{os.path.basename(path)})")
+            parser.error(f"picture not found: {path} (is it in pictures/? e.g. playground/pictures/{os.path.basename(path)})")
 
     pipeline = load_pipeline()  # once for all pictures
     failed = []
@@ -261,7 +261,7 @@ def main():
 
 
 def make_model(pipeline, path, resolution, args):
-    """One picture -> one .glb in outputs/."""
+    """One picture -> one .glb in playground/outputs/."""
     name = f"{picture_name(path)}_{resolution}_seed{args.seed}"
     if args.steps != DEFAULT_STEPS:
         name += f"_steps{args.steps}"

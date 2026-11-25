@@ -5,7 +5,7 @@ GEM-X (pipeline/1_model_generation/1.9_rig/model/motion/GEM-X, its own environme
 finds the person, reads 77 2D points per frame and turns them into SOMA body parameters in the world (Y up, metres),
 with contact/IK clean-up of the feet. Here they are turned into the 77 joints' positions with SOMA's own model.
 
-    conda/envs/gemx/bin/python pipeline/1_model_generation/1.9_rig/scripts/motion_track.py video.mp4 --out outputs/motion/<name>
+    conda/envs/gemx/bin/python pipeline/1_model_generation/1.9_rig/scripts/motion_track.py video.mp4 --out playground/outputs/motion/<name>
         [--start 0] [--duration 10] [--camera static|background]
 
 Writes <out>/joints.npz: joints (T, 77, 3) in the world, names (77), fps (30), view (the way the camera looked, in the

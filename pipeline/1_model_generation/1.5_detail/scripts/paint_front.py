@@ -7,8 +7,8 @@ Pixal3D (compare_pixal3d.py) makes the model in its camera's frame and writes th
   2. seen? its depth against the depth the camera sees there (the model drawn from the camera)
   3. its colour = the picture's, blended by how straight the surface faces the camera (none from 70 degrees off on)
 
-    python pipeline/1_model_generation/1.5_detail/scripts/paint_front.py outputs/x/F_pixal3d.glb --picture outputs/x/F_pixal3d_input_rgba.png \
-        --camera outputs/x/F_pixal3d.json --out outputs/x/F_pixal3d_painted.glb
+    python pipeline/1_model_generation/1.5_detail/scripts/paint_front.py playground/outputs/x/F_pixal3d.glb --picture playground/outputs/x/F_pixal3d_input_rgba.png \
+        --camera playground/outputs/x/F_pixal3d.json --out playground/outputs/x/F_pixal3d_painted.glb
 
 The camera: Pixal3D's, from the front (CAMERA_TURN). Printed as a check: how well the model's outline through it lies
 on the picture's (about 75 % here: the picture's own outline is soft and the model not exact). (Nov 22: finding the

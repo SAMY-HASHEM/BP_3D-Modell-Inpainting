@@ -17,7 +17,7 @@ import os
 
 PROJECT = _paths.PROJECT
 SCRIPTS = os.path.join(PROJECT, "scripts")
-OUTPUTS = os.path.join(PROJECT, "outputs")  # outputs/<object>/: its models as versions, and work/ (what the programs need)
+OUTPUTS = os.path.join(PROJECT, "playground", "outputs")  # playground/outputs/<object>/: its models as versions, and work/ (what the programs need)
 PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
 VIDEO_TYPES = (".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v")
 # the same parts as pipeline/1_model_generation/1.1_views/scripts/sort_pictures.py (PARTS)
@@ -38,7 +38,7 @@ def stamp(path):
 
 
 def flow_folder(name):
-    """Where a flow works: outputs/<name>/work (its models are put next to it as versions, arrange_outputs.py)."""
+    """Where a flow works: playground/outputs/<name>/work (its models are put next to it as versions, arrange_outputs.py)."""
     return os.path.join(OUTPUTS, name, "work")
 
 

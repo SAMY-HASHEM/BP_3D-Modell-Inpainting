@@ -2,8 +2,8 @@
 (developer mode, the "Dev" button). Every node holds its script, the script's address in the project, what it does and
 the day the script was last changed (git).
 
-    python pipeline/5_front_ends/scripts/pipeline_graph.py                        # outputs/pipeline.json (what the page reads)
-    blender -b --python pipeline/5_front_ends/scripts/pipeline_graph.py -- --blend outputs/pipeline_nodes.blend
+    python pipeline/5_front_ends/scripts/pipeline_graph.py                        # playground/outputs/pipeline.json (what the page reads)
+    blender -b --python pipeline/5_front_ends/scripts/pipeline_graph.py -- --blend playground/outputs/pipeline_nodes.blend
 
 In Blender: open the file, the Geometry Nodes editor shows the tree "Inpainting"; select the node "Model generation" and
 press Tab to go inside its pipeline (Tab again to come out). Each step is a node in a frame; the frame shows its script,
@@ -181,6 +181,6 @@ if __name__ == "__main__":
     if "--" in sys.argv and "--blend" in sys.argv:
         blend(sys.argv[sys.argv.index("--blend") + 1])
     else:
-        out = os.path.join(PROJECT, "outputs", "pipeline.json")
+        out = os.path.join(PROJECT, "playground", "outputs", "pipeline.json")
         json.dump(graph(), open(out, "w"), indent=1)
         print("wrote", out)

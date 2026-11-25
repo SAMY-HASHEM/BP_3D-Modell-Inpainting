@@ -8,19 +8,19 @@ Only Python's standard library is used, so this runs with any python3 (and insid
 
 Usage:
     python3 pipeline/0_common/scripts/cloud.py setup                          # once, on the PC and once on the server
-    python3 pipeline/0_common/scripts/cloud.py send outputs/blender/tavern_job.zip          # a job from Blender
-    python3 pipeline/0_common/scripts/cloud.py generate pictures/torso/torso-front.png pictures/torso/torso-back.png \\
+    python3 pipeline/0_common/scripts/cloud.py send playground/outputs/blender/tavern_job.zip          # a job from Blender
+    python3 pipeline/0_common/scripts/cloud.py generate playground/pictures/torso/torso-front.png playground/pictures/torso/torso-back.png \\
         --resolution 1024 --steps 25 --mirror --faces 4000000              # picture(s) -> model
     python3 pipeline/0_common/scripts/cloud.py generate front.png --shape-only side.png back.png   # colours from the front only
-    python3 pipeline/0_common/scripts/cloud.py inpaint outputs/robot.glb pictures/robot.png --box -0.4 -0.5 -0.4 -0.1 0 0 \
+    python3 pipeline/0_common/scripts/cloud.py inpaint playground/outputs/robot.glb playground/pictures/robot.png --box -0.4 -0.5 -0.4 -0.1 0 0 \
         --seed 2 --steps 25                                 # regenerate an area, without Blender
-    python3 pipeline/0_common/scripts/cloud.py edit outputs/edits/robot_crown model.glb --seeds 1 2   # what make_edit.py made: 1 the shape
-    python3 pipeline/0_common/scripts/cloud.py edit outputs/edits/robot_crown shape.glb --details     #   2 sharper details
-    python3 pipeline/0_common/scripts/cloud.py edit outputs/edits/robot_crown details.glb --colours   #   3 the colours, last
+    python3 pipeline/0_common/scripts/cloud.py edit playground/outputs/edits/robot_crown model.glb --seeds 1 2   # what make_edit.py made: 1 the shape
+    python3 pipeline/0_common/scripts/cloud.py edit playground/outputs/edits/robot_crown shape.glb --details     #   2 sharper details
+    python3 pipeline/0_common/scripts/cloud.py edit playground/outputs/edits/robot_crown details.glb --colours   #   3 the colours, last
     python3 pipeline/0_common/scripts/cloud.py generate front.png --code voxhammer   # with the newest code of a branch (GitHub)
     python3 pipeline/0_common/scripts/cloud.py status                         # all jobs and how far they are
-    python3 pipeline/0_common/scripts/cloud.py fetch                          # download finished results to outputs/cloud/
-    python3 pipeline/0_common/scripts/cloud.py pipeline "pictures/robot fly"  # the whole grid loop for a character
+    python3 pipeline/0_common/scripts/cloud.py fetch                          # download finished results to playground/outputs/cloud/
+    python3 pipeline/0_common/scripts/cloud.py pipeline "playground/pictures/robot fly"  # the whole grid loop for a character
     python3 pipeline/0_common/scripts/cloud.py watch                          # every 10 minutes: all new server results
     python3 pipeline/0_common/scripts/cloud.py pictures up                    # this computer's pictures to Sciebo (down: back)
     python3 pipeline/0_common/scripts/cloud.py device                         # a new computer: folders, pictures, results
@@ -237,8 +237,8 @@ def generate(args):
         return
     options = {k: getattr(args, k) for k in GENERATE_OPTIONS if getattr(args, k) not in (None, False)}
     name = os.path.splitext(os.path.basename(args.pictures[0]))[0]
-    os.makedirs(os.path.join(PROJECT_DIR, "outputs", "cloud"), exist_ok=True)
-    path = os.path.join(PROJECT_DIR, "outputs", "cloud", f"{name}_generate.zip")
+    os.makedirs(os.path.join(PROJECT_DIR, "playground", "outputs", "cloud"), exist_ok=True)
+    path = os.path.join(PROJECT_DIR, "playground", "outputs", "cloud", f"{name}_generate.zip")
     pictures = [f"picture{i}{os.path.splitext(p)[1].lower()}" for i, p in enumerate(args.pictures)]
     shapes = [f"shape{i}{os.path.splitext(p)[1].lower()}" for i, p in enumerate(args.shape_only or [])]
     with zipfile.ZipFile(path, "w") as z:
@@ -267,11 +267,11 @@ def pipeline(args):
     files = sorted(f for f in os.listdir(folder) if f.lower().endswith(types) and only in (None, f))
     if not files:
         raise SystemExit(f"no pictures or videos in {folder}")
-    os.makedirs(os.path.join(PROJECT_DIR, "outputs", "cloud"), exist_ok=True)
-    path = os.path.join(PROJECT_DIR, "outputs", "cloud", f"{name}_pipeline.zip")
+    os.makedirs(os.path.join(PROJECT_DIR, "playground", "outputs", "cloud"), exist_ok=True)
+    path = os.path.join(PROJECT_DIR, "playground", "outputs", "cloud", f"{name}_pipeline.zip")
     with zipfile.ZipFile(path, "w") as z:
         for k, f in enumerate(files):  # simple names on the server (no spaces)
-            z.write(os.path.join(folder, f), f"pictures/{k:02d}{os.path.splitext(f)[1].lower()}")
+            z.write(os.path.join(folder, f), f"playground/pictures/{k:02d}{os.path.splitext(f)[1].lower()}")
         z.writestr("job.json", json.dumps({"kind": "pipeline", "name": name, "rounds": args.rounds,
                                            "threshold": args.threshold, "code": args.code, "loop": args.loop,
                                            "sides": args.sides, "base_from": args.base_from}, indent=2))
@@ -282,12 +282,12 @@ def pipeline(args):
 
 def pack_flow(flow_path):
     """A flow file and its input files as one job .zip: the whole flow then runs on the uni server (run_flow.py).
-    Only files under pictures/uploads/ go along (what the web page uploaded); gives the zip's path."""
+    Only files under playground/pictures/uploads/ go along (what the web page uploaded); gives the zip's path."""
     flow = json.load(open(flow_path))
     name = re.sub(r"[^A-Za-z0-9_-]+", "_", str(flow.get("name") or os.path.splitext(os.path.basename(flow_path))[0]))[:40]
     flow["name"] = name
-    os.makedirs(os.path.join(PROJECT_DIR, "outputs", "cloud"), exist_ok=True)
-    path = os.path.join(PROJECT_DIR, "outputs", "cloud", f"{name}_flow.zip")
+    os.makedirs(os.path.join(PROJECT_DIR, "playground", "outputs", "cloud"), exist_ok=True)
+    path = os.path.join(PROJECT_DIR, "playground", "outputs", "cloud", f"{name}_flow.zip")
     with zipfile.ZipFile(path, "w") as z:
         for node in flow["nodes"]:
             for item in node.get("files", []) if node.get("type") == "input" else []:
@@ -295,9 +295,9 @@ def pack_flow(flow_path):
                 found = [os.path.join(root, f) for root, _, names in os.walk(full) for f in names] if os.path.isdir(full) else [full]
                 for one in found:
                     relative = os.path.relpath(one, PROJECT_DIR).replace(os.sep, "/")
-                    if not relative.startswith("pictures/uploads/") or not os.path.isfile(one):
-                        raise SystemExit(f"{relative}: a flow that runs on the server takes its files from pictures/uploads/ "
-                                         f"(put them into pictures/uploads/{name}/object or /part)")
+                    if not relative.startswith("playground/pictures/uploads/") or not os.path.isfile(one):
+                        raise SystemExit(f"{relative}: a flow that runs on the server takes its files from playground/pictures/uploads/ "
+                                         f"(put them into playground/pictures/uploads/{name}/object or /part)")
                     z.write(one, "files/" + relative)
         z.writestr("flow.json", json.dumps(flow, indent=1))
         z.writestr("job.json", json.dumps({"kind": "flow", "name": name}, indent=1))
@@ -316,12 +316,12 @@ def flow(args):
 def check(args):
     """Asks the uni server what it has for the pipeline (Blender, the vision AI, the picture AI, ...) and prints it."""
     cloud = Cloud()
-    os.makedirs(os.path.join(PROJECT_DIR, "outputs", "cloud"), exist_ok=True)
-    path = os.path.join(PROJECT_DIR, "outputs", "cloud", "check.zip")
+    os.makedirs(os.path.join(PROJECT_DIR, "playground", "outputs", "cloud"), exist_ok=True)
+    path = os.path.join(PROJECT_DIR, "playground", "outputs", "cloud", "check.zip")
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("job.json", json.dumps({"kind": "check"}))
     job = send_zip(cloud, path)
-    folder = os.path.join(PROJECT_DIR, "outputs", "server_runs", job)
+    folder = os.path.join(PROJECT_DIR, "playground", "outputs", "server_runs", job)
     results = wait_for(cloud, job, folder)
     with zipfile.ZipFile(results[0]) as z:
         found = json.loads(z.read("check.json"))
@@ -334,7 +334,7 @@ def check(args):
 
 
 def live(args):
-    """Downloads the in-between results of running pipeline jobs to outputs/server_runs/<job>/."""
+    """Downloads the in-between results of running pipeline jobs to playground/outputs/server_runs/<job>/."""
     cloud = Cloud()
     for name in cloud.list():
         if "__live_" not in name:
@@ -342,7 +342,7 @@ def live(args):
         job, label = name.split("__live_", 1)
         if args.job and args.job not in job:
             continue
-        folder = os.path.join(PROJECT_DIR, "outputs", "server_runs", job)
+        folder = os.path.join(PROJECT_DIR, "playground", "outputs", "server_runs", job)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, label)
         if not os.path.exists(path):
@@ -368,8 +368,8 @@ def inpaint(args):
         raise SystemExit("give the area: --box X0 Y0 Z0 X1 Y1 Z1 (model coordinates) or --area file.npy")
     name = re.sub("_+", "_", os.path.splitext(os.path.basename(args.model))[0][:40])  # "__" marks results
     # a job run here (--here --wait) is packed into the folder it waits in, the flow node's own: on the uni server /home
-    # was full and outputs/cloud could take no more (Nov 19), while the node's folder can be anywhere (linked to /tmp)
-    folder = args.wait if getattr(args, "here", False) and getattr(args, "wait", None) else os.path.join(PROJECT_DIR, "outputs", "cloud")
+    # was full and playground/outputs/cloud could take no more (Nov 19), while the node's folder can be anywhere (linked to /tmp)
+    folder = args.wait if getattr(args, "here", False) and getattr(args, "wait", None) else os.path.join(PROJECT_DIR, "playground", "outputs", "cloud")
     os.makedirs(folder, exist_ok=True)
     area_file, path = os.path.join(folder, f"{name}_area.npy"), os.path.join(folder, f"{name}_job.zip")
     np.save(area_file, points)
@@ -501,7 +501,7 @@ def status(args):
 
 def fetch(args):
     cloud = Cloud()
-    out = os.path.join(PROJECT_DIR, "outputs", "cloud")
+    out = os.path.join(PROJECT_DIR, "playground", "outputs", "cloud")
     os.makedirs(out, exist_ok=True)
     for name in cloud.list():
         if "__" in name and name.endswith(".glb") and (args.job is None or name.startswith(args.job + "__")):
@@ -516,11 +516,11 @@ PICTURES = "inpainting-pictures"  # cloud folder: the pictures are not in Git (t
 
 
 def pictures_sync(args):
-    """The picture folders through Sciebo (private), so every computer has them: up = this computer's pictures/ to
+    """The picture folders through Sciebo (private), so every computer has them: up = this computer's playground/pictures/ to
     the cloud, down = the cloud's to this computer. Only files that are missing on the other side are copied."""
     cloud = Cloud()
     cloud.make_folder(PICTURES)
-    root = os.path.join(PROJECT_DIR, "pictures")
+    root = os.path.join(PROJECT_DIR, "playground", "pictures")
     os.makedirs(root, exist_ok=True)
     if args.direction == "up":
         for folder in sorted(os.listdir(root)):
@@ -545,7 +545,7 @@ def pictures_sync(args):
 
 
 def fetch_results(cloud):
-    """In-between results and finished pipeline zips to outputs/server_runs/<job>/ (a zip is unpacked there)."""
+    """In-between results and finished pipeline zips to playground/outputs/server_runs/<job>/ (a zip is unpacked there)."""
     new = 0
     names = cloud.list()
     for name in names:
@@ -558,7 +558,7 @@ def fetch_results(cloud):
             label = "result.zip"
         else:
             continue
-        folder = os.path.join(PROJECT_DIR, "outputs", "server_runs", job)
+        folder = os.path.join(PROJECT_DIR, "playground", "outputs", "server_runs", job)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, label)
         if os.path.exists(path):
@@ -584,7 +584,7 @@ def jobs_now(cloud):
 def watch(args):
     """Every --every minutes: everything new from the server. Stop it with Ctrl+C."""
     cloud = Cloud()
-    print(f"Fetching every {args.every} minutes into outputs/server_runs/ (stop: Ctrl+C)", flush=True)
+    print(f"Fetching every {args.every} minutes into playground/outputs/server_runs/ (stop: Ctrl+C)", flush=True)
     while True:
         try:
             if not fetch_results(cloud):
@@ -605,7 +605,7 @@ def device(args):
         f.write(PROJECT_DIR)
     args.direction = "down"
     pictures_sync(args)
-    print(f"{fetch_results(Cloud())} new results in outputs/server_runs/", flush=True)
+    print(f"{fetch_results(Cloud())} new results in playground/outputs/server_runs/", flush=True)
     print("Ready. Next: python3 pipeline/0_common/scripts/cloud.py watch", flush=True)
 
 
@@ -635,7 +635,7 @@ def main(argv=None):
     p.add_argument("--code", metavar="BRANCH", help="run it with the newest code of this branch (from GitHub)")
     p.add_argument("--wait", metavar="FOLDER", help="wait until the server is done and download the results into this folder")
     p.set_defaults(run=generate)
-    p = sub.add_parser("pipeline", help="send a character's pictures/videos: the whole grid loop on the server")
+    p = sub.add_parser("pipeline", help="send a character's playground/pictures/videos: the whole grid loop on the server")
     p.add_argument("folder")
     p.add_argument("--name", help="default: the folder's name")
     p.add_argument("--rounds", type=int, default=3)
@@ -654,7 +654,7 @@ def main(argv=None):
     p = sub.add_parser("watch", help="fetch everything new from the server, again and again")
     p.add_argument("--every", type=int, default=10, help="minutes between fetches (default 10)")
     p.set_defaults(run=watch)
-    p = sub.add_parser("live", help="download the in-between results of pipeline jobs to outputs/server_runs/")
+    p = sub.add_parser("live", help="download the in-between results of pipeline jobs to playground/outputs/server_runs/")
     p.add_argument("job", nargs="?", help="part of the job's name (default: all)")
     p.set_defaults(run=live)
     p = sub.add_parser("inpaint", help="send an inpainting job without Blender (TRELLIS.2 environment)")
@@ -704,7 +704,7 @@ def main(argv=None):
     p = sub.add_parser("status", help="list the jobs and how far they are")
     p.add_argument("jobs", nargs="*", help="only these jobs (default: all)")
     p.set_defaults(run=status)
-    p = sub.add_parser("fetch", help="download finished results to outputs/cloud/")
+    p = sub.add_parser("fetch", help="download finished results to playground/outputs/cloud/")
     p.add_argument("job", nargs="?", help="only this job (default: all)")
     p.set_defaults(run=fetch)
     args = parser.parse_args(argv)

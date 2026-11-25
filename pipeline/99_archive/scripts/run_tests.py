@@ -16,8 +16,8 @@
 It can be stopped and started again: tests already in results.jsonl are skipped.
 
 Usage (TRELLIS.2 environment, on this PC; nothing runs on this PC's GPU):
-    python pipeline/99_archive/scripts/run_tests.py pictures/monster pictures/ninja "pictures/robot fly" \\
-        --out outputs/tests/2026-11-03 --until 07:00
+    python pipeline/99_archive/scripts/run_tests.py playground/pictures/monster playground/pictures/ninja "playground/pictures/robot fly" \\
+        --out playground/outputs/tests/2026-11-03 --until 07:00
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -131,7 +131,7 @@ def organise(cloud, folders, out):
             for path in sorted(glob.glob(os.path.join(names[name], "*"))):
                 if path.lower().endswith(PICTURE_TYPES + VIDEO_TYPES):
                     files[f"objects/{name}/{os.path.basename(path)}"] = path
-        log(f"1. Organise: {len(files)} pictures/videos of {', '.join(missing)} -> the vision AI on the uni server")
+        log(f"1. Organise: {len(files)} playground/pictures/videos of {', '.join(missing)} -> the vision AI on the uni server")
         job_name = send(cloud, "organise", files, {"kind": "organise", "objects": missing, "code": "main"})
         pending[job_name] = missing
         json.dump(pending, open(pending_file, "w"), indent=1)

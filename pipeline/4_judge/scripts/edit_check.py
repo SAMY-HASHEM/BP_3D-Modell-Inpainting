@@ -15,7 +15,7 @@ was put on the nearest surface, not on the part). The result: a thin torn slab a
 
 Verdict: pass, or redo with what is wrong and what to do about it. cloud.py edit asks for it before it sends.
 
-    python pipeline/4_judge/scripts/edit_check.py outputs/sad_toaster/work/edit_3d --part "a closed dark red book held in the hand"
+    python pipeline/4_judge/scripts/edit_check.py playground/outputs/sad_toaster/work/edit_3d --part "a closed dark red book held in the hand"
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

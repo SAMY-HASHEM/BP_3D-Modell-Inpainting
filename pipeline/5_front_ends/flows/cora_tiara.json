@@ -4,9 +4,9 @@
  "prompt": "put a small golden tiara on her head",
  "made_by": "app",
  "nodes": [
-  {"id": "object", "type": "input", "label": "00 Input: the object", "files": ["pictures/uploads/cora_tiara/object/cora_sheet.jpg"]},
+  {"id": "object", "type": "input", "label": "00 Input: the object", "files": ["playground/pictures/uploads/cora_tiara/object/cora_sheet.jpg"]},
   {"id": "object_sheet", "type": "data_sheet", "role": "object", "in": {"pictures": "object"}},
-  {"id": "base", "type": "base", "seed": 42, "where": "pc", "resolution": "1024", "steps": 25, "given": "pictures/uploads/cora_tiara/object/v01_base_3_views_mixed_1024_seed42.glb", "label": "02 Base model: yours", "in": {"data": "object_sheet"}},
+  {"id": "base", "type": "base", "seed": 42, "where": "pc", "resolution": "1024", "steps": 25, "given": "playground/pictures/uploads/cora_tiara/object/v01_base_3_views_mixed_1024_seed42.glb", "label": "02 Base model: yours", "in": {"data": "object_sheet"}},
   {"id": "edit", "type": "edit", "prompt": "a small golden tiara", "in": {"model": "base", "object": "object_sheet"}},
   {"id": "cut_part", "type": "cut_part", "in": {"edit": "edit"}},
   {"id": "part_sheet", "type": "data_sheet", "role": "part", "what": "a small golden tiara", "in": {"pictures": "cut_part"}},
