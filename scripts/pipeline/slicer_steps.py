@@ -36,6 +36,9 @@ def new(name, pictures):
     files = [{"name": os.path.basename(p), "data": base64.b64encode(open(p, "rb").read()).decode()} for p in pictures]
     page.new_project(name, files)
     os.remove(os.path.join(page.ROOT, name, "plan_request.json"))  # no automatic plan: the user leads step by step
+    chat = page.load_chat(name, page.state(name))  # and not its "planning the parts" note
+    chat["messages"] = [m for m in chat["messages"] if "to plan the parts" not in m.get("text", "")]
+    page.save(page.chat_path(name), chat)
     page.slicer_says(name, f"Test project with {len(pictures)} pictures: #1 front, #2 back. We go one step at a time.",
                      sources=list(range(len(pictures))))
     print("project", name)
