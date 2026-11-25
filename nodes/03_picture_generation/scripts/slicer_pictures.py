@@ -1,7 +1,7 @@
 """The Slicer's pictures: an edit asked for in words, made locally like Gemini does it.
 
 1. the picture goes on a square plain grey canvas (the model keeps the canvas: room for straight arms and legs);
-2. Qwen-Image-Edit 2511 (ComfyUI, scripts/inpainting/picture_from_prompt.py) paints the instruction, always on a plain
+2. Qwen-Image-Edit 2511 (ComfyUI, picture_from_prompt.py next to this file) paints the instruction, always on a plain
    grey background: image models cannot make a picture transparent, asked for "no background" they paint a checkerboard;
 3. BiRefNet (RMBG-2.0) cuts the figure out for real: a transparent PNG, and the same on flat #808080;
 4. both brought to 2048 x 2048 (the locked size) by Real-ESRGAN x4 (upscale).
@@ -16,9 +16,16 @@ import sys
 import numpy as np
 from PIL import Image
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "inpainting"))
+def _project():  # the project folder, from wherever this file is called (it lives in nodes/, linked from scripts/)
+    d = os.path.dirname(os.path.realpath(__file__))
+    while d != os.path.dirname(d) and not os.path.exists(os.path.join(d, "activate.sh")):
+        d = os.path.dirname(d)
+    return d
+
+
+PROJECT = _project()
+HERE = os.path.join(PROJECT, "scripts", "pipeline")
+sys.path.insert(0, os.path.join(PROJECT, "scripts", "inpainting"))
 sys.path.insert(0, os.path.join(PROJECT, "TRELLIS.2"))
 
 SIZE = 2048
@@ -136,7 +143,7 @@ def cut_out(image, only=None, keep_frame=False):
 
 
 _upscaler = None
-UPSCALER = os.path.join(PROJECT, "local_ai_models", "upscale", "RealESRGAN_x4plus.pth")
+UPSCALER = os.path.join(PROJECT, "nodes", "03_picture_generation", "model", "RealESRGAN_x4plus.pth")
 
 
 def upscale(image, size=SIZE):

@@ -9,13 +9,14 @@
 #   trellis   TRELLIS.2-4B, the TRELLIS v1 decoder, DINOv3, RMBG-2.0 (Hugging Face cache, about 23 GB;
 #             needs a Hugging Face login with access to DINOv3 and RMBG-2.0)
 #   qwen      Qwen-Image-Edit-2511 for ComfyUI + Lightning LoRA + multiple-angles LoRA (about 30 GB),
-#             in local_ai_models/comfyui/<kind>/ as ComfyUI expects them
+#             in nodes/03_picture_generation/model/comfyui/<kind>/ as ComfyUI expects them
 #   mask      Grounding DINO + SAM 2.1 (only if ./install_mask.sh made the mask-ai environment)
 #   vision    Qwen3-VL-8B-Instruct, the vision AI that organises pictures (about 17 GB; not in the default list)
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODELS_DIR="$PROJECT_DIR/local_ai_models"
+PICTURE_MODELS="$PROJECT_DIR/nodes/03_picture_generation/model"  # the picture generation node's own models
 CONDA_DIR="$PROJECT_DIR/conda"
 WANTED=${*:-trellis qwen mask}
 
@@ -24,18 +25,18 @@ conda activate inpainting-3d-modelling  # for the hf command
 export HF_HUB_CACHE="$MODELS_DIR" HF_MODULES_CACHE="$MODELS_DIR/modules"
 mkdir -p "$MODELS_DIR"
 
-# one file of a Hugging Face repo, flat into local_ai_models/comfyui/<kind>/
+# one file of a Hugging Face repo, flat into nodes/03_picture_generation/model/comfyui/<kind>/
 comfy_file() {
     local kind=$1 repo=$2 path=$3
-    local target="$MODELS_DIR/comfyui/$kind/$(basename "$path")"
+    local target="$PICTURE_MODELS/comfyui/$kind/$(basename "$path")"
     if [ -f "$target" ]; then
         echo "  have $(basename "$path")"
         return
     fi
     echo "  downloading $(basename "$path")"
-    hf download "$repo" "$path" --local-dir "$MODELS_DIR/comfyui/.download" >/dev/null
+    hf download "$repo" "$path" --local-dir "$PICTURE_MODELS/comfyui/.download" >/dev/null
     mkdir -p "$(dirname "$target")"
-    mv "$MODELS_DIR/comfyui/.download/$path" "$target"
+    mv "$PICTURE_MODELS/comfyui/.download/$path" "$target"
 }
 
 for group in $WANTED; do
@@ -60,7 +61,7 @@ for group in $WANTED; do
         comfy_file vae Comfy-Org/Qwen-Image_ComfyUI split_files/vae/qwen_image_vae.safetensors
         comfy_file loras lightx2v/Qwen-Image-Edit-2511-Lightning Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors
         comfy_file loras fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA qwen-image-edit-2511-multiple-angles-lora.safetensors
-        rm -rf "$MODELS_DIR/comfyui/.download"
+        rm -rf "$PICTURE_MODELS/comfyui/.download"
         ;;
     vision)
         hf download Qwen/Qwen3-VL-8B-Instruct >/dev/null

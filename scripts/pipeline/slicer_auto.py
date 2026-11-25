@@ -31,6 +31,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "inpainting"))
+import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
 import slicer_page as page  # noqa: E402
 import slicer_steps as st  # noqa: E402
 
