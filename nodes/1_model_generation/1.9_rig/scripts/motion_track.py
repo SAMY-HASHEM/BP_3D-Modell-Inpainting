@@ -1,7 +1,7 @@
 """A person's motion from a video with GEM-X (NVIDIA): the 77 points of the body, the fingers and the face, in 3D, frame by
 frame. motion_to_rig.py then puts that motion onto a rigged model (rig_from_glb.py).
 
-GEM-X (local_ai_models/motion/GEM-X, its own environment conda/envs/gemx: PyTorch 2.10; set up by its install_here.sh)
+GEM-X (nodes/1_model_generation/1.9_rig/model/motion/GEM-X, its own environment conda/envs/gemx: PyTorch 2.10; set up by its install_here.sh)
 finds the person, reads 77 2D points per frame and turns them into SOMA body parameters in the world (Y up, metres),
 with contact/IK clean-up of the feet. Here they are turned into the 77 joints' positions with SOMA's own model.
 
@@ -26,7 +26,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = _paths.PROJECT
-GEMX = os.path.join(PROJECT, "local_ai_models", "motion", "GEM-X")
+GEMX = os.path.join(PROJECT, "nodes", "1_model_generation", "1.9_rig", "model", "motion", "GEM-X")
 FPS = 30
 PART, OVERLAP = 50.0, 2.0  # seconds
 

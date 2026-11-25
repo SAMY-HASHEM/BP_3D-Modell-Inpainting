@@ -336,8 +336,8 @@ def project_python():
     # the environment is a Linux one (install.sh): on Windows its python can't be started, the page's own Python is used
     python = ENV_PYTHON if os.path.isfile(ENV_PYTHON) and os.name != "nt" else sys.executable
     env = {**os.environ, "PYTHONUNBUFFERED": "1", "PATH": os.path.dirname(python) + os.pathsep + os.environ.get("PATH", "")}
-    env.setdefault("HF_HUB_CACHE", os.path.join(core.PROJECT, "local_ai_models"))
-    env.setdefault("HF_MODULES_CACHE", os.path.join(core.PROJECT, "local_ai_models", "modules"))
+    env.setdefault("HF_HUB_CACHE", os.path.join(core.PROJECT, "nodes", "0_common", "model", "hf_cache"))
+    env.setdefault("HF_MODULES_CACHE", os.path.join(core.PROJECT, "nodes", "0_common", "model", "hf_cache", "modules"))
     without_dead_proxy(env)
     return python, env
 

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Downloads every AI model this project uses into ./local_ai_models. What is already there is skipped,
+# Downloads every AI model this project uses into the nodes' model folders (the shared Hugging Face ones into
+# nodes/0_common/model/hf_cache). What is already there is skipped,
 # so it is safe to run again (activate.sh runs it by itself when something is missing).
 #
 #   ./download_models.sh                  # everything
@@ -15,7 +16,7 @@
 set -e
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODELS_DIR="$PROJECT_DIR/local_ai_models"
+MODELS_DIR="$PROJECT_DIR/nodes/0_common/model/hf_cache"
 PICTURE_MODELS="$PROJECT_DIR/nodes/1_model_generation/1.0_pictures/model"  # the picture generation node's own models
 CONDA_DIR="$PROJECT_DIR/conda"
 WANTED=${*:-trellis qwen mask}

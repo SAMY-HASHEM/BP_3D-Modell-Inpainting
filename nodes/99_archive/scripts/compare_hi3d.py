@@ -39,7 +39,7 @@ import torch
 import trimesh
 from PIL import Image
 
-HI3D = os.path.join(generate.PROJECT_DIR, "local_ai_models", "hi3d")
+HI3D = os.path.join(generate.PROJECT_DIR, "nodes", "99_archive", "model", "hi3d")
 
 
 def gpu_peak():

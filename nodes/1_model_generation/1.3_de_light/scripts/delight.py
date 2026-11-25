@@ -63,7 +63,7 @@ def from_video(colour_video, grey_video, frames, out, names=None):
     from views_from_video import read_frame
     project = _paths.PROJECT
     sys.path.insert(0, os.path.join(project, "TRELLIS.2"))
-    os.environ.setdefault("HF_HUB_CACHE", os.path.join(project, "local_ai_models"))
+    os.environ.setdefault("HF_HUB_CACHE", os.path.join(project, "nodes", "0_common", "model", "hf_cache"))
     from trellis2.pipelines.rembg.BiRefNet import BiRefNet
     remover = BiRefNet("briaai/RMBG-2.0")
     remover.cuda()

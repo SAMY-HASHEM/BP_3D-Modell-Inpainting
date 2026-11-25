@@ -1,14 +1,14 @@
 #!/bin/bash
 # A model gets a skeleton with named bones, and its pieces follow one bone each.
 #     bash nodes/1_model_generation/1.9_rig/scripts/rig.sh model.glb outputs/x/work/rig
-# UniRig (local_ai_models/rigging/UniRig, its own environment conda/envs/unirig) predicts the skeleton and the weights;
+# UniRig (nodes/1_model_generation/1.9_rig/model/rigging/UniRig, its own environment conda/envs/unirig) predicts the skeleton and the weights;
 # rig_parts.py names the bones and makes the pieces rigid. Writes rigged.glb, rigged.json (the parts) and rigged.jpg.
 set -e
 PROJECT="$(cd "$(dirname "$0")/../.." && pwd)"
 MODEL="$(realpath "$1")"; OUT="$(realpath -m "$2")"; SEED="${3:-12345}"
 mkdir -p "$OUT"
 export PATH="$PROJECT/conda/envs/unirig/bin:$PATH"
-cd "$PROJECT/local_ai_models/rigging/UniRig"
+cd "$PROJECT/nodes/1_model_generation/1.9_rig/model/rigging/UniRig"
 rm -rf tmp
 bash launch/inference/generate_skeleton.sh --input "$MODEL" --output "$OUT/skeleton.fbx" --seed "$SEED" > "$OUT/log.txt" 2>&1
 bash launch/inference/generate_skin.sh --input "$OUT/skeleton.fbx" --output "$OUT/skin.fbx" >> "$OUT/log.txt" 2>&1

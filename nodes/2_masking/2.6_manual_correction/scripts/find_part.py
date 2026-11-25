@@ -6,7 +6,7 @@ face is voted on by the pictures that see it). Runs in its own environment (./in
 GPU if there is one (about 4 GB of VRAM), else on the CPU.
 
     python nodes/2_masking/2.6_manual_correction/scripts/find_part.py <folder>          # a folder with views.json and the pictures it names
-    python nodes/2_masking/2.6_manual_correction/scripts/find_part.py --download        # only download the models (into local_ai_models/mask)
+    python nodes/2_masking/2.6_manual_correction/scripts/find_part.py --download        # only download the models (into nodes/2_masking/2.6_manual_correction/model/mask)
 
 views.json:  {"word": "helmet", "views": [{"picture": "view_00.png", "clicks": [[x, y], ...]}, ...]}
              or per view "boxes": [[x0, y0, x1, y1], ...] in pixels: SAM cuts what is in them, no word needed
@@ -35,7 +35,7 @@ import torch
 from PIL import Image
 
 PROJECT_DIR = _paths.PROJECT
-MODELS_DIR = os.path.join(PROJECT_DIR, "local_ai_models", "mask")
+MODELS_DIR = os.path.join(PROJECT_DIR, "nodes", "2_masking", "2.6_manual_correction", "model", "mask")
 DINO = "IDEA-Research/grounding-dino-base"
 SAM = "facebook/sam2.1-hiera-large"
 BOX_THRESHOLD = 0.25   # how sure Grounding DINO must be that a box shows the word

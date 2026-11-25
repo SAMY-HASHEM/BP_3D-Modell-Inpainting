@@ -73,7 +73,7 @@ def dino_embed(image):
     import glob
     from transformers import AutoImageProcessor, AutoModel
     if not _dino:
-        path = glob.glob(os.path.join(PROJECT, "local_ai_models", "models--facebook--dinov3-vitl16-pretrain-lvd1689m",
+        path = glob.glob(os.path.join(PROJECT, "nodes", "0_common", "model", "hf_cache", "models--facebook--dinov3-vitl16-pretrain-lvd1689m",
                                       "snapshots", "*"))[0]
         _dino["proc"] = AutoImageProcessor.from_pretrained(path)
         _dino["model"] = AutoModel.from_pretrained(path).cuda().eval()
