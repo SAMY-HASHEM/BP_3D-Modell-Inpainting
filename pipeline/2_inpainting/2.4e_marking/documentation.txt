@@ -1,0 +1,12 @@
+NODE 2.4e  MARKING
+==================
+
+What it does
+------------
+Where the object is in one view: the picture model paints it flat green (light and shadow can't pass for it), or the change from before to after is measured.
+
+Goes in      a lined-up before/after pair
+Comes out    a 2D mask per view
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

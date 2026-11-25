@@ -12,7 +12,7 @@ pictures and models go into the project's chat on the page as it goes.
                   neck), objects standing off the body get a free zone of empty space to grow into; a masked place that
                   did not really change is made again with another seed (the user's rule)
 
-    python pipeline/5_front_ends/scripts/inpainting_auto.py <project> <character.json>
+    python pipeline/2_inpainting/scripts/inpainting_auto.py <project> <character.json>
 
 character.json: {"pictures": [front, back, three-quarter...], "objects": [{"name", "thing", "sections",
 "free" or "keep": true, "room"}...]} (sections: picture_steps.SEGMENTS names, "thighs<0.2" for the first fifth).
@@ -32,9 +32,6 @@ import numpy as np
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "inpainting"))
-import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
 import inpainting_page as page  # noqa: E402
 import mask_file, picture_steps, views12, voxel_mask  # noqa: E402  (the nodes' steps)
 
@@ -121,7 +118,6 @@ def inject(name, current, obj, k, reference, seed):
     np.save(os.path.join(folder, "mask_points.npy"), pts)
     try:  # the mask for Blender, and on Sciebo (the user: "upload the masking")
         mask_file.mask_glb(current, pts, os.path.join(folder, "mask_blender.glb"))
-        sys.path.insert(0, os.path.join(PROJECT, "scripts", "server"))
         from cloud import Cloud
         cloud, where = Cloud(), f"{name}_masks"
         cloud.make_folder(where)
@@ -175,6 +171,9 @@ def main():
             raw["parts"].insert(0, {"id": "01_base_body", "name": "Base body (rigged)", "kind": "base",
                                     "what": "the bare base body with its skeleton", "prompt": ""})
             page.save(page.plan_path(name), raw)
+        from import_model import mark_ready  # the meeting point both paths share (2.0 writes it for an upload)
+        mark_ready(os.path.join(folder, "base_3d"), "generated", True, "rigged by the rig head (1.9)",
+                   skeleton="rig_rigged.glb")
         say(name, "Step 3 done: the base body in 3D with its skeleton.",
             [renders([current], ["base body"], os.path.join(folder, "base_check.jpg"), colours=False),
              Image.open(os.path.join(folder, "base_3d", "rig.jpg")).convert("RGB")])

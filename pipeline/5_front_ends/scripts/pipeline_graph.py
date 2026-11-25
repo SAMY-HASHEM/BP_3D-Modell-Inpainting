@@ -49,10 +49,10 @@ PIPELINE = [
          {"name": "12 views", "script": "scripts/pipeline/picture_steps.py", "call": "photograph / TWELVE",
           "description": "Photos of the current model (not generated): 4 level, 4 from 45 degrees above, 4 from 45 "
                          "degrees below; every camera known exactly."},
-         {"name": "Object reference", "script": "pipeline/5_front_ends/scripts/inpainting_auto.py", "call": "object_reference",
+         {"name": "Object reference", "script": "pipeline/2_inpainting/scripts/inpainting_auto.py", "call": "object_reference",
           "description": "The object's own area cut from the A-pose through the skeleton: what the picture model "
                          "copies the object's design from."},
-         {"name": "Put on", "script": "pipeline/5_front_ends/scripts/inpainting_auto.py", "call": "DRESS",
+         {"name": "Put on", "script": "pipeline/2_inpainting/scripts/inpainting_auto.py", "call": "DRESS",
           "description": "The object put on the photos (generated), copying the reference's design and proportions."},
          {"name": "Line up", "script": "scripts/pipeline/picture_steps.py", "call": "line_up",
           "description": "Each after picture moved and scaled onto its before by the outline (BiRefNet): the picture "
@@ -66,8 +66,8 @@ PIPELINE = [
                          "the skeleton (vest, leg columns), filled solid."},
          {"name": "Mask in Blender", "script": "scripts/pipeline/picture_steps.py", "call": "mask_glb",
           "description": "The mask as a Blender file: body remade (red), kept (grey), the voxels; on Sciebo."},
-         {"name": "VoxHammer", "script": "pipeline/2_inpainting/2.9_inversion/scripts/inpaint.py", "call": "--method inversion --free / --keep-structure",
-          "description": "The model read back into TRELLIS.2's latents, inverted (pipeline/2_inpainting/2.9_inversion/scripts/inversion.py), the "
+         {"name": "VoxHammer", "script": "pipeline/2_inpainting/2.5b_inversion/scripts/inpaint.py", "call": "--method inversion --free / --keep-structure",
+          "description": "The model read back into TRELLIS.2's latents, inverted (pipeline/2_inpainting/2.5b_inversion/scripts/inversion.py), the "
                          "mask made new with key-value injection; a free zone of empty space to grow into, or the "
                          "body's structure kept for tight objects."},
          {"name": "Checks", "script": "scripts/pipeline/picture_steps.py", "call": "size_check / changed share",

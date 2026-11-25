@@ -1,0 +1,14 @@
+NODE 2.3a  CUBE AREA
+====================
+
+What it does
+------------
+The box around the centre point becomes the mask VoxHammer regenerates: the Blender add-on's space box without Blender, with its properties: use (only the empty space, replace what the new part covers, everything in the box, only the part, the part + empty space), grow (0-8 voxels) and room above (0-0.5). The box can be moved, scaled, turned, and its corners pulled.
+
+Goes in      the box (from 2.2, changed by the user), the model, the part (2.2)
+Comes out    mask_points.npy for inpaint.py --points, and the grow to send
+Judge        cube_check (not empty, inside TRELLIS.2's cube, its floor reaches into the model, does not cut the part, not too big)
+
+One of the ways to make the mask in step 2.3; the others: 2.3b body sections or the photos' votes, 2.3c by hand.
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

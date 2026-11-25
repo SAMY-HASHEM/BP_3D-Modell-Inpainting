@@ -16,7 +16,9 @@ What is read, per node (pipeline/<process>/<node>/):
     judges              the scripts that check a result (judge, check, score, correct in the name) and tests/
     model/              each local AI model with its size
     documentation.txt   its first paragraph ("what it does") and whether it is there at all
-The order inside a process is the node number; model generation's last node (the rig) feeds inpainting's first.
+The order the user goes through (the User's two choices, where they meet, decisions, the loop of edits) is the one
+hand-written file pipeline/scenario.json; inside a process the order is the node number. Nodes whose numbers share a
+step and differ by a letter (2.3a, 2.3b, ...) are one step: the map stacks them in one column.
 """
 import datetime
 import hashlib
@@ -32,6 +34,8 @@ SKIP = {"__pycache__", ".ipynb_checkpoints"}
 PROCESSES = {"1_model_generation": "Model generation", "2_inpainting": "Inpainting"}
 SUPPORT = {"0_common": "Common tools", "5_front_ends": "Front ends", "99_archive": "Archive"}
 JUDGE = re.compile(r"judge|check|score|correct", re.I)
+NUMBER = re.compile(r"(\d+(?:\.\d+[a-z]?)?)_(.*)")
+SCENARIO = os.path.join(PIPELINE, "scenario.json")
 
 
 def git_date(path):
@@ -119,12 +123,13 @@ def fields(folder):
 
 def node(folder, process):
     base = os.path.basename(folder)
-    m = re.match(r"(\d+(?:\.\d+)?)_(.*)", base)
+    m = NUMBER.match(base)
     number, name = (m.group(1), m.group(2)) if m else ("", base)
     scripts = scripts_in(os.path.join(folder, "scripts"))
     tests = [t["name"] for t in scripts_in(os.path.join(folder, "tests"))]
     return {
         "id": number or base, "folder": os.path.relpath(folder, PROJECT), "number": number,
+        "step": re.sub(r"[a-z]$", "", number) if number else "",
         "title": name.replace("_", " "), "process": process,
         "scripts": [s for s in scripts if not s["judge"]],
         "judges": [s for s in scripts if s["judge"]], "tests": tests,
@@ -136,12 +141,89 @@ def node(folder, process):
 
 
 def number_key(folder):
-    m = re.match(r"(\d+)(?:\.(\d+))?", os.path.basename(folder))
-    return (int(m.group(1)), int(m.group(2) or 0)) if m else (999, 0)
+    m = re.match(r"(\d+)(?:\.(\d+)([a-z]?))?", os.path.basename(folder))
+    return (int(m.group(1)), int(m.group(2) or 0), m.group(3) or "") if m else (999, 0, "")
+
+
+def steps_of(nodes, skip=()):
+    """A process's nodes as its steps, in order: [{"step": "2.3", "nodes": [ids]}] (one node, or several with letters)."""
+    out = []
+    for n in nodes:
+        if n["id"] in skip:
+            continue
+        if out and out[-1]["step"] == n["step"]:
+            out[-1]["nodes"].append(n["id"])
+        else:
+            out.append({"step": n["step"], "nodes": [n["id"]]})
+    return out
+
+
+def step_id(step):
+    """A step on the map: its node, or the group of its nodes ("step:2.3")."""
+    return step["nodes"][0] if len(step["nodes"]) == 1 else "step:" + step["step"]
+
+
+def scenario(processes):
+    """pipeline/scenario.json resolved against the folders: the flow with every process's steps, and the wires
+    (from, to, label; "loop" for the way back). Problems (a node the scenario names that has no folder) are listed."""
+    if not os.path.isfile(SCENARIO):
+        return None
+    with open(SCENARIO, encoding="utf-8") as f:
+        sc = json.load(f)
+    nodes = {n["id"]: n for p in processes for n in p["nodes"]}
+    procs = {p["key"]: p for p in processes}
+    edges, problems = [], []
+
+    def link(ins, to, **extra):
+        for frm, label in ins:
+            edges.append({"from": frm, "to": to, **({"label": label} if label else {}), **extra})
+
+    def walk(items, ins):
+        for item in items:
+            if "node" in item:
+                if item["node"] not in nodes:
+                    problems.append(f"scenario.json names node {item['node']}: no such folder")
+                item["id"] = item["node"] + ("@again" if item.get("reuse") else "")
+                link(ins, item["id"])
+                ins = [(item["id"], None)]
+            elif "process" in item:
+                p = procs.get(item["process"])
+                if p is None:
+                    problems.append(f"scenario.json names process {item['process']}: no such folder")
+                    continue
+                steps = steps_of(p["nodes"], item.get("skip", ()))
+                titles = item.get("steps", {})
+                for s in steps:
+                    s["id"], s["title"] = step_id(s), titles.get(s["step"], "")
+                item["resolved"] = steps
+                loop = item.get("loop")
+                for k, s in enumerate(steps):
+                    link(ins, s["id"])
+                    ins = [(s["id"], None)]
+                    if loop and s["step"] == loop["after"]:
+                        link(ins, loop["id"])
+                        back = next((x["id"] for x in steps if x["step"] == loop["back_to"]), None)
+                        if back:
+                            edges.append({"from": loop["id"], "to": back, "label": loop.get("yes"), "loop": True})
+                        ins = [(loop["id"], loop.get("no"))]
+            elif "choice" in item:
+                link(ins, item["choice"])
+                outs = []
+                for path in item["paths"]:
+                    outs += walk(path["flow"], [(item["choice"], path.get("label"))])
+                ins = outs
+            elif "meet" in item or "end" in item:
+                key = item.get("meet") or item.get("end")
+                link(ins, key)
+                ins = [(key, None)]
+        return ins
+
+    walk(sc["flow"], [])
+    return {"about": sc.get("about", ""), "flow": sc["flow"], "edges": edges, "problems": problems}
 
 
 def build():
-    processes, edges = [], []
+    processes = []
     for key, title in list(PROCESSES.items()) + list(SUPPORT.items()):
         root = os.path.join(PIPELINE, key)
         if not os.path.isdir(root):
@@ -155,30 +237,50 @@ def build():
             nodes = [own]
         processes.append({"key": key, "title": title, "kind": "process" if key in PROCESSES else "support",
                           "driver": own["scripts"] if key in PROCESSES else [], "nodes": nodes})
-        if key in PROCESSES:
-            for a, b in zip(nodes, nodes[1:]):
-                edges.append({"from": a["id"], "to": b["id"]})
-    gen = next((p for p in processes if p["key"] == "1_model_generation"), None)
-    inp = next((p for p in processes if p["key"] == "2_inpainting"), None)
-    if gen and inp and gen["nodes"] and inp["nodes"]:
-        edges.append({"from": gen["nodes"][-1]["id"], "to": inp["nodes"][0]["id"], "between": True})
+    sc = scenario(processes)
+    edges = sc["edges"] if sc else []
     head = subprocess.run(["git", "-C", PROJECT, "log", "-1", "--format=%h %cs %s"], capture_output=True, text=True).stdout.strip()
     return {"built": datetime.datetime.now().isoformat(timespec="seconds"), "commit": head[:120],
-            "processes": processes, "edges": edges}
+            "processes": processes, "scenario": sc, "edges": edges}
 
 
 def markdown(s):
-    out = ["# Pipeline structure", "", f"Built {s['built']} from the folders (commit {s['commit']}).", "", "```mermaid", "flowchart LR"]
-    for p in s["processes"]:
-        if p["kind"] != "process":
-            continue
-        out.append(f'  subgraph {p["key"]}["{p["title"]}"]')
-        for n in p["nodes"]:
-            out.append(f'    n{n["id"].replace(".", "_")}["{n["id"]} {n["title"]}"]')
-        out.append("  end")
-    for e in s["edges"]:
-        out.append(f'  n{e["from"].replace(".", "_")} --> n{e["to"].replace(".", "_")}')
+    """The structure for the docs: the scenario as a Mermaid flowchart, then every process's steps as a table."""
+    nodes = {n["id"]: n for p in s["processes"] for n in p["nodes"]}
+    out = ["# Pipeline structure", "", f"Built {s['built']} from the folders and pipeline/scenario.json "
+           f"(commit {s['commit']}).", "", "```mermaid", "flowchart TD"]
+    mid = lambda x: re.sub(r"[^A-Za-z0-9]", "_", x)
+    sc = s.get("scenario") or {"flow": [], "edges": []}
+
+    def shapes(items):
+        for item in items:
+            if "choice" in item:
+                q = item.get("ask", item["title"]).replace('"', "'")
+                out.append(f'  {mid(item["choice"])}{{"{item["title"]}: {q}"}}')
+                for path in item["paths"]:
+                    shapes(path["flow"])
+            elif "node" in item:
+                n = nodes.get(item["node"], {"title": "?"})
+                out.append(f'  {mid(item["id"])}["{item["node"]} {n["title"]}{" (same node)" if item.get("reuse") else ""}"]')
+            elif "process" in item and item.get("resolved"):
+                p = next(x for x in s["processes"] if x["key"] == item["process"])
+                out.append(f'  subgraph {mid(p["key"])}["{p["key"].split("_")[0]} {p["title"]}"]')
+                for st in item["resolved"]:
+                    names = "<br/>".join(f'{i} {nodes[i]["title"]}' for i in st["nodes"])
+                    out.append(f'    {mid(st["id"])}["{names}"]')
+                if item.get("loop"):
+                    lp = item["loop"]
+                    out.append(f'    {mid(lp["id"])}{{"{lp["title"]}"}}')
+                out.append("  end")
+            elif "meet" in item or "end" in item:
+                out.append(f'  {mid(item.get("meet") or item.get("end"))}(["{item["title"]}"])')
+    shapes(sc["flow"])
+    for e in sc["edges"]:
+        arrow = f' -. "{e["label"]}" .-> ' if e.get("loop") else (f' -- "{e["label"]}" --> ' if e.get("label") else " --> ")
+        out.append(f'  {mid(e["from"])}{arrow}{mid(e["to"])}')
     out += ["```", ""]
+    if sc.get("problems"):
+        out += ["**Problems:** " + "; ".join(sc["problems"]), ""]
     for p in s["processes"]:
         out += [f"## {p['title']}", "", "| Node | Scripts | Judges | Models | Documentation | Changed |", "|---|---|---|---|---|---|"]
         for n in p["nodes"]:
@@ -198,7 +300,8 @@ def shape_of(s):
         if isinstance(x, list):
             return [strip(v) for v in x]
         return x
-    return json.dumps(strip(s["processes"]), sort_keys=True) + json.dumps(s["edges"], sort_keys=True)
+    return json.dumps(strip(s["processes"]), sort_keys=True) + json.dumps(s["edges"], sort_keys=True) + \
+        json.dumps((s.get("scenario") or {}).get("flow"), sort_keys=True)
 
 
 def page_with(s):
@@ -229,6 +332,8 @@ def main():
     with open(os.path.join(HERE, "structure.md"), "w") as f:
         f.write(markdown(s))
     print(f"structure: {len(s['processes'])} groups, {n} nodes, {len(s['edges'])} links: changed, snapshot {digest}")
+    for problem in (s.get("scenario") or {}).get("problems", []):
+        print("  problem:", problem)
 
 
 if __name__ == "__main__":
