@@ -86,6 +86,31 @@ def line_up(upper, lower, lo, hi, steps=40):
     return before, after
 
 
+def speckles(model, size=500):
+    """How much of a model looks speckled dark in plain grey clay (front and back, Blender). TRELLIS.2
+    sometimes folds the surface over itself in patches (demon's legs, seed 0): those render dark in any
+    light and with any colours, and nothing done to the finished mesh helped. Such a model is remade
+    with another seed. Returns the share of the model's pixels that are dark specks (much darker than
+    what is around them; broad shadows do not count)."""
+    import subprocess
+    import tempfile
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    out = tempfile.mkdtemp() + "/s.jpg"
+    subprocess.run([os.path.join(root, "blender", "blender"), "-b", "--python",
+                    os.path.join(root, "scripts", "generation", "clay_views.py"), "--", out, model],
+                   env={**os.environ, "CLAY_SIZE": str(size)}, capture_output=True, check=True)
+    share = []
+    for view in ("front", "back"):
+        g = np.asarray(Image.open(f"{out}_0_{view}.png").convert("L")).astype(float)
+        background = np.median(np.r_[g[0], g[-1], g[:, 0], g[:, -1]])
+        body = np.abs(g - background) > 6
+        from scipy.ndimage import median_filter, binary_erosion
+        around = median_filter(g, 11)  # broad shadows stay, small dark specks stand out from it
+        dark = binary_erosion(body, iterations=4) & (g < 0.6 * around)
+        share.append(dark.sum() / max(body.sum(), 1))
+    return float(np.mean(share))
+
+
 def assemble(folder, regions, out_stacked=None, out_cut=None, align=True):
     names = [r for r, _ in regions]
     meshes = {r: placed(folder, r) for r in names}
