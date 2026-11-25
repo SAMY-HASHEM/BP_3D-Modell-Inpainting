@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.path.dirname(os.path.dirname(HERE))
+PROJECT = _paths.PROJECT  # the project folder (wherever this node lies)
 BLENDER = os.environ.get("BLENDER") or shutil.which("blender") or os.path.expanduser("~/Applications/blender/blender")
 GEMX_FFMPEG = os.path.join(PROJECT, "conda", "envs", "gemx", "bin", "ffmpeg")  # with libx264 (Fedora's ffmpeg has none)
 

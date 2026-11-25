@@ -27,7 +27,7 @@ import trimesh
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.path.dirname(os.path.dirname(HERE))
+PROJECT = _paths.PROJECT  # the project folder (wherever this node lies)
 MARIGOLD = os.path.join(PROJECT, "pipeline", "1_model_generation", "1.8_surface_detail", "model", "marigold_normals")
 sys.path.insert(0, HERE)
 os.environ["HF_HUB_OFFLINE"] = "1"
