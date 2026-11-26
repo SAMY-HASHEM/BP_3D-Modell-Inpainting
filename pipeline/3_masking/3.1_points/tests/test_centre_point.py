@@ -23,6 +23,17 @@ class Regions(unittest.TestCase):
         self.assertIsNone(cp.region_of("sword"))
         self.assertIsNone(cp.region_of("chatterbox"))  # 'hat' inside another word is not a hat
 
+    def test_her_side(self):  # the knife hand, Nov 26: "right hand" took her left one
+        import numpy as np
+        self.assertEqual(cp.side_of("right hand"), "right")
+        self.assertEqual(cp.side_of("the Left boot"), "left")
+        self.assertIsNone(cp.side_of("hands"))
+        self.assertIsNone(cp.side_of("bright hat"))
+        body = np.array([[-1.0, 0, 0], [1.0, 0, 0]])  # glTF: x is her left
+        hands = np.array([[-0.8, 0, 0], [0.8, 0, 0]])
+        self.assertEqual(cp.one_side(hands, body, "right")[0, 0], -0.8)
+        self.assertEqual(cp.one_side(hands, body, "left")[0, 0], 0.8)
+
 
 class Move(unittest.TestCase):
     def setUp(self):

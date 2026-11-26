@@ -70,6 +70,20 @@ def region_of(words):
     return None
 
 
+def side_of(words):
+    """"left" or "right" when the words name one side ("right hand"), else None: the character's own side (glTF: x
+    is her left, so her right hand is at -x and on the left of a photo from the front)."""
+    text = " " + re.sub(r"[^a-z ]", " ", words.lower()) + " "
+    sides = [s for s in ("left", "right") if f" {s} " in text]
+    return sides[0] if len(sides) == 1 else None
+
+
+def one_side(points, vertices, side):
+    """Only the points on the character's `side` of the body's middle."""
+    middle = (vertices.min(0)[0] + vertices.max(0)[0]) / 2
+    return points[points[:, 0] >= middle] if side == "left" else points[points[:, 0] < middle]
+
+
 def photos(model_path, size=SIZE):
     from views12 import TWELVE, photograph
     pictures, maps = photograph(model_path, TWELVE, size, colours=True)
@@ -188,6 +202,10 @@ def find(model_path, words, out, project=None, expected=None, report=print):
         points, _ = section_mask(project, model_path, [section])
         how = "skeleton"
         report(f"not seen in the photos: the skeleton's {section} instead")
+    side = side_of(words) if section in PAIRS else None
+    if side and len(points):  # "right hand": the skeleton (and a find on the photos) has both; keep her right one
+        points = one_side(points, vertices, side)
+        report(f"only her {side} side")
     label, count = split(points, vertices, expected, section)
     result = {"words": words, "how": how, "found_in": seen, "of": len(masks), "region": section, "notes": notes,
               "expected": expected, "found_objects": count, "moved": False, "made": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -203,7 +221,10 @@ def find(model_path, words, out, project=None, expected=None, report=print):
         box = {"centre": middle, "size": (np.ptp(vertices, 0) * 0.25).tolist(), "turn": [0, 0, 0]}
         objects = [{"centre": middle, "ai_centre": None, "box": box, "ai_box": box, "voxels": 0}]
     result["points"] = objects
-    result["mask"] = {"use": "part_space" if how == "found" else "space", "grow": 1 if how == "found" else 0,
+    # found: the part and the space around it; from the skeleton (not seen, its outline unknown): all in the cube, so
+    # the part itself is made new too (the knife hand, Nov 26: "space" kept the hand and nothing changed). Something
+    # added onto the body (a hat) gets "space" in make_mask.
+    result["mask"] = {"use": "part_space" if how == "found" else "all", "grow": 1 if how == "found" else 0,
                       "room": 0.15 if at_top else 0.0}
     np.save(os.path.join(out, "part_points.npy"), points[label >= 0] if len(points) else points)
     np.save(os.path.join(out, "part_piece.npy"), label[label >= 0] if len(points) else label)
