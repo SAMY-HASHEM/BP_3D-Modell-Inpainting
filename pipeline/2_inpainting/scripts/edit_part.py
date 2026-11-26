@@ -149,9 +149,15 @@ def run(folder, until=None, report=print, ai=True, sheet=False, mask_settings=No
             looked = result_judge.judge(folder, model)
         except Exception as e:  # noqa: BLE001 (the 3D measure still decides)
             looked = {"verdict": "?", "like": 0, "kept": 0, "say": f"result judge: {type(e).__name__}: {e}"[:200]}
+        # a change mostly of colour (black gloves on the hands) keeps the shape: the 3D check says "same", but the photo
+        # judge sees it inside the mask; then it counts as changed (nothing outside may have moved either way)
+        three_d = changed["verdict"] == "ok" or (changed["verdict"] == "same" and looked["verdict"] == "pass"
+                                                 and looked.get("part", 0) >= 55)
+        if three_d and changed["verdict"] == "same":
+            changed = dict(changed, verdict="ok", colour=True, say=changed["say"] + " (the shape stayed: a change of colour, seen on the photo)")
         report(f"   seed {seed}: {changed['say']}; {looked['say']}")
-        ok = changed["verdict"] == "ok" and looked["verdict"] == "pass"
-        score = (ok, changed["verdict"] == "ok", looked.get("like", 0))
+        ok = three_d and looked["verdict"] == "pass"
+        score = (ok, three_d, looked.get("like", 0))
         if best is None or score > best[0]:
             best = (score, model, seed, changed, looked)
         if ok:

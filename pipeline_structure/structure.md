@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T03:42:42 from the folders and pipeline/scenario.json (commit 5a99669 2026-11-26 Result judge: the expected photo's figure from the model as it was plus all that is not background, a).
+Built 2026-11-26T04:10:03 from the folders and pipeline/scenario.json (commit dae761b 2026-11-26 A test may set the mask's settings (edit_part --mask, a queue item's "mask"); the night runner can fo).
 
 ```mermaid
 flowchart TD
