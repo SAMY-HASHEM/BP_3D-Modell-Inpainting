@@ -48,11 +48,9 @@ def run(folder, project=None, until=None, ai=True, report=print):
     if not os.path.isfile(points_path):
         report(f"3.1 points: looking for the {judged.get('find') or request['part']} on 12 photos")
         centre_point.find(model, judged.get("find") or request["part"], folder, project, judged.get("objects"), report)
-        if judged.get("kind") == "add":  # worn onto the body: the body stays, only the space around it is made new
-            centre_point.move(folder, 0, mask={"use": "space", "grow": 0})
-            result = read_json(points_path)
-            result["moved"] = False
-            write_json(points_path, result)
+        # something added onto the body (boots on the feet, a hat) keeps centre_point's mask too, the part AND the space
+        # around it: with only the empty space VoxHammer made nothing (1 new voxel for boots, Nov 26 night): the body's
+        # surface there has to be made new as well, as the booted foot
     if until == "points":
         return {"stopped": "points", "points": read_json(points_path)}
     judge_path = os.path.join(folder, "mask_judge.json")

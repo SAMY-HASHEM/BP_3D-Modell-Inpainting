@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T02:22:32 from the folders and pipeline/scenario.json (commit b14b733 2026-11-26 .gitignore: playground/night_tests/ (the night tests' queue, log and results)).
+Built 2026-11-26T02:23:25 from the folders and pipeline/scenario.json (commit 6bd4541 2026-11-26 Masking 3.1: a side word keeps her side; a part from the skeleton masks all in its cube).
 
 ```mermaid
 flowchart TD
