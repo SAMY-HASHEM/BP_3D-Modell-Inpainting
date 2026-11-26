@@ -94,6 +94,8 @@ def judge(folder, ai=True, report=print):
     if words_of(result["find"]) & set(BODY) and not words_of(result["new"]) & set(BODY):
         result["kind"] = "add"  # something worn onto the body (a hat on the head, boots on the feet): the body stays
         # (the AI called the hat a change that "replaces the head", Nov 26)
+    if (words_of(result["find"]) | words_of(result["new"])) & {"back", "backpack", "cape", "cloak", "quiver", "wings"}:
+        result["side"] = "back"  # seen from the back (the AI said front for a backpack: it was painted on the chest, Nov 26)
     result["points"] = result["boxes"] = result["objects"]
     result["verdict"] = "ok" if result.get("clear", True) else "ask"
     result["say"] = (f"{result['objects']} object(s): {result['objects']} point(s), {result['objects']} cube(s); "
