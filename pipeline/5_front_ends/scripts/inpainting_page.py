@@ -106,6 +106,9 @@ def step_message(plan, index):
 
 
 def new_chat(name, plan):
+    if plan.get("test"):  # a night test (night_tests.py): its first message says which
+        return {"messages": [{"who": "inpainting", "text": f"A test project: **{name}**. Its edits, step by step and judge by judge, follow."}],
+                "step": 0, "announced": {}, "planned": True}
     if plan.get("start") == "model":  # the scenario's second choice: an own 3D model, inpainted right away
         return {"messages": [{"who": "inpainting", "text": f"A new project from your own 3D model: **{name}**.\nI'm importing "
                               "it now; when it is ready you choose the parts to edit, one at a time."}],
@@ -560,8 +563,9 @@ def ask_plan(folder, note=""):
 
 # ---- the scenario's second choice (an own 3D model, 2.0 import) and the edits part by part (2.1 to 2.5)
 MODEL_FILES = (".glb", ".gltf", ".obj", ".ply", ".stl", ".fbx")
-EDIT_FILES = ("centre.jpg", "check.jpg", "before.png", "after_seed1.png", "after_seed2.png", "part_picture.png",
-              "model_seed1.glb", "model_seed2.glb", "mask_blender.glb")
+EDIT_FILES = ("points.jpg", "expected_place.jpg", "check.jpg", "before.png", "after_seed1.png", "before_side.png",
+              "after_side_seed1.png", "part_picture.png", "model_seed1.glb", "model_seed2.glb", "mask_blender.glb",
+              "faces_1.jpg", "faces_2.jpg", "faces_3.jpg", "faces_4.jpg")
 BASE_FILES = ("shape.glb", "rig_rigged.glb", "uploaded.glb", "rig.jpg")
 SERVABLE = set(FILES) | set(EDIT_FILES) | set(BASE_FILES)
 EDIT_ID = re.compile(r"^\d\d_[a-z0-9_]{1,30}$")
@@ -614,14 +618,15 @@ def edits_state(name):
             continue
         files = {f.replace(".", "_"): f"files/{name}/edits/{edit}/{f}?t={int(os.path.getmtime(os.path.join(here, f)))}"
                  for f in EDIT_FILES if os.path.isfile(os.path.join(here, f))}
-        centre, result, run = (_json(os.path.join(here, f)) for f in ("centre.json", "result.json", "run.json"))
+        points, result, run = (_json(os.path.join(here, f)) for f in ("points.json", "result.json", "run.json"))
         stage = ("done" if result else "working" if run and run.get("until") is None else
-                 "finding" if run else "placed" if centre else "asked")
+                 "finding" if run else "placed" if points else "asked")
         out.append({"id": edit, "part": request.get("part"), "change": request.get("change"), "stage": stage,
                     "model": os.path.relpath(request.get("model", ""), os.path.join(ROOT, name)),
-                    "centre": centre and {k: centre.get(k) for k in ("centre", "ai_centre", "box", "how", "found_in", "of",
-                                                                     "region", "voxels", "pieces", "moved")},
-                    "centre_check": _json(os.path.join(here, "centre_check.json")),
+                    "points": points and {k: points.get(k) for k in ("points", "mask", "how", "found_in", "of", "region",
+                                                                     "expected", "found_objects", "moved")},
+                    "prompt_judge": _json(os.path.join(here, "prompt_judge.json")),
+                    "mask_judge": _json(os.path.join(here, "mask_judge.json")),
                     "mask": _json(os.path.join(here, "mask.json")), "result": result, "files": files})
     return out
 
@@ -652,27 +657,29 @@ def new_edit(name, part, change, picture=None):
         with open(path, "wb") as f:
             f.write(data)
     folder = new_request(project, part, change, path)
-    save(os.path.join(folder, "run.json"), {"until": "centre", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    save(os.path.join(folder, "run.json"), {"until": "points", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
     return os.path.basename(folder)
 
 
-def edit_box(name, edit, centre=None, box=None):
-    """2.2: the user moved the point and/or changed the box (its place, size, turn; use, grow, room)."""
+def edit_box(name, edit, index=0, centre=None, box=None, mask=None):
+    """3.1/3.2: the user moved a point and/or changed its cube (place, size, turn), or the mask's settings (use, grow,
+    room)."""
     from centre_point import move
     folder = edit_folder(name, edit)
     if box is not None:
-        box = {k: v for k, v in box.items() if k in ("centre", "size", "turn", "use", "grow", "room")}
-        if "use" in box:
-            from cube_area import USES
-            if box["use"] not in USES:
-                raise ValueError(f"the box's use is one of {', '.join(USES)}")
+        box = {k: v for k, v in box.items() if k in ("centre", "size", "turn")}
         for k in ("centre", "size", "turn"):
             if k in box and (len(box[k]) != 3 or not all(isinstance(v, (int, float)) for v in box[k])):
-                raise ValueError(f"the box's {k} is three numbers")
+                raise ValueError(f"the cube's {k} is three numbers")
         if "size" in box and min(box["size"]) <= 0:
-            raise ValueError("the box needs a size")
+            raise ValueError("the cube needs a size")
+    if mask is not None:
+        mask = {k: v for k, v in mask.items() if k in ("use", "grow", "room")}
+        from cube_area import USES
+        if "use" in mask and mask["use"] not in USES:
+            raise ValueError(f"the mask's use is one of {', '.join(USES)}")
     with LOCK:
-        return move(folder, centre, box)
+        return move(folder, int(index or 0), centre, box, mask)
 
 
 def edit_go(name, edit):
@@ -764,10 +771,11 @@ class Page(BaseHTTPRequestHandler):
             if urllib.parse.urlparse(self.path).path == "/api/edit":
                 return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_box":
-                return self.answer({"centre": edit_box(data.get("project", ""), data.get("edit"), data.get("centre"), data.get("box"))})
+                return self.answer({"points": edit_box(data.get("project", ""), data.get("edit"), data.get("index", 0),
+                                                       data.get("centre"), data.get("box"), data.get("mask"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_go":
-                if data.get("box") is not None:
-                    edit_box(data.get("project", ""), data.get("edit"), None, data.get("box"))
+                if data.get("mask") is not None:
+                    edit_box(data.get("project", ""), data.get("edit"), 0, None, None, data.get("mask"))
                 edit_go(data.get("project", ""), data.get("edit"))
                 return self.answer({"going": True})
             if urllib.parse.urlparse(self.path).path == "/api/say":

@@ -66,8 +66,8 @@ PIPELINE = [
                          "the skeleton (vest, leg columns), filled solid."},
          {"name": "Mask in Blender", "script": "scripts/pipeline/picture_steps.py", "call": "mask_glb",
           "description": "The mask as a Blender file: body remade (red), kept (grey), the voxels; on Sciebo."},
-         {"name": "VoxHammer", "script": "pipeline/2_inpainting/2.5b_inversion/scripts/inpaint.py", "call": "--method inversion --free / --keep-structure",
-          "description": "The model read back into TRELLIS.2's latents, inverted (pipeline/2_inpainting/2.5b_inversion/scripts/inversion.py), the "
+         {"name": "VoxHammer", "script": "pipeline/2_inpainting/2.3b_inversion/scripts/inpaint.py", "call": "--method inversion --free / --keep-structure",
+          "description": "The model read back into TRELLIS.2's latents, inverted (pipeline/2_inpainting/2.3b_inversion/scripts/inversion.py), the "
                          "mask made new with key-value injection; a free zone of empty space to grow into, or the "
                          "body's structure kept for tight objects."},
          {"name": "Checks", "script": "scripts/pipeline/picture_steps.py", "call": "size_check / changed share",

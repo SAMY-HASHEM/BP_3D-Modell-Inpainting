@@ -1,0 +1,98 @@
+"""Process 3 masking: the masking environment, on its own. The mask of one edit, judged and corrected here.
+
+    3.1 points       one point for every object the prompt judge counted (two boots: two points)
+        (stop here with --until points: the user moves the points and cubes on the page, then runs it on)
+    3.2 cubes        one cube around every point; a cube may be bigger than its object, never smaller
+    3.3 six faces    every cube photographed from its six faces
+    3.5 mask judge   every object and the expected place (2.2c's expected photo) inside its cube, else the cube grows,
+                     judged again; the vision AI's second opinion on the six faces
+    3.2 the mask     the corrected cubes as the mask VoxHammer takes (mask_points.npy, mask.json with its judge)
+    3.6 mask file    the mask for Blender (red: made new, grey: kept)
+
+    python pipeline/3_masking/scripts/make_mask.py <edit folder> [--until points] [--no-ai]
+
+Needs request.json and prompt_judge.json (2.1) and, for the expected place, photos.json (2.2c).
+"""
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
+import argparse
+import json
+import os
+
+import numpy as np
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def write_json(path, data):
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+    os.replace(path + ".new", path)
+
+
+def newer(a, b):
+    return not os.path.exists(b) or os.path.getmtime(a) > os.path.getmtime(b)
+
+
+def run(folder, project=None, until=None, ai=True, report=print):
+    """The masking environment for the edit in `folder`. Returns {"stopped": "points", ...} or the mask's judge."""
+    import centre_point
+    request = read_json(os.path.join(folder, "request.json"))
+    judged = read_json(os.path.join(folder, "prompt_judge.json")) if os.path.isfile(os.path.join(folder, "prompt_judge.json")) else {}
+    model = request["model"]
+    points_path = os.path.join(folder, "points.json")
+    if not os.path.isfile(points_path):
+        report(f"3.1 points: looking for the {judged.get('find') or request['part']} on 12 photos")
+        centre_point.find(model, judged.get("find") or request["part"], folder, project, judged.get("objects"), report)
+        if judged.get("kind") == "add":  # worn onto the body: the body stays, only the space around it is made new
+            centre_point.move(folder, 0, mask={"use": "space", "grow": 0})
+            result = read_json(points_path)
+            result["moved"] = False
+            write_json(points_path, result)
+    if until == "points":
+        return {"stopped": "points", "points": read_json(points_path)}
+    judge_path = os.path.join(folder, "mask_judge.json")
+    if newer(points_path, judge_path) or not os.path.isfile(os.path.join(folder, "mask_points.npy")):
+        from mask_judge import judge
+        mj = judge(model, folder, request["part"], request["change"], judged.get("objects"), judged.get("new"), ai, report)
+        if mj["verdict"] == "redo":
+            return {"stopped": "mask", "judge": mj}
+        import cube_area
+        from cube_check import check
+        points = read_json(points_path)
+        part = os.path.join(folder, "part_points.npy")
+        part = np.load(part) if os.path.isfile(part) else None
+        vertices, faces = cube_area.load(model)
+        mask, grow = cube_area.mask((vertices, faces), centre_point.boxes_of(points), part)
+        np.save(os.path.join(folder, "mask_points.npy"), mask)
+        cc = check((vertices, faces), centre_point.boxes_of(points), part, mask, grow)
+        write_json(os.path.join(folder, "mask.json"), {"grow": grow, "room": points["mask"].get("room", 0.0),
+                                                       "use": points["mask"].get("use"), "voxels": cc["voxels"],
+                                                       "verdict": mj["verdict"], "say": mj["say"], "cube_check": cc})
+        report(f"3.2 the mask: {len(points['points'])} cube(s), {cc['voxels']:,} voxels, use {points['mask'].get('use')}")
+        try:
+            import mask_file
+            mask_file.mask_glb(model, mask, os.path.join(folder, "mask_blender.glb"))
+        except Exception as e:  # noqa: BLE001
+            report(f"   (3.6 the mask file: {e})")
+        # judging moved the cubes: points.json is newer than the judge now, but the judge saw these cubes
+        os.utime(judge_path)
+    return read_json(os.path.join(folder, "mask.json"))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("folder", help="the edit's folder")
+    p.add_argument("--project", help="the Inpainting project's name (its skeleton)")
+    p.add_argument("--until", choices=["points"])
+    p.add_argument("--no-ai", action="store_true")
+    a = p.parse_args()
+    print(json.dumps(run(a.folder, a.project, a.until, not a.no_ai), indent=1, default=str))
+
+
+if __name__ == "__main__":
+    main()

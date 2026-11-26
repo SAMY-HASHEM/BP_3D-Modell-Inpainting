@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T00:01:24 from the folders and pipeline/scenario.json (commit 29d9b4d 2026-11-25 build_structure.py: snapshots and structure.md only from the commit hook (--snapshot); opening the ma).
+Built 2026-11-26T01:04:11 from the folders and pipeline/scenario.json (commit baf5294 2026-11-26 The Inpainting page follows the scenario: + New asks "Do you already have a 3D model?" (make one firs).
 
 ```mermaid
 flowchart TD
@@ -21,13 +21,24 @@ flowchart TD
   rigged{"Rigged?: Does the uploaded model have a skeleton?"}
   1_9_again["1.9 rig (same node)"]
   ready(["A rigged model, ready to edit"])
-  subgraph 2_inpainting["2 Inpainting"]
+  subgraph 2_inpaintingthe_request["2 Inpainting: the request"]
     2_1["2.1 edit request"]
-    2_2["2.2 centre point"]
-    step_2_3["2.3a cube area<br/>2.3b voxel mask<br/>2.3c manual correction<br/>2.3d protected mask<br/>2.3e mask file"]
-    step_2_4["2.4a views<br/>2.4b put on<br/>2.4c picture swap<br/>2.4d line up<br/>2.4e marking"]
-    step_2_5["2.5a encode<br/>2.5b inversion<br/>2.5c place part"]
-    2_6["2.6 colours"]
+    step_2_2["2.2a views<br/>2.2b put on<br/>2.2c picture swap<br/>2.2d line up<br/>2.2e marking"]
+    prompt_judge{"Prompt judge"}
+  end
+  subgraph 3_masking["3 Masking"]
+    3_1["3.1 points"]
+    3_2["3.2 cubes"]
+    3_3["3.3 six faces"]
+    step_3_4["3.4a voxel mask<br/>3.4b manual correction<br/>3.4c protected mask"]
+    3_5["3.5 mask judge"]
+    3_6["3.6 mask file"]
+    mask_good{"Good enough?"}
+  end
+  subgraph 2_inpaintingthe_change["2 Inpainting: the change"]
+    step_2_3["2.3a encode<br/>2.3b inversion<br/>2.3c place part"]
+    2_4["2.4 colours"]
+    result_judge{"Like the expected photo?"}
     again{"Another part?"}
   end
   end(["The finished model"])
@@ -48,14 +59,24 @@ flowchart TD
   rigged -- "yes" --> ready
   1_9_again --> ready
   ready --> 2_1
-  2_1 --> 2_2
-  2_2 --> step_2_3
-  step_2_3 --> step_2_4
-  step_2_4 --> step_2_5
-  step_2_5 --> again
+  2_1 --> prompt_judge
+  prompt_judge -. "not clear: ask the user" .-> 2_1
+  prompt_judge -- "clear: n objects" --> step_2_2
+  step_2_2 --> 3_1
+  3_1 --> 3_2
+  3_2 --> 3_3
+  3_3 --> step_3_4
+  step_3_4 --> 3_5
+  3_5 --> mask_good
+  mask_good -. "no: the cubes grow" .-> 3_2
+  mask_good -- "yes: the mask" --> 3_6
+  3_6 --> step_2_3
+  step_2_3 --> result_judge
+  result_judge -. "no: another seed" .-> step_2_3
+  result_judge -- "yes" --> again
   again -. "yes: the next part" .-> 2_1
-  again -- "no: finish" --> 2_6
-  2_6 --> end
+  again -- "no: finish" --> 2_4
+  2_4 --> end
 ```
 
 ## Model generation
@@ -77,23 +98,30 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-25 |
-| 2.1 edit request | edit_request.py | request_check.py | — | yes | 2026-11-25 |
-| 2.2 centre point | centre_point.py | centre_check.py | — | yes | 2026-11-25 |
-| 2.3a cube area | cube_area.py | cube_check.py | — | yes | 2026-11-25 |
-| 2.3b voxel mask | voxel_mask.py | — | — | yes | 2026-11-25 |
-| 2.3c manual correction | cut_part.py, find_part.py | — | 1.8 GB | yes | 2026-11-25 |
-| 2.3d protected mask | — | — | — | yes | 2026-11-25 |
-| 2.3e mask file | mask_file.py | — | — | yes | 2026-11-25 |
-| 2.4a views | views12.py | — | — | yes | 2026-11-25 |
-| 2.4b put on | put_on.py | — | — | yes | 2026-11-25 |
-| 2.4c picture swap | make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-25 |
-| 2.4d line up | line_up.py | — | — | yes | 2026-11-25 |
-| 2.4e marking | marking.py | — | — | yes | 2026-11-25 |
-| 2.5a encode | — | — | — | yes | 2026-11-25 |
-| 2.5b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, size_check.py | — | yes | 2026-11-25 |
-| 2.5c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-25 |
-| 2.6 colours | — | — | — | yes | 2026-11-25 |
+| 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-26 |
+| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-25 |
+| 2.2a views | views12.py | — | — | yes | 2026-11-25 |
+| 2.2b put on | put_on.py | — | — | yes | 2026-11-25 |
+| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-25 |
+| 2.2d line up | line_up.py | — | — | yes | 2026-11-25 |
+| 2.2e marking | marking.py | — | — | yes | 2026-11-25 |
+| 2.3a encode | — | — | — | yes | 2026-11-25 |
+| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-25 |
+| 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-25 |
+| 2.4 colours | — | — | — | yes | 2026-11-25 |
+
+## Masking
+
+| Node | Scripts | Judges | Models | Documentation | Changed |
+|---|---|---|---|---|---|
+| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-25 |
+| 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-25 |
+| 3.3 six faces | six_faces.py | — | — | yes | 2026-11-26 |
+| 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-25 |
+| 3.4b manual correction | cut_part.py, find_part.py | — | 1.8 GB | yes | 2026-11-25 |
+| 3.4c protected mask | — | — | — | yes | 2026-11-25 |
+| 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-26 |
+| 3.6 mask file | mask_file.py | — | — | yes | 2026-11-25 |
 
 ## Common tools
 
@@ -105,7 +133,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-25 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-26 |
 
 ## Archive
 

@@ -1,0 +1,12 @@
+NODE 3.1  POINTS
+================
+
+What it does
+------------
+One point for every object of the edit, as many as the prompt judge counted: two boots are two objects, two points. The part is found on 12 coloured photos (Grounding DINO + SAM 2.1, the photos vote into voxels) and split into its pieces; feet that touch are split at the body's middle. A part not there yet (a hat on a bald head) gets the skeleton's region. The user can move every point; its cube goes with it.
+
+Goes in      the request and the prompt judge's count (2.1), the model
+Comes out    points.json (every object's point and cube, the mask's settings), part_points.npy, points.jpg
+Judge        centre_check (found in enough photos, not the whole model, not in many places)
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

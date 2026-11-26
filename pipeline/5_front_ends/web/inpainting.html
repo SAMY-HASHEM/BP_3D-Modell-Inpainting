@@ -227,15 +227,16 @@
         </form>
         <div id="epplace" hidden>
           <p id="epsay"></p>
+          <div class="eprow" id="epcubes" hidden></div>
           <div class="eprow">
             <button type="button" data-boxmode="translate" class="on" title="Drag the box (and the point with it)">Move</button>
             <button type="button" data-boxmode="scale" title="Make the box bigger or smaller">Size</button>
             <button type="button" data-boxmode="rotate" title="Turn the box">Turn</button>
-            <button type="button" id="eppoint" title="Then click on the model: the point and the box go there">Put the point here…</button>
-            <button type="button" id="epreset" title="Back to the box the AI fitted">The AI's box</button>
+            <button type="button" id="eppoint" title="Then click on the model: the active cube's point and the cube go there">Put the point here…</button>
+            <button type="button" id="epreset" title="The active cube back to where the AI put it">The AI's cube</button>
           </div>
           <div class="eprow">
-            <label>What in the box is made new<select id="epuse">
+            <label>What in the cubes is made new<select id="epuse">
               <option value="part_space">The part + the empty space around it (replace a part)</option>
               <option value="space">Only the empty space: add something, the model stays</option>
               <option value="replace">Replace what the new part covers (a helmet for hair)</option>
@@ -540,7 +541,7 @@ $("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; $(
 let shown = 0;  // which project the 3D view shows: goes up at every switch, so a load still under way for the old project is thrown away
 function clear3d() {  // the 3D view empty: every model, the skeleton, the move tool, one by one
   shown++;
-  if (typeof dropEdit === "function") dropEdit();
+  if (typeof dropEdit === "function" && typeof EDIT !== "undefined") dropEdit();
   if (typeof gizmo !== "undefined") gizmo.detach(); selected = null; $("#modes").classList.remove("show");
   for (const id in loaded) { const o = loaded[id].object; parts.remove(o);
     o.traverse(m => { if (m.isMesh) { m.geometry?.dispose(); for (const mat of [].concat(m.material)) { for (const k in mat) mat[k]?.isTexture && mat[k].dispose(); mat.dispose?.(); } } });
@@ -765,81 +766,104 @@ async function refresh() {
     $("#status").textContent = `${made} of ${Object.keys(st.parts).length} parts in 3D`; $("#status").className = "muted";
   } catch (e) { $("#status").textContent = e.message; $("#status").className = "error"; }
 }
-// ---- edit a part (the scenario after the meeting point): which part, the AI's point and box, the user moves them, Make it
-const EDIT = { id: null, key: "", group: null, box: null, ball: null, host: null, offset: null, ai: null, other: null, pointing: false };
+// ---- edit a part (the scenario after the meeting point): the prompt and its judge, the points and their cubes (one
+// per object: two boots, two cubes), the user moves them, Make it; the masking environment's judge then corrects them
+const EDIT = { id: null, key: "", group: null, cubes: [], host: null, active: 0, other: null, pointing: false };
 const boxMat = new THREE.MeshBasicMaterial({ color: 0x6fa8dc, transparent: true, opacity: 0.14, depthWrite: false });
+const boxMatOn = new THREE.MeshBasicMaterial({ color: 0x8cb8cf, transparent: true, opacity: 0.24, depthWrite: false });
 const boxEdge = new THREE.LineBasicMaterial({ color: 0x8cb8cf, transparent: true, opacity: 0.95 });
 const pointMat = new THREE.MeshBasicMaterial({ color: 0xf5d250, depthTest: false, transparent: true });
 const R2D = 180 / Math.PI;
-let edits = [], epPicture = null;
+let edits = [], epPicture = null, lastState = null;
 function hostOf(edit) { return loaded[String(edit.model || "").startsWith("edits/") ? "02_character" : "01_base_body"] || null; }
 function dropEdit() {
-  if (EDIT.box && gizmo.object === EDIT.box) gizmo.detach();
-  if (EDIT.group) { EDIT.group.parent?.remove(EDIT.group);
-    EDIT.group.traverse(m => { m.geometry?.dispose(); }); }
-  Object.assign(EDIT, { id: null, key: "", group: null, box: null, ball: null, host: null, offset: null });
-  pointing(false);
+  if (gizmo.object && EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach();
+  if (EDIT.group) { EDIT.group.parent?.remove(EDIT.group); EDIT.group.traverse(m => m.geometry?.dispose()); }
+  Object.assign(EDIT, { id: null, key: "", group: null, cubes: [], host: null });
+  pointing(false); cubeButtons();
 }
-function drawEditIn3d(edit) {  // the point (yellow) and the box (blue, see-through), in the edited model's own coordinates
-  const c = edit && edit.centre, host = edit && hostOf(edit);
-  if (!c || !c.box || !host) { if (EDIT.group && (!edit || EDIT.id !== edit.id)) dropEdit(); return; }
-  const key = edit.id + JSON.stringify(c.box) + JSON.stringify(c.centre);
+function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-through), in the edited model's coordinates
+  const P = edit && edit.points, host = edit && hostOf(edit);
+  if (!P || !P.points || !host) { if (EDIT.group && (!edit || EDIT.id !== edit.id)) dropEdit(); return; }
+  const key = edit.id + JSON.stringify(P.points.map(o => [o.box, o.centre]));
   if (EDIT.group && EDIT.key === key && EDIT.host === host) return;
-  if (EDIT.group && EDIT.id === edit.id && gizmo.dragging) return;  // the user is dragging it right now
+  if (EDIT.group && EDIT.id === edit.id && gizmo.dragging) return;  // being dragged right now
+  const keepActive = EDIT.id === edit.id ? EDIT.active : 0;
   dropEdit();
-  const g = new THREE.Group(), b = c.box;
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
-  box.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), boxEdge));
-  box.position.fromArray(b.centre); box.scale.fromArray(b.size);
-  box.rotation.order = "ZYX"; box.rotation.set(...(b.turn || [0, 0, 0]).map(d => d / R2D));  // as cube_area.turn_matrix
-  const height = new THREE.Box3().setFromObject(host.object).getSize(new THREE.Vector3()).y || 1;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pointMat);
-  ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(c.centre);
-  g.add(box, ball); host.object.add(g);
-  Object.assign(EDIT, { id: edit.id, key, group: g, box, ball, host, offset: ball.position.clone().sub(box.position) });
-  if (!EDIT.ai || EDIT.ai.id !== edit.id) EDIT.ai = { id: edit.id, box: JSON.parse(JSON.stringify(b)), centre: c.ai_centre || c.centre };
-  if (current && $("#epplace") && !$("#epplace").hidden) { gizmo.attach(box); $("#modes").classList.remove("show"); }
+  const g = new THREE.Group(), height = new THREE.Box3().setFromObject(host.object).getSize(new THREE.Vector3()).y || 1;
+  const cubes = P.points.map((o, i) => {
+    const b = o.box, box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
+    box.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), boxEdge));
+    box.position.fromArray(b.centre); box.scale.fromArray(b.size);
+    box.rotation.order = "ZYX"; box.rotation.set(...(b.turn || [0, 0, 0]).map(d => d / R2D));  // as cube_area.turn_matrix
+    box.userData.cube = i;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pointMat);
+    ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(o.centre);
+    g.add(box, ball);
+    return { box, ball, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || o.centre } };
+  });
+  host.object.add(g);
+  Object.assign(EDIT, { id: edit.id, key, group: g, cubes, host, active: Math.min(keepActive, cubes.length - 1) });
+  activate(EDIT.active);
 }
-gizmo.addEventListener("objectChange", () => {  // the point goes with the box
-  if (EDIT.box && gizmo.object === EDIT.box && gizmo.mode === "translate") EDIT.ball.position.copy(EDIT.box.position).add(EDIT.offset); });
-gizmo.addEventListener("dragging-changed", e => { if (!e.value && EDIT.box && gizmo.object === EDIT.box) saveBox(); });
-function boxNow() {
-  const b = EDIT.box, r = b.rotation;
-  return { centre: b.position.toArray(), size: b.scale.toArray().map(v => Math.max(Math.abs(v), 1e-3)),
-           turn: [r.x * R2D, r.y * R2D, r.z * R2D], use: $("#epuse").value, grow: +$("#epgrow").value, room: +$("#eproom").value };
+function activate(i) {  // the cube the gizmo moves
+  EDIT.active = i;
+  EDIT.cubes.forEach((c, k) => c.box.material = k === i ? boxMatOn : boxMat);
+  if (EDIT.cubes[i] && !$("#epplace").hidden) { gizmo.attach(EDIT.cubes[i].box); $("#modes").classList.remove("show"); }
+  cubeButtons();
 }
-async function saveBox(centre) {
-  if (!EDIT.id) return;
-  try { const r = await api("api/edit_box", { project: current, edit: EDIT.id, centre: centre || EDIT.ball.position.toArray(), box: boxNow() });
-        EDIT.key = EDIT.id + JSON.stringify(r.centre.box) + JSON.stringify(r.centre.centre); }
+function cubeButtons() {
+  const row = $("#epcubes"); if (!row) return;
+  row.replaceChildren(...EDIT.cubes.map((c, k) => h("button", { type: "button", class: k === EDIT.active ? "on" : "",
+    title: "Move, size or turn this cube", onclick: () => activate(k) }, `Cube ${k + 1}`)));
+  row.hidden = EDIT.cubes.length < 2;
+}
+gizmo.addEventListener("objectChange", () => {  // a point goes with its cube
+  const c = EDIT.cubes.find(c => c.box === gizmo.object);
+  if (c && gizmo.mode === "translate") c.ball.position.copy(c.box.position).add(c.offset); });
+gizmo.addEventListener("dragging-changed", e => { if (!e.value && EDIT.cubes.some(c => c.box === gizmo.object)) saveCube(EDIT.active); });
+const cubeNow = c => { const r = c.box.rotation;
+  return { centre: c.box.position.toArray(), size: c.box.scale.toArray().map(v => Math.max(Math.abs(v), 1e-3)), turn: [r.x * R2D, r.y * R2D, r.z * R2D] }; };
+const maskNow = () => ({ use: $("#epuse").value, grow: +$("#epgrow").value, room: +$("#eproom").value });
+function remember(r) { if (r && r.points) EDIT.key = EDIT.id + JSON.stringify(r.points.points.map(o => [o.box, o.centre])); }
+async function saveCube(i, centre) {
+  const c = EDIT.cubes[i]; if (!EDIT.id || !c) return;
+  try { remember(await api("api/edit_box", { project: current, edit: EDIT.id, index: i, centre: centre || c.ball.position.toArray(), box: cubeNow(c) })); }
   catch (e) { alert(e.message); }
 }
 for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
-  if (!EDIT.box) return; pointing(false); gizmo.attach(EDIT.box); gizmo.setMode(b.dataset.boxmode);
+  const c = EDIT.cubes[EDIT.active]; if (!c) return; pointing(false); gizmo.attach(c.box); gizmo.setMode(b.dataset.boxmode);
   for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o === b); };
-// put the point here: the next click on the model moves the point there, and the box with it
+// put the point here: the next click on the model moves the active cube's point there, and its cube with it;
+// a click on a cube (not on the model) makes that cube the active one
 function pointing(on) { EDIT.pointing = on; $("#view").classList.toggle("pointing", on); $("#eppoint")?.classList.toggle("on", on); }
 $("#eppoint").onclick = () => pointing(!EDIT.pointing);
 const ray = new THREE.Raycaster(); let downAt = null;
 renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", e => {
-  if (!EDIT.pointing || !EDIT.host || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  if (!EDIT.host || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || gizmo.dragging) return;
   const r = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  if (!EDIT.pointing) {
+    const hit = ray.intersectObjects(EDIT.cubes.map(c => c.box), false)[0];
+    if (hit) activate(hit.object.userData.cube);
+    return;
+  }
   const meshes = []; EDIT.host.object.traverse(m => { if (m.isMesh && !EDIT.group.getObjectById(m.id)) meshes.push(m); });
   const hit = ray.intersectObjects(meshes, false)[0]; if (!hit) return;
-  const p = EDIT.host.object.worldToLocal(hit.point.clone());
-  EDIT.box.position.copy(p).sub(EDIT.offset); EDIT.ball.position.copy(p);
-  pointing(false); saveBox(p.toArray());
+  const c = EDIT.cubes[EDIT.active], p = EDIT.host.object.worldToLocal(hit.point.clone());
+  c.box.position.copy(p).sub(c.offset); c.ball.position.copy(p);
+  pointing(false); saveCube(EDIT.active, p.toArray());
 });
 $("#epreset").onclick = async () => {
-  if (!EDIT.ai || EDIT.ai.id !== EDIT.id) return;
-  const b = EDIT.ai.box; $("#epuse").value = b.use || "part_space"; $("#epgrow").value = b.grow ?? 1; $("#eproom").value = b.room ?? 0; sliders();
-  try { await api("api/edit_box", { project: current, edit: EDIT.id, centre: EDIT.ai.centre, box: b }); EDIT.key = ""; refresh(); } catch (e) { alert(e.message); }
+  const c = EDIT.cubes[EDIT.active]; if (!c) return;
+  try { await api("api/edit_box", { project: current, edit: EDIT.id, index: EDIT.active, centre: c.ai.centre, box: c.ai.box }); EDIT.key = ""; refresh(); }
+  catch (e) { alert(e.message); }
 };
 function sliders() { $("#epgrowv").textContent = `${$("#epgrow").value} voxel${$("#epgrow").value === "1" ? "" : "s"}`;
   $("#eproomv").textContent = +$("#eproom").value ? `${Math.round($("#eproom").value * 100)} % of the space` : "none"; }
-for (const id of ["#epuse", "#epgrow", "#eproom"]) $(id).addEventListener("change", () => { sliders(); if (EDIT.box) saveBox(); });
+for (const id of ["#epuse", "#epgrow", "#eproom"]) $(id).addEventListener("change", async () => { sliders();
+  if (!EDIT.id) return; try { remember(await api("api/edit_box", { project: current, edit: EDIT.id, mask: maskNow() })); } catch (e) { alert(e.message); } });
 for (const id of ["#epgrow", "#eproom"]) $(id).addEventListener("input", sliders);
 $("#eppic").onclick = () => $("#eppicfile").click();
 $("#eppicfile").onchange = () => { epPicture = $("#eppicfile").files[0] || null; $("#eppicname").textContent = epPicture ? epPicture.name : ""; };
@@ -855,11 +879,10 @@ $("#epask").addEventListener("submit", async e => {
 });
 $("#epgo").onclick = async () => {
   if (!EDIT.id) return; $("#epgo").disabled = true;
-  try { await api("api/edit_go", { project: current, edit: EDIT.id, box: boxNow() }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
+  try { await api("api/edit_go", { project: current, edit: EDIT.id, mask: maskNow() }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
   $("#epgo").disabled = false;
 };
 $("#epother").onclick = () => { EDIT.other = EDIT.id; dropEdit(); drawEditPanel(lastState); };
-let lastState = null;
 function drawEditPanel(st) {
   lastState = st;
   const panel = $("#editpanel");
@@ -873,19 +896,20 @@ function drawEditPanel(st) {
   const ready = st.ready || {};
   $("#epstate").textContent = st.importing ? "your model is being imported" :
     `${ready.source === "uploaded" ? "your model" : "the model you made"}${ready.rigged ? ", rigged" : ""}` + (edits.length ? ` · ${edits.length} edit${edits.length > 1 ? "s" : ""}` : "");
+  const pj = last && last.prompt_judge;
   if (stage === "importing") $("#epwork").textContent = "Importing your model: its meshes, its colours and its skeleton (rigged first when it has none)…";
-  if (stage === "asked" || stage === "finding") $("#epwork").textContent = `Looking for the ${last.part} on 12 photos of the model…`;
-  if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: the mask, the picture of the change, then VoxHammer (about 15 minutes; the chat says each step).`;
-  if (stage === "done" && last.result) $("#epchange").placeholder = "e.g. short red sneakers";
+  if (stage === "asked" || stage === "finding") $("#epwork").textContent = pj
+    ? `The prompt judge: ${pj.say}. Now the expected photo and the points…` : `Reading the request: how many objects, points and cubes…`;
+  if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: the mask judge fits every cube to the expected photo, then VoxHammer and the result judge (about 20 minutes; the chat says each step).`;
   if (stage === "placed") {
-    const c = last.centre, judged = last.centre_check || {};
-    const how = { found: `The AI found the ${last.part} in ${c.found_in} of ${c.of} photos.`,
-                  skeleton: `The ${last.part} isn't on the model yet: the point is on the skeleton's ${c.region}.`,
-                  none: `The ${last.part} wasn't found: put the point by hand.` }[c.how] || "";
-    const look = (judged.findings || []).filter(f => f.level !== "ok").map(f => f.say).join("; ");
-    $("#epsay").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"), how + " Move the box or the point if it's not right, then Make it.",
-      look ? h("span", { class: "find" }, h("br"), "To look at: " + look) : "");
-    if (EDIT.id !== last.id) { const b = c.box || {}; $("#epuse").value = b.use || "part_space"; $("#epgrow").value = b.grow ?? 1; $("#eproom").value = b.room ?? 0; sliders(); }
+    const P = last.points, n = P.points.length;
+    const how = { found: `Found in ${P.found_in} of ${P.of} photos.`, skeleton: `Not on the model yet: the skeleton's ${P.region} says where.`,
+                  none: `Not found: put the point${n > 1 ? "s" : ""} by hand.` }[P.how] || "";
+    $("#epsay").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"),
+      pj ? `The prompt judge: ${pj.objects} object${pj.objects > 1 ? "s" : ""}, so ${pj.objects} point${pj.objects > 1 ? "s" : ""} and ${pj.objects} cube${pj.objects > 1 ? "s" : ""}. ` : "",
+      how + " Move a cube if it's not right (a mask may be bigger, never smaller), then Make it.",
+      P.expected && n !== P.expected ? h("span", { class: "find" }, h("br"), `${n} found for ${P.expected} expected: add or move by hand.`) : "");
+    if (EDIT.id !== last.id) { const m = P.mask || {}; $("#epuse").value = m.use || "part_space"; $("#epgrow").value = m.grow ?? 1; $("#eproom").value = m.room ?? 0; sliders(); }
     drawEditIn3d(last);
   } else if (EDIT.group) dropEdit();
 }
@@ -944,7 +968,7 @@ async function start(again) {
     const sel = $("#project"); sel.replaceChildren(...names.map(n => h("option", { value: n }, n)));
     current = names.includes(store.get("inpainting.project")) ? store.get("inpainting.project") : names[0] || null;
     if (current) sel.value = current;
-    sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); dropEdit(); EDIT.ai = null; EDIT.other = null; clear3d(); $("#messages").replaceChildren(); refresh(); };
+    sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); dropEdit(); EDIT.other = null; clear3d(); $("#messages").replaceChildren(); refresh(); };
     if (!current) { $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: press + New to start."));
                     if (!again) $("#choosebox").showModal(); }
   } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python pipeline/5_front_ends/scripts/inpainting_page.py")); }

@@ -7,6 +7,6 @@ The prompt place: which part would you like to edit (its name: boots, the hat), 
 
 Goes in      the part's name, the change in words, a picture of the part (optional)
 Comes out    edits/NN_<part>/request.json (and part_picture.png)
-Judge        request_check (both said, English names, the picture big enough, a model to edit)
+Judge        request_check (measured: both said, English names, a model); prompt_judge (the vision AI: how many objects, points and cubes; what to find now and on the expected photo; change or add; which side)
 
 (The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

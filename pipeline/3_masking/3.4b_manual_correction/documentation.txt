@@ -1,0 +1,12 @@
+NODE 3.4b  MANUAL CORRECTION
+============================
+
+What it does
+------------
+Correcting a mask by hand or by words: a part found by name (Grounding DINO + SAM 2.1) and cut out with a picture of its own.
+
+Goes in      a picture and a part's name
+Comes out    the part's mask and picture
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

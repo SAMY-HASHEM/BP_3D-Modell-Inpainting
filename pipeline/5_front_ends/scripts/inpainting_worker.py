@@ -743,7 +743,7 @@ def do_edit(name, edit):
 
     def report(text):
         print("  ", text, flush=True)
-        if re.match(r"(2\.\d|done:|the box)", text):  # the steps go into the chat, the details stay in the log
+        if re.match(r"(2\.\d|3\.\d|done:)", text):  # the steps go into the chat, the details stay in the log
             inpainting_says(name, text)
     try:
         result = run(folder, job.get("until"), report)
@@ -752,20 +752,25 @@ def do_edit(name, edit):
             os.remove(job_path)
     request = json.load(open(os.path.join(folder, "request.json")))
     say_findings = lambda judged: "; ".join(f["say"] for f in (judged or {}).get("findings", []))
-    if result.get("stopped") == "centre":
-        centre = result["centre"]
-        how = {"found": f"I found the {request['part']} in {centre['found_in']} of {centre['of']} photos",
-               "skeleton": f"I didn't see the {request['part']} on the model, so I put it on the skeleton's {centre.get('region')}",
-               "none": f"I couldn't find the {request['part']}: put the point by hand"}[centre["how"]]
-        found = say_findings(result.get("judge"))
-        chat_pictures(name, f"{how}. The yellow point is its middle, the blue box is what will be made new." +
-                      (f"\nTo look at: {found}." if found else "") +
-                      "\n\nMove or resize the box in 3D if it's not right, choose what in the box is made new, then press **Make it**.",
-                      [os.path.join(folder, "centre.jpg")])
+    if result.get("stopped") == "points":
+        points, pj = result["points"], json.load(open(os.path.join(folder, "prompt_judge.json")))
+        n, found = len(points["points"]), points.get("how")
+        how = {"found": f"I found the {pj.get('find') or request['part']} in {points['found_in']} of {points['of']} photos",
+               "skeleton": f"I didn't see the {request['part']} on the model, so the skeleton's {points.get('region')} says where",
+               "none": f"I couldn't find the {request['part']}: put the points by hand"}[found]
+        chat_pictures(name, f"{pj['say'].capitalize()}.\n{how}: {n} point{'s' if n > 1 else ''}, each with its own cube "
+                      f"(yellow points, blue cubes). Move them if they're not right, then press **Make it**: the mask judge "
+                      "then grows every cube until it holds what the expected photo shows.",
+                      [os.path.join(folder, "points.jpg"), os.path.join(folder, "after_seed1.png")])
+    elif result.get("stopped") == "prompt":
+        inpainting_says(name, f"Before I start: {result['judge'].get('question') or result['judge']['say']}")
     elif result.get("stopped"):
         inpainting_says(name, f"Stopped at the {result['stopped']}: {say_findings(result.get('judge')) or 'see the log'}. "
                               "Change the box and press Make it again.")
     elif result.get("model"):
+        mj = json.load(open(os.path.join(folder, "mask_judge.json"))) if os.path.isfile(os.path.join(folder, "mask_judge.json")) else {}
+        if mj.get("say"):
+            inpainting_says(name, "The mask judge: " + mj["say"] + ".")
         if result.get("accepted"):
             show_part(name, "02_character", result["model"], "Character so far", "the model with every edit so far")
         chat_pictures(name, f"The {request['part']} is done: {result['say']}. "
