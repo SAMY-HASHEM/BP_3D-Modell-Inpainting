@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T04:33:17 from the folders and pipeline/scenario.json (commit 23ed9d7 2026-11-26 edit_part: a change mostly of colour (gloves) counts when the photo judge sees it inside the mask and).
+Built 2026-11-26T05:01:30 from the folders and pipeline/scenario.json (commit 0f4e5db 2026-11-26 Masking 3.1: no room above the model for a part at the top).
 
 ```mermaid
 flowchart TD
