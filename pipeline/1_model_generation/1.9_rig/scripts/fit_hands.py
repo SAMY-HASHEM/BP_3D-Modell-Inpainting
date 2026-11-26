@@ -258,6 +258,8 @@ def fit_side(side, p, edges, hand_w, bones):
     elbow = np.array(bones[f"lower_arm_{side}"][0])
     arm = (wrist - elbow) / np.linalg.norm(wrist - elbow)
     nodes = np.nonzero(hand_w > 0.5)[0]
+    if len(nodes) < 20:  # no hand to fit (the sad toaster robot's mitts, Nov 26): the hand bone stays as it is
+        return None, None, {"hand points": int(len(nodes)), "fingers found": 0, "kept": "no hand of its own"}
     a = graph(p, edges, nodes)
     _, lab = connected_components(a, directed=False)
     sizes = np.bincount(lab)

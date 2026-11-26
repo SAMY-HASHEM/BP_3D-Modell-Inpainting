@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T07:35:36 from the folders and pipeline/scenario.json (commit c8981fd 2026-11-26 Prompt judge: what is worn on the back (backpack, cape, quiver, wings) is photographed from the back).
+Built 2026-11-26T09:03:01 from the folders and pipeline/scenario.json (commit deffb79 2026-11-26 Result judge: back to kept and like only; part is not reliable yet).
 
 ```mermaid
 flowchart TD
@@ -106,7 +106,7 @@ flowchart TD
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
-| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-26 |
+| 2.3b inversion | inpaint.py, inversion.py, picture_masks.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-26 |
 | 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-26 |
 | 2.4 colours | — | — | — | yes | 2026-11-26 |
 
