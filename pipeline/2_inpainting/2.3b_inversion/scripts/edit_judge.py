@@ -98,9 +98,11 @@ def area_seen(points, info, index, voxels=1.5):
     return ndimage.binary_dilation(seen, iterations=max(1, int(voxels * cube)))
 
 
-def measure_side(original, candidate, mask, after, area):
+def measure_side(original, candidate, mask, after, area, wish_on=None, reach=0):
     """One side: the original's render, the candidate's render (RGBA, the same camera), the 2D mask (or None), the
-    AFTER picture (or None) and the edit's area seen from this side."""
+    AFTER picture (or None) and the edit's area seen from this side. wish_on: where AFTER has the figure (else: where
+    it is not the grey background; a grey figure on grey loses its darker places that way); reach: pixels two
+    outlines may lie apart and still count as one (an image model's photo is drawn a few % larger or shifted)."""
     a_on, b_on = np.asarray(original)[..., 3] > 128, np.asarray(candidate)[..., 3] > 128
     a, b = lab(on_grey(original)), lab(on_grey(candidate))
     difference = np.linalg.norm(a - b, axis=-1)
@@ -134,8 +136,13 @@ def measure_side(original, candidate, mask, after, area):
         # a brown plate where a toast was got 0, a torn slab 80 (the toaster robot's book, Nov 16)
         around = wide(mask, 8)
         if around.sum() > 50:
-            wish_on = np.abs(np.asarray(after.convert("RGB"), int) - np.array(GREY)).sum(-1) > 24
-            wrong = float(((wish_on != b_on) & around).sum() / around.sum())
+            if wish_on is None:
+                wish_on = np.abs(np.asarray(after.convert("RGB"), int) - np.array(GREY)).sum(-1) > 24
+            if reach:
+                apart_ = (wish_on & ~wide(b_on, reach)) | (b_on & ~wide(wish_on, reach))
+            else:
+                apart_ = wish_on != b_on
+            wrong = float((apart_ & around).sum() / around.sum())
             both = wish_on & b_on & around
             apart = float(np.linalg.norm(wish[both] - b[both], axis=-1).mean()) if both.any() else 0.0
             result.update(like=round(float(np.clip(min(100 - 300 * wrong, 100 - 1.5 * apart), 0, 100))),

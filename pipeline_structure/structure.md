@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T02:23:25 from the folders and pipeline/scenario.json (commit 6bd4541 2026-11-26 Masking 3.1: a side word keeps her side; a part from the skeleton masks all in its cube).
+Built 2026-11-26T02:54:50 from the folders and pipeline/scenario.json (commit 736a842 2026-11-26 Masking: an added thing (boots, a hat) masks the part and the space around it, not only the space).
 
 ```mermaid
 flowchart TD
