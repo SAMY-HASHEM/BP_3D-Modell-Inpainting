@@ -48,7 +48,8 @@ WHOLE_FIGURE = 0.6  # a find covering more of the figure than this is the whole 
 REGIONS = {
     "head": ["head", "hat", "helmet", "cap", "crown", "hair", "hood", "face", "mask", "tiara", "ears", "horns"],
     "neck": ["neck", "collar", "scarf", "necklace", "choker"],
-    "torso": ["torso", "chest", "shirt", "vest", "jacket", "coat", "top", "armour", "armor", "belly", "breastplate"],
+    "torso": ["torso", "chest", "shirt", "vest", "jacket", "coat", "top", "armour", "armor", "belly", "breastplate",
+              "back", "backpack", "spine"],  # the night's backpack: "back" was no region, the point fell in the middle
     "shoulders": ["shoulders", "shoulder", "pauldrons", "cape"],
     "upper_arms": ["upper arms", "arms", "sleeves", "biceps"],
     "forearms": ["forearms", "forearm", "bracers", "wrists"],
