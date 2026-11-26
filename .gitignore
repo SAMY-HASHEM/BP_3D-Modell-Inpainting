@@ -31,3 +31,4 @@ pipeline/**/model/
 
 # the pipeline map's live data (rebuilt every time)
 pipeline_structure/structure.json
+playground/night_tests/
