@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T05:01:30 from the folders and pipeline/scenario.json (commit 0f4e5db 2026-11-26 Masking 3.1: no room above the model for a part at the top).
+Built 2026-11-26T05:37:28 from the folders and pipeline/scenario.json (commit f93632f 2026-11-26 Expected photo: keep the figure's own colours (not "a grey figure stays grey", which made a beige bod).
 
 ```mermaid
 flowchart TD
