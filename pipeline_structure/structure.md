@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T09:03:01 from the folders and pipeline/scenario.json (commit deffb79 2026-11-26 Result judge: back to kept and like only; part is not reliable yet).
+Built 2026-11-28T22:15:46 from the folders and pipeline/scenario.json (commit fdcc450 2026-11-26 Rig 1.9 fit_hands: a hand with no points of its own keeps its hand bone instead of crashing).
 
 ```mermaid
 flowchart TD
@@ -92,7 +92,7 @@ flowchart TD
 | 1.6 retopology | fix_normals.py, retopo.py, skin_surface.py | — | 0.0 GB | yes | 2026-11-25 |
 | 1.7 colours | albedo.py, describe_colours.py, merge_textures.py, paint_views.py, project_texture.py, texture_mesh.py, texture_mvadapter.py | — | 10.9 GB | yes | 2026-11-25 |
 | 1.8 surface detail | detail_normals.py, picture_normals.py | — | 0.6 GB | yes | 2026-11-25 |
-| 1.9 rig | fit_hands.py, hold_item.py, install_gemx.sh, motion_from_video.py, motion_to_rig.py, motion_track.py, render_video.py, rig.sh, rig_data.py, rig_from_glb.py, rig_head.py, rig_parts.py, rig_parts_picture.py, rig_picture.py, rig_views.py, transfer_rig.py, wave_demo.py | — | 0.2 GB | yes | 2026-11-25 |
+| 1.9 rig | fit_hands.py, hold_item.py, install_gemx.sh, motion_from_video.py, motion_to_rig.py, motion_track.py, render_video.py, rig.sh, rig_data.py, rig_from_glb.py, rig_head.py, rig_parts.py, rig_parts_picture.py, rig_picture.py, rig_views.py, transfer_rig.py, wave_demo.py | — | 0.2 GB | yes | 2026-11-26 |
 
 ## Inpainting
 
@@ -106,7 +106,7 @@ flowchart TD
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
-| 2.3b inversion | inpaint.py, inversion.py, picture_masks.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-26 |
+| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-26 |
 | 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-26 |
 | 2.4 colours | — | — | — | yes | 2026-11-26 |
 
