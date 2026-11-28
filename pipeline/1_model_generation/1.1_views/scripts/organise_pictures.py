@@ -119,11 +119,38 @@ Answer only with JSON, no other text:
  "why": "a few words"}"""
 
 
+BIG = "Qwen/Qwen3-VL-30B-A3B-Instruct"  # the MoE: better answers; 60 GB in bf16, so it is loaded compressed
+
+
+def bits_for(model_name, cpu):
+    """16 (as it is), 8 or 4: how much a model is compressed when it is loaded. The 30B-A3B: 8-bit on a card with
+    40 GB or more (the uni server's A40, about 33 GB in use), 4-bit on a smaller one (an RTX 3090: about 20 GB).
+    VISION_BITS overrides it."""
+    if os.environ.get("VISION_BITS"):
+        return int(os.environ["VISION_BITS"])
+    if cpu or "30B" not in model_name:
+        return 16
+    return 8 if torch.cuda.get_device_properties(0).total_memory >= 40e9 else 4
+
+
 def load(model_name, cpu):
+    """A vision-language model and its processor. VISION_MODEL (e.g. Qwen/Qwen3-VL-30B-A3B-Instruct) takes the place
+    of the default model (MODELS[0]) everywhere it is asked for, so the whole pipeline switches with one setting."""
     from transformers import AutoModelForImageTextToText, AutoProcessor
-    print(f"Loading {model_name} ({'CPU' if cpu else 'GPU'})...", flush=True)
-    model = AutoModelForImageTextToText.from_pretrained(model_name, dtype=torch.bfloat16)
-    model = model.to("cpu" if cpu else "cuda").eval()
+    if os.environ.get("VISION_MODEL") and model_name == MODELS[0]:
+        model_name = os.environ["VISION_MODEL"]
+    bits = bits_for(model_name, cpu)
+    print(f"Loading {model_name} ({'CPU' if cpu else 'GPU'}{'' if bits == 16 else f', {bits}-bit'})...", flush=True)
+    if bits == 16:
+        model = AutoModelForImageTextToText.from_pretrained(model_name, dtype=torch.bfloat16)
+        model = model.to("cpu" if cpu else "cuda").eval()
+    else:  # bitsandbytes compresses the bf16 weights while they are loaded, straight onto the GPU
+        from transformers import BitsAndBytesConfig
+        quant = (BitsAndBytesConfig(load_in_8bit=True) if bits == 8 else
+                 BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16,
+                                    bnb_4bit_use_double_quant=True))
+        model = AutoModelForImageTextToText.from_pretrained(model_name, dtype=torch.bfloat16, quantization_config=quant,
+                                                            device_map={"": 0}).eval()
     return model, AutoProcessor.from_pretrained(model_name)
 
 
