@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T20:30:11 from the folders and pipeline/scenario.json (commit bb41e82 2026-11-29 Masking: a thing put on the head masks only the head's top 35 % (the face stays); the part search sta).
+Built 2026-11-29T20:30:37 from the folders and pipeline/scenario.json (commit a749838 2026-11-29 After VoxHammer: the original model outside the mask, the new one only inside it (keep_outside.py)).
 
 ```mermaid
 flowchart TD
