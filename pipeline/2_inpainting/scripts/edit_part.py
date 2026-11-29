@@ -64,6 +64,13 @@ def step_inversion(folder, request, mask, view, seed, report):
             cmd += ["--room", str(mask["room"])]
         with open(log, "w") as f:
             subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT)
+        if os.path.isfile(out):  # the original outside the mask, VoxHammer's model only inside it (keep_outside.py)
+            import keep_outside
+            whole = os.path.join(folder, f"model_seed{seed}_whole.glb")
+            os.replace(out, whole)
+            kept = keep_outside.keep_outside(request["model"], whole, np.load(os.path.join(folder, "mask_points.npy")), out)
+            report(f"2.3b the original kept outside the mask: {kept['kept_faces']:,} of its faces, "
+                   f"{kept['new_faces']:,} new ones inside")
     return out if os.path.isfile(out) else None
 
 
