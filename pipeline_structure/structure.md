@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T08:45:36 from the folders and pipeline/scenario.json (commit 7be3af0 2026-11-29 Part finder: SAM 3.1 in the project's ComfyUI instead of Grounding DINO + SAM 2.1).
+Built 2026-11-29T12:32:00 from the folders and pipeline/scenario.json (commit be8da0f 2026-11-29 Picture generator: Qwen-Image-2.1 with its turbo LoRA instead of Qwen-Image-Edit-2511).
 
 ```mermaid
 flowchart TD
@@ -84,7 +84,7 @@ flowchart TD
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
 | 1.0 pictures | picture_from_prompt.py, picture_generation.py, picture_steps.py, picture_tools.py | — | 20.6 GB | yes | 2026-11-29 |
-| 1.1 views | organise_pictures.py, sort_pictures.py, views_from_picture.py, views_from_video.py | — | — | yes | 2026-11-28 |
+| 1.1 views | organise_pictures.py, sort_pictures.py, views_from_picture.py, views_from_video.py | — | — | yes | 2026-11-29 |
 | 1.2 cut out | — | — | — | yes | 2026-11-25 |
 | 1.3 de light | delight.py | — | — | yes | 2026-11-25 |
 | 1.4 shape | compare_pixal3d.py, compare_pixal3d_mv.py, generate.py, multi_image.py, pick_seed.py | correct.py, judge.py, score_model.py | 45.7 GB | yes | 2026-11-29 |
@@ -102,7 +102,7 @@ flowchart TD
 | 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-29 |
 | 2.2a views | views12.py | — | — | yes | 2026-11-26 |
 | 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
-| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-26 |
+| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, photo_check.py, picture_check.py | — | yes | 2026-11-29 |
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
@@ -127,7 +127,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 97.6 GB | yes | 2026-11-29 |
+| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py, vision_service.py | server_check.py | 97.6 GB | yes | 2026-11-29 |
 
 ## Front ends
 

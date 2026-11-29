@@ -29,6 +29,7 @@ import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.
 import argparse
 import functools
 import glob
+import io
 import json
 import os
 import re
@@ -133,12 +134,83 @@ def bits_for(model_name, cpu):
     return 8 if torch.cuda.get_device_properties(0).total_memory >= 40e9 else 4
 
 
+SERVICE = "qwen3.8"  # VISION_MODEL=qwen3.8: Qwen3.8-27B in its own environment, asked over HTTP (vision_service.py)
+SERVICE_URL = os.environ.get("VISION_SERVICE_URL", "http://127.0.0.1:8199")
+
+
+class Remote:
+    """The vision service (pipeline/0_common/scripts/vision_service.py, Qwen3.8-27B in conda/envs/judge) in the place
+    of a model and its processor: ask() sends it the pictures and the question. Started when it isn't running; when
+    the last reference goes (the worker lets the model go for a picture), the service lets the GPU go too."""
+
+    def __init__(self):
+        if not self.call("GET", "/health", timeout=3):
+            self.start()
+
+    @staticmethod
+    def call(method, path, data=None, timeout=900):
+        import urllib.request
+        try:
+            body = json.dumps(data).encode() if data is not None else None
+            request = urllib.request.Request(SERVICE_URL + path, body, {"Content-Type": "application/json"}, method=method)
+            with urllib.request.urlopen(request, timeout=timeout) as r:
+                return json.loads(r.read())
+        except OSError:
+            return None
+
+    def start(self):
+        import subprocess
+        here = os.path.dirname(os.path.realpath(__file__))
+        project = here
+        while project != os.path.dirname(project) and not os.path.exists(os.path.join(project, "activate.sh")):
+            project = os.path.dirname(project)
+        python = os.path.join(project, "conda", "envs", "judge", "bin", "python")
+        script = os.path.join(project, "pipeline", "0_common", "scripts", "vision_service.py")
+        log = open(os.path.join(project, "playground", "vision_service.log"), "a")
+        print("Starting the vision service (Qwen3.8-27B)...", flush=True)
+        env = {**os.environ, "HF_HUB_OFFLINE": "1"}
+        if os.environ.get("VISION_GPU"):  # its own GPU when one is free (only when allowed: one GPU is the rule)
+            env["CUDA_VISIBLE_DEVICES"] = os.environ["VISION_GPU"]
+        subprocess.Popen([python, script], stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env)
+        for _ in range(120):
+            time.sleep(1)
+            if self.call("GET", "/health", timeout=3):
+                return
+        raise RuntimeError("the vision service did not start: see playground/vision_service.log")
+
+    def ask(self, images, question, max_tokens):
+        import base64
+        pictures = []
+        for im in images:
+            buffer = io.BytesIO()
+            im.convert("RGB").save(buffer, format="PNG")
+            pictures.append(base64.b64encode(buffer.getvalue()).decode())
+        answer = self.call("POST", "/ask", {"images": pictures, "question": question, "max_tokens": max_tokens})
+        if answer is None or "error" in answer:
+            raise RuntimeError(f"the vision service: {(answer or {}).get('error', 'no answer')}")
+        return answer["text"]
+
+    def __del__(self):
+        try:
+            self.call("POST", "/free", {}, timeout=30)
+            for _ in range(20):  # wait until it has ended and its GPU memory is back
+                if not self.call("GET", "/health", timeout=2):
+                    break
+                time.sleep(0.5)
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def load(model_name, cpu):
-    """A vision-language model and its processor. VISION_MODEL (e.g. Qwen/Qwen3-VL-30B-A3B-Instruct) takes the place
-    of the default model (MODELS[0]) everywhere it is asked for, so the whole pipeline switches with one setting."""
+    """A vision-language model and its processor. VISION_MODEL takes the place of the default model (MODELS[0])
+    everywhere it is asked for, so the whole pipeline switches with one setting: a Hugging Face name (e.g.
+    Qwen/Qwen3-VL-30B-A3B-Instruct) is loaded here, "qwen3.8" asks the vision service (Remote)."""
     from transformers import AutoModelForImageTextToText, AutoProcessor
     if os.environ.get("VISION_MODEL") and model_name == MODELS[0]:
         model_name = os.environ["VISION_MODEL"]
+    if model_name == SERVICE:
+        remote = Remote()
+        return remote, remote
     bits = bits_for(model_name, cpu)
     print(f"Loading {model_name} ({'CPU' if cpu else 'GPU'}{'' if bits == 16 else f', {bits}-bit'})...", flush=True)
     if bits == 16:
@@ -156,6 +228,9 @@ def load(model_name, cpu):
 
 def ask(model, processor, images, question, max_tokens=1200):
     """One question about one or several pictures; returns the answer's JSON (or {} if there is none)."""
+    if isinstance(model, Remote):
+        text = model.ask(images, question, max_tokens)
+        return parse(text), text
     content = [{"type": "image", "image": im} for im in images] + [{"type": "text", "text": question}]
     inputs = processor.apply_chat_template([{"role": "user", "content": content}], tokenize=True,
                                            add_generation_prompt=True, return_dict=True, return_tensors="pt")

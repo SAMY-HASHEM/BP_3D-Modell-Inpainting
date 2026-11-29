@@ -33,6 +33,7 @@ import numpy as np
 PY = sys.executable
 BLENDER = os.environ.get("BLENDER") or os.path.join(_paths.PROJECT, "blender", "blender")
 SEEDS = (1, 2)
+PHOTO_SEEDS = (1, 2, 3)  # expected photos painted at most, until the photo check passes
 
 
 def read_json(path):
@@ -115,9 +116,21 @@ def run(folder, until=None, report=print, ai=True, sheet=False, mask_settings=No
         pj = read_json(os.path.join(folder, "prompt_judge.json"))
     if pj["verdict"] != "ok":
         return {"stopped": "prompt", "judge": pj}
-    # the goal: the expected photo
+    # the goal: the expected photo, checked by the vision AI before VoxHammer works on it (photo_check.py: the right
+    # part, the right side, the pose kept, nothing else changed); off: painted again with the next seed
     import expected_photo
-    photos = expected_photo.expected(folder, 1, report)
+    import photo_check
+    photos, best = None, None
+    for seed in PHOTO_SEEDS:
+        photos = expected_photo.expected(folder, seed, report)
+        checked = photo_check.check(folder, seed, ai, report=report)
+        report(f"2.2c photo check (seed {seed}): {checked['say']}")
+        if best is None or checked["score"] > best[0]["score"]:
+            best = (checked, photos)
+        if checked["verdict"] == "pass":
+            break
+    if best[1] is not photos:  # none passed: the best one, its photos.json again
+        photos = expected_photo.expected(folder, best[0]["seed"], report)
     try:
         report("2.2c the expected photo (the goal), from two sides:",
                [os.path.join(folder, v["after"]) for v in photos["views"]])
