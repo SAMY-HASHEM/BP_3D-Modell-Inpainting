@@ -82,6 +82,55 @@ def from_fbx(path, out):
     return out
 
 
+OUTLINE = ("inverted", "outline", "stroke")  # toon outline shells: a black copy drawn a little bigger around a part
+
+BAKE = r"""
+import bpy, sys
+a = sys.argv[sys.argv.index("--") + 1:]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=a[0])
+outline = tuple(a[2].split(","))
+dropped = 0
+for ob in list(bpy.data.objects):
+    if ob.type == "MESH" and any(any(w in (m.name or "").lower() for w in outline) for m in ob.data.materials if m):
+        bpy.data.objects.remove(ob, do_unlink=True)
+        dropped += 1
+for ob in bpy.data.objects:
+    if ob.type == "ARMATURE":
+        ob.data.pose_position = "POSE"  # the skeleton as the file shows it (its first frame); its rest pose can be distorted
+scene = bpy.context.scene
+scene.frame_set(int(scene.frame_start))
+bpy.context.view_layer.update()
+meshes = [o for o in bpy.data.objects if o.type == "MESH"]
+for ob in meshes:
+    bpy.context.view_layer.objects.active = ob
+    for mod in list(ob.modifiers):
+        if mod.type == "ARMATURE":
+            bpy.ops.object.modifier_apply(modifier=mod.name)  # every vertex where its skin puts it
+bpy.context.view_layer.update()
+places = {ob.name: ob.matrix_world.copy() for ob in meshes}  # parts on a bone (bone parenting) keep the bone's place
+for ob in meshes:
+    ob.parent = None
+    ob.matrix_world = places[ob.name]
+for ob in [o for o in bpy.data.objects if o.type in ("ARMATURE", "EMPTY")]:
+    bpy.data.objects.remove(ob, do_unlink=True)
+bpy.ops.export_scene.gltf(filepath=a[1], export_format="GLB", export_skins=False, export_animations=False)
+print("DROPPED", dropped)
+"""
+
+
+def baked(path, out):
+    """A skinned .glb as plain meshes, through Blender: the skeleton at rest and every skinned vertex where its skin
+    puts it (read without the skin, the Among Us character's glasses and arms lay 13,000 units away, Nov 29), the toon
+    outline shells left out. Returns (out, how many shells were left out)."""
+    done = subprocess.run([BLENDER, "-b", "--python-expr", BAKE, "--", path, out, ",".join(OUTLINE)],
+                          capture_output=True, text=True)
+    if done.returncode or not os.path.isfile(out):
+        raise RuntimeError("Blender could not bake the skinned model: " + (done.stderr or done.stdout)[-400:])
+    dropped = next((int(l.split()[1]) for l in done.stdout.splitlines() if l.startswith("DROPPED")), 0)
+    return out, dropped
+
+
 def solid_texture(colour):
     from PIL import Image
     return Image.new("RGB", (8, 8), tuple(int(c) for c in colour[:3]))
@@ -125,6 +174,23 @@ def textured(mesh):
     return mesh, "one colour" if colours is not None else "no colours (grey)"
 
 
+STRAY = 10  # a part this many times bigger than the main part, or this many of its sizes away, is not the model's
+
+
+def without_strays(meshes):
+    """The parts that belong to the model: the main part (the one with the most faces) and what is near it and not far
+    bigger. The Among Us upload came with arms, glasses and paper 13,000 to 48,000 units big and far away beside a
+    body 350 tall (props its app hides): the model's size and the 3D view went by them (Nov 29). Returns (parts, left out)."""
+    if len(meshes) < 2:
+        return meshes, 0
+    main = max(meshes, key=lambda m: len(m.faces))
+    low, high = main.bounds
+    size, centre = float(np.linalg.norm(high - low)), (low + high) / 2
+    keep = [m for m in meshes if m is main or (float(np.linalg.norm(m.bounds[1] - m.bounds[0])) <= STRAY * size
+                                               and float(np.linalg.norm(m.bounds.mean(0) - centre)) <= STRAY * size)]
+    return keep, len(meshes) - len(keep)
+
+
 def one_mesh(path, z_up=False):
     """Every mesh of the file in its place, textured, joined into one (their textures packed into one).
     Returns the mesh and notes on what was done."""
@@ -139,6 +205,9 @@ def one_mesh(path, z_up=False):
     if not meshes:
         raise ValueError("there is no mesh with faces in the file")
     notes, kinds = [], []
+    meshes, strays = without_strays(meshes)
+    if strays:
+        notes.append(f"{strays} stray part(s) left out (far bigger than the model, or far from it)")
     for k, m in enumerate(meshes):
         meshes[k], kind = textured(m)
         kinds.append(kind)
@@ -155,6 +224,43 @@ def one_mesh(path, z_up=False):
         mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
         notes.append("turned from Z up to Y up")
     return mesh, notes
+
+
+SIZE = 2.0  # the largest side of an imported model, in glTF units (the base bodies made here are 1 to 2 tall)
+
+
+def placement(mesh):
+    """Scale and move that put a model at the project's size: its largest side SIZE, centred, feet on the ground.
+    An uploaded Among Us character was 66,433 units tall and 13,000 away from the middle: the page's 3D view showed
+    nothing (Nov 29). Returns (scale, translation) for v' = scale * v + translation."""
+    low, high = mesh.bounds
+    scale = SIZE / float(max(high - low))
+    centre = np.array([(low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2])
+    return scale, -scale * centre
+
+
+def glb_placed(src, dst, scale, translation, z_up=False):
+    """A copy of a .glb with one new top node that scales and moves the whole scene (its skeleton and animation stay
+    as they are): what the page shows of a model with its own skeleton, at shape.glb's place."""
+    import struct
+    with open(src, "rb") as f:
+        data = f.read()
+    magic, version, _ = struct.unpack("<III", data[:12])
+    length, kind = struct.unpack("<II", data[12:20])
+    doc = json.loads(data[20:20 + length])
+    rest = data[20 + length:]
+    scene = doc.get("scene", 0)
+    roots = doc["scenes"][scene]["nodes"]
+    node = {"name": "placed", "children": list(roots), "scale": [scale] * 3, "translation": [float(t) for t in translation]}
+    if z_up:  # Z up -> glTF's Y up, before the scale and move (a quaternion of -90 degrees about x)
+        node["rotation"] = [-np.sqrt(0.5), 0.0, 0.0, np.sqrt(0.5)]
+    doc["nodes"].append(node)
+    doc["scenes"][scene]["nodes"] = [len(doc["nodes"]) - 1]
+    body = json.dumps(doc, separators=(",", ":")).encode()
+    body += b" " * (-len(body) % 4)
+    out = struct.pack("<II", len(body), kind) + body + rest
+    with open(dst, "wb") as f:
+        f.write(struct.pack("<III", magic, version, 12 + len(out)) + out)
 
 
 def mark_ready(base, source, rigged, how, notes=(), skeleton=None):
@@ -194,12 +300,28 @@ def import_model(path, project, rig_it=True, z_up=False, report=print):
         json.dump(info, out_, indent=1)
     report(f"{info['file']}: {info.get('meshes', 1)} mesh(es), " +
            (f"rigged ({info['joints']} joints)" if info["rigged"] else "not rigged"))
-    mesh, notes = one_mesh(kept, z_up)
+    source, dropped = kept, 0
+    if info["rigged"] and kept.endswith(".glb"):  # skinned: its parts where the skeleton puts them, no outlines
+        source, dropped = baked(kept, os.path.join(base, "baked.glb"))
+    mesh, notes = one_mesh(source, z_up)
+    if dropped:
+        notes.append(f"{dropped} toon outline shell(s) left out")
+    cleaned = dropped or any("stray part" in n for n in notes)
+    scale, move = placement(mesh)
+    if abs(scale - 1) > 0.01 or float(np.abs(move).max()) > 0.01 * SIZE:
+        notes.append(f"brought to the project's size: x{scale:.3g}, centred, feet on the ground")
+    mesh.apply_scale(scale)
+    mesh.apply_translation(move)
     mesh.export(os.path.join(base, "shape.glb"))
     notes.append(f"{len(mesh.vertices):,} vertices, {len(mesh.faces):,} faces")
-    if info["rigged"]:  # yes: it goes on with its own skeleton
+    if info["rigged"]:  # yes: it goes on with its own skeleton (shown at shape.glb's place)
+        placed = os.path.join(base, "uploaded_placed.glb")
+        if cleaned and os.path.isfile(placed):
+            os.remove(placed)  # an earlier import's copy (this one is not made: parts were left out)
+        if kept.endswith(".glb") and not cleaned:  # parts left out: the page shows shape.glb, what is edited
+            glb_placed(kept, placed, scale, move, z_up)
         return mark_ready(base, "uploaded", True, f"its own skeleton ({info['joints']} joints)", notes,
-                          os.path.basename(kept))
+                          os.path.basename(placed) if os.path.isfile(placed) else "shape.glb")
     if not rig_it:
         return mark_ready(base, "uploaded", False, "not rigged (left so)", notes)
     rig(base, report)  # no: through the rigging
