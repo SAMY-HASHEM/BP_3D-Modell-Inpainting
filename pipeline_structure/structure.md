@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T00:17:35 from the folders and pipeline/scenario.json (commit 0acd780 2026-11-29 Masking: for a hat the cube starts at the cut too (its empty space in front of the face let VoxHammer).
+Built 2026-11-30T00:17:45 from the folders and pipeline/scenario.json (commit eeec502 2026-11-30 keep_outside: the original's faces taken away one voxel past the mask, new faces two voxels past it a).
 
 ```mermaid
 flowchart TD
@@ -106,7 +106,7 @@ flowchart TD
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
-| 2.3b inversion | inpaint.py, inversion.py, keep_outside.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-29 |
+| 2.3b inversion | inpaint.py, inversion.py, keep_outside.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-30 |
 | 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-29 |
 | 2.4 colours | — | — | — | yes | 2026-11-26 |
 
