@@ -82,6 +82,44 @@ def from_fbx(path, out):
     return out
 
 
+def standard_materials(path):
+    """A .glb whose materials keep their colours in KHR_materials_pbrSpecularGlossiness (diffuseFactor, diffuseTexture)
+    rewritten to the standard metallic-roughness ones, in place: trimesh reads no colours from the old form and the
+    page's 3D view (three.js) draws it white (Furia's red skin, Nov 29). Returns how many materials were rewritten."""
+    with open(path, "rb") as f:
+        data = f.read()
+    magic, version, _ = struct.unpack("<III", data[:12])
+    length, kind = struct.unpack("<II", data[12:20])
+    doc = json.loads(data[20:20 + length])
+    rest = data[20 + length:]
+    done = 0
+    for m in doc.get("materials", []):
+        sg = (m.get("extensions") or {}).pop("KHR_materials_pbrSpecularGlossiness", None)
+        if sg is None:
+            continue
+        pbr = {"baseColorFactor": sg.get("diffuseFactor", [1, 1, 1, 1]), "metallicFactor": 0.0,
+               "roughnessFactor": round(1.0 - float(sg.get("glossinessFactor", 1.0)), 3)}
+        if "diffuseTexture" in sg:
+            pbr["baseColorTexture"] = sg["diffuseTexture"]
+        m["pbrMetallicRoughness"] = pbr
+        if not m["extensions"]:
+            del m["extensions"]
+        done += 1
+    if not done:
+        return 0
+    for key in ("extensionsUsed", "extensionsRequired"):
+        if key in doc:
+            doc[key] = [e for e in doc[key] if e != "KHR_materials_pbrSpecularGlossiness"]
+            if not doc[key]:
+                del doc[key]
+    body = json.dumps(doc, separators=(",", ":")).encode()
+    body += b" " * (-len(body) % 4)
+    out = struct.pack("<II", len(body), kind) + body + rest
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", magic, version, 12 + len(out)) + out)
+    return done
+
+
 OUTLINE = ("inverted", "outline", "stroke")  # toon outline shells: a black copy drawn a little bigger around a part
 
 BAKE = r"""
@@ -150,6 +188,13 @@ def textured(mesh):
             return mesh, "texture"
         factor = np.asarray(getattr(material, "baseColorFactor", None) if getattr(material, "baseColorFactor", None)
                             is not None else GREY, float)
+        factor = factor * (255 if factor.max() <= 1.0 else 1)
+        mesh.visual = trimesh.visual.TextureVisuals(uv=np.full((len(mesh.vertices), 2), 0.5),
+                                                     material=PBRMaterial(baseColorTexture=solid_texture(factor)))
+        return mesh, "one colour"
+    if isinstance(visual, trimesh.visual.TextureVisuals) and getattr(getattr(visual, "material", None), "baseColorFactor", None) is not None \
+            and getattr(visual.material, "baseColorTexture", None) is None:  # a material colour, no UVs (Furia's red skin)
+        factor = np.asarray(visual.material.baseColorFactor, float)
         factor = factor * (255 if factor.max() <= 1.0 else 1)
         mesh.visual = trimesh.visual.TextureVisuals(uv=np.full((len(mesh.vertices), 2), 0.5),
                                                      material=PBRMaterial(baseColorTexture=solid_texture(factor)))
@@ -295,6 +340,7 @@ def import_model(path, project, rig_it=True, z_up=False, report=print):
         from_fbx(path, kept)
     elif os.path.abspath(path) != os.path.abspath(kept):
         shutil.copy(path, kept)
+    rewritten = standard_materials(kept) if kept.endswith(".glb") else 0
     info = inspect(kept)
     with open(os.path.join(base, "uploaded.json"), "w") as out_:
         json.dump(info, out_, indent=1)
@@ -304,6 +350,8 @@ def import_model(path, project, rig_it=True, z_up=False, report=print):
     if info["rigged"] and kept.endswith(".glb"):  # skinned: its parts where the skeleton puts them, no outlines
         source, dropped = baked(kept, os.path.join(base, "baked.glb"))
     mesh, notes = one_mesh(source, z_up)
+    if rewritten:
+        notes.append(f"{rewritten} material(s) read from the old specular-glossiness form")
     if dropped:
         notes.append(f"{dropped} toon outline shell(s) left out")
     cleaned = dropped or any("stray part" in n for n in notes)

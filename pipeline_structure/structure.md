@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T16:47:32 from the folders and pipeline/scenario.json (commit 47e85ba 2026-11-29 Expected photo: metal in its own clear colour (a dark blue-grey steel), clearly darker than the body).
+Built 2026-11-29T17:08:00 from the folders and pipeline/scenario.json (commit cc11c71 2026-11-29 Import: every model at the project's size and place; skinned uploads baked through Blender, stray pro).
 
 ```mermaid
 flowchart TD
@@ -98,7 +98,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-26 |
+| 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-29 |
 | 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-29 |
 | 2.2a views | views12.py | — | — | yes | 2026-11-26 |
 | 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
