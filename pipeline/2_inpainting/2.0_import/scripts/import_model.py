@@ -219,6 +219,16 @@ def textured(mesh):
     return mesh, "one colour" if colours is not None else "no colours (grey)"
 
 
+def matte(mesh):
+    """Only the colours, as a matte surface: the joined mesh got an all-zero metallic-roughness texture (roughness 0,
+    a mirror) and the page's 3D view drew Furia's colours washed out by reflections (Nov 29)."""
+    material = getattr(mesh.visual, "material", None)
+    if material is not None and hasattr(material, "metallicRoughnessTexture"):
+        material.metallicRoughnessTexture = None
+        material.metallicFactor = 0.0
+        material.roughnessFactor = 1.0
+
+
 STRAY = 10  # a part this many times bigger than the main part, or this many of its sizes away, is not the model's
 
 
@@ -360,6 +370,7 @@ def import_model(path, project, rig_it=True, z_up=False, report=print):
         notes.append(f"brought to the project's size: x{scale:.3g}, centred, feet on the ground")
     mesh.apply_scale(scale)
     mesh.apply_translation(move)
+    matte(mesh)
     mesh.export(os.path.join(base, "shape.glb"))
     notes.append(f"{len(mesh.vertices):,} vertices, {len(mesh.faces):,} faces")
     if info["rigged"]:  # yes: it goes on with its own skeleton (shown at shape.glb's place)
