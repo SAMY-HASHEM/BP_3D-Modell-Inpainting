@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T20:30:37 from the folders and pipeline/scenario.json (commit a749838 2026-11-29 After VoxHammer: the original model outside the mask, the new one only inside it (keep_outside.py)).
+Built 2026-11-29T22:10:07 from the folders and pipeline/scenario.json (commit c82cd49 2026-11-29 Masking: a hat masks only the head's top 20 % (35 % still cut through Furia's eyes)).
 
 ```mermaid
 flowchart TD

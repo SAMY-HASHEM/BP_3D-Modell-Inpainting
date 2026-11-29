@@ -59,6 +59,20 @@ def top_of_head(folder, report=print):
         piece = np.load(pieces)
         if len(piece) == len(keep):
             np.save(pieces, piece[keep])
+    # the cube too: from the cut up (its empty space in front of the face let VoxHammer paint a black band across
+    # Furia's face under the top hat, Nov 29)
+    cut = float(high - TOP * (high - low))
+    points_path = os.path.join(folder, "points.json")
+    result = read_json(points_path) if os.path.isfile(points_path) else None
+    for one in (result or {}).get("points", []):
+        box = one.get("box")
+        if not box or any(box.get("turn", [0, 0, 0])):
+            continue
+        bottom, top = box["centre"][1] - box["size"][1] / 2, box["centre"][1] + box["size"][1] / 2
+        if bottom < cut < top:
+            box["centre"][1], box["size"][1] = (cut + top) / 2, top - cut
+    if result:
+        write_json(points_path, result)
     report(f"3.1 a thing put on the head: only the head's top {int(TOP * 100)} % in the mask, the face stays")
 
 
