@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T12:32:00 from the folders and pipeline/scenario.json (commit be8da0f 2026-11-29 Picture generator: Qwen-Image-2.1 with its turbo LoRA instead of Qwen-Image-Edit-2511).
+Built 2026-11-29T15:30:10 from the folders and pipeline/scenario.json (commit 23efbc6 2026-11-29 Judges: Qwen3.8-27B as a local vision service, a check of the expected photo, and the prompt judge as).
 
 ```mermaid
 flowchart TD
