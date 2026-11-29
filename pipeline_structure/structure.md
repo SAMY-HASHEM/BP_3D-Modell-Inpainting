@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-28T22:15:46 from the folders and pipeline/scenario.json (commit fdcc450 2026-11-26 Rig 1.9 fit_hands: a hand with no points of its own keeps its hand bone instead of crashing).
+Built 2026-11-29T02:45:27 from the folders and pipeline/scenario.json (commit 146637e 2026-11-28 Inpainting page: --view-only, a guest's page that shows every project but changes nothing).
 
 ```mermaid
 flowchart TD
@@ -83,8 +83,8 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 1.0 pictures | picture_from_prompt.py, picture_generation.py, picture_steps.py, picture_tools.py | — | 33.7 GB | yes | 2026-11-25 |
-| 1.1 views | organise_pictures.py, sort_pictures.py, views_from_picture.py, views_from_video.py | — | — | yes | 2026-11-25 |
+| 1.0 pictures | picture_from_prompt.py, picture_generation.py, picture_steps.py, picture_tools.py | — | 58.2 GB | yes | 2026-11-25 |
+| 1.1 views | organise_pictures.py, sort_pictures.py, views_from_picture.py, views_from_video.py | — | — | yes | 2026-11-28 |
 | 1.2 cut out | — | — | — | yes | 2026-11-25 |
 | 1.3 de light | delight.py | — | — | yes | 2026-11-25 |
 | 1.4 shape | compare_pixal3d.py, compare_pixal3d_mv.py, generate.py, multi_image.py, pick_seed.py | correct.py, judge.py, score_model.py | 45.7 GB | yes | 2026-11-25 |
@@ -118,7 +118,7 @@ flowchart TD
 | 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
 | 3.3 six faces | six_faces.py | — | — | yes | 2026-11-26 |
 | 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-26 |
-| 3.4b manual correction | cut_part.py, find_part.py | — | 1.8 GB | yes | 2026-11-26 |
+| 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-26 |
 | 3.4c protected mask | — | — | — | yes | 2026-11-26 |
 | 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-26 |
 | 3.6 mask file | mask_file.py | — | — | yes | 2026-11-26 |
@@ -127,13 +127,13 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 42.0 GB | yes | 2026-11-25 |
+| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 69.8 GB | yes | 2026-11-25 |
 
 ## Front ends
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-26 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-28 |
 
 ## Archive
 

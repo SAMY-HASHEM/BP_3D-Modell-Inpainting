@@ -11,7 +11,7 @@
 #             needs a Hugging Face login with access to DINOv3 and RMBG-2.0)
 #   qwen      Qwen-Image-Edit-2511 for ComfyUI + Lightning LoRA + multiple-angles LoRA (about 30 GB),
 #             in pipeline/1_model_generation/1.0_pictures/model/comfyui/<kind>/ as ComfyUI expects them
-#   mask      Grounding DINO + SAM 2.1 (only if ./install_mask.sh made the mask-ai environment)
+#   mask      SAM 3.1 (Comfy-Org/sam3.1, 1.75 GB): the part finder, run in the project's ComfyUI (find_part.py)
 #   vision    Qwen3-VL-8B-Instruct, the vision AI that organises pictures (about 17 GB; not in the default list)
 set -e
 
@@ -69,11 +69,10 @@ for group in $WANTED; do
         echo "  ready"
         ;;
     mask)
-        if [ -d "$CONDA_DIR/envs/mask-ai" ]; then
-            conda run -n mask-ai python "$PROJECT_DIR/pipeline/3_masking/3.4b_manual_correction/scripts/find_part.py" --download
-        else
-            echo "  skipped: no mask-ai environment (./install_mask.sh)"
-        fi
+        # (the uni server can't reach Hugging Face's file servers: there download it elsewhere and copy it in)
+        hf download Comfy-Org/sam3.1 checkpoints/sam3.1_multiplex_fp16.safetensors \
+            --local-dir "$PROJECT_DIR/pipeline/3_masking/3.4b_manual_correction/model/sam31" >/dev/null
+        echo "  ready"
         ;;
     *)
         echo "  unknown group (trellis, qwen, mask, vision)"

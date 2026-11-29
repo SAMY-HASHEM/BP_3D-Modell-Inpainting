@@ -10,7 +10,7 @@ next one starts from the model the last one made (the loop: another part? -> her
     folder = new_request(project, "boots", "short red sneakers", picture="sneaker.png")
 
 <project>/edits/NN_<part>/request.json:
-    part      the part in words, as the AI finds it (English: Grounding DINO reads English): "boots", "the hat"
+    part      the part in words, as the AI finds it (English: SAM 3.1 reads English): "boots", "the hat"
     change    what it should become: "short red sneakers", "a straw hat with a red ribbon"
     picture   part_picture.png when one was given: the picture model copies the part's design from it
     model     the model this edit starts from (the last edit's result, or base_3d/shape.glb)

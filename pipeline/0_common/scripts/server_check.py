@@ -93,8 +93,8 @@ def main():
          "the picture AI: a part from words, a part placed where words say",
          "install ComfyUI and run ./download_models.sh qwen (about 30 GB); without it a part needs its own pictures and goes on the top of the object",
          f"ComfyUI: {comfy} {'there' if os.path.isfile(os.path.join(comfy, 'main.py')) else 'missing'}; models: {'there' if os.path.isdir(qwen) else 'missing'}")
-    part("mask AI environment", os.path.isfile(os.path.join(PROJECT, "conda/envs/mask-ai/bin/python")),
-         "finding a part by its name (place_part.py --old)", "./install_mask.sh")
+    part("part finder (SAM 3.1)", os.path.isfile(os.path.join(PROJECT, "pipeline/3_masking/3.4b_manual_correction/model/sam31/checkpoints/sam3.1_multiplex_fp16.safetensors")),
+         "finding a part by its name (find_part.py, in ComfyUI)", "put Comfy-Org/sam3.1's checkpoint into pipeline/3_masking/3.4b_manual_correction/model/sam31/")
     part("skeleton model (UniRig)", os.path.isfile(os.path.join(PROJECT, "conda/envs/unirig/bin/python"))
          and os.path.isdir(os.path.join(PROJECT, "pipeline/1_model_generation/1.9_rig/model/rigging/UniRig")),
          "a model's bones (pipeline/1_model_generation/1.9_rig/scripts/rig.sh)", "bash install_server_extras.sh unirig")

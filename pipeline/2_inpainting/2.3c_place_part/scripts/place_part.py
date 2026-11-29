@@ -44,6 +44,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 
 import numpy as np
 import trimesh
@@ -113,7 +114,7 @@ def old_part(mesh, mask, origin, right, toward, size, per_pixel, voxel, behind):
 
 def old_part_by_word(mesh, word, folder):
     """Which faces are the part that goes, found by its name ("axe") on pictures from eight sides: the mask AI
-    (find_part.py: Grounding DINO + SAM 2.1, its own environment) marks it in every picture, and every face is voted on
+    (find_part.py: SAM 3.1) marks it in every picture, and every face is voted on
     by the pictures that see it. For one fused mesh (what TRELLIS.2 makes), where the part is no piece of its own."""
     os.makedirs(folder, exist_ok=True)
     whole = os.path.join(folder, "model.glb")
@@ -136,7 +137,7 @@ def old_part_by_word(mesh, word, folder):
                 os.symlink(os.path.abspath(os.path.join(folder, f"view_{k}.png")), os.path.join(sub, f"view_{k}.png"))
         json.dump({"word": name, "views": [{"picture": f"view_{k}.png", "clicks": []} for k in range(8)]}, open(os.path.join(sub, "views.json"), "w"))
         if not os.path.isfile(os.path.join(sub, "masks.npz")):
-            subprocess.run([os.path.join(PROJECT, "conda/envs/mask-ai/bin/python"), _paths.script("find_part.py"),
+            subprocess.run([sys.executable, _paths.script("find_part.py"),
                             os.path.abspath(sub)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         found = np.load(os.path.join(sub, "masks.npz"))
         for k in range(8):

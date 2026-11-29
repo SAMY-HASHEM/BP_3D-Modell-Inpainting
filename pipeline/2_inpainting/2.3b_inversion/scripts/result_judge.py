@@ -57,8 +57,8 @@ def judge(folder, model, finder=None):
     wish.putalpha(Image.fromarray(((np.abs(a - BACKGROUND).sum(-1) > 30) * 255).astype(np.uint8)))
     own = finder is None
     if own:
-        from find_part import PartFinder, pick_device
-        finder = PartFinder(pick_device(False))
+        from find_part import finder, pick_device
+        finder = finder(pick_device(False))
     try:
         new, _ = finder.find(after, judged.get("new") or request["change"], [])
     finally:
