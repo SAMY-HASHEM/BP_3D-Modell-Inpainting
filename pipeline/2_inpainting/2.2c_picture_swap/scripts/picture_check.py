@@ -2,7 +2,7 @@
 
     judge    what can be measured on the pictures of every side, turned into plain advice; then the local vision AI
              (Qwen3.6-27B, Ollama, as judge.py) looks at the before / after sheet and says what it thinks
-    improve  the local picture AI (Qwen-Image-Edit-2511 through ComfyUI, as picture_from_prompt.py) reworks the AFTER
+    improve  the local picture AI (Qwen-Image-2.1 through ComfyUI, as picture_from_prompt.py) reworks the AFTER
              picture of every side as the words say ("join the head to the neck with a metal collar"); outside the
              change the picture stays the exact BEFORE, and the 2D mask becomes what differs from BEFORE
     enhance  both in turn, by itself: judge, rework with the judge's own sentence (and the user's words), judge again; a

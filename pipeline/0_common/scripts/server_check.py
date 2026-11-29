@@ -89,7 +89,7 @@ def main():
          f"program: {ollama}, answering: {models}")
     comfy = os.environ.get("COMFYUI_DIR", os.path.expanduser("~/ai-models/tools/ComfyUI"))
     qwen = os.path.join(PROJECT, "pipeline", "1_model_generation", "1.0_pictures", "model", "comfyui")
-    part("ComfyUI with Qwen-Image-Edit", os.path.isfile(os.path.join(comfy, "main.py")) and os.path.isdir(qwen),
+    part("ComfyUI with Qwen-Image-2.1", os.path.isfile(os.path.join(comfy, "main.py")) and os.path.isdir(qwen),
          "the picture AI: a part from words, a part placed where words say",
          "install ComfyUI and run ./download_models.sh qwen (about 30 GB); without it a part needs its own pictures and goes on the top of the object",
          f"ComfyUI: {comfy} {'there' if os.path.isfile(os.path.join(comfy, 'main.py')) else 'missing'}; models: {'there' if os.path.isdir(qwen) else 'missing'}")

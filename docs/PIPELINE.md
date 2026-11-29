@@ -69,7 +69,7 @@ pieces worn on the body `slicer_worn.py`. How to use it: HOW-TO, "The Slicer".
 
 | Step | How | Why (what went wrong before) |
 |---|---|---|
-| 00 A-pose | Qwen-Image-Edit 2511 from the upload: a wide A-pose (feet 1.5 shoulder widths apart), then a detail pass in the figure's own shape | the reference everything is cut from (no 3D). Close legs merged the thighs and the bottom in 3D; from a photo the model paints a square, the figure only 900 px tall |
+| 00 A-pose | Qwen-Image-2.1 from the upload: a wide A-pose (feet 1.5 shoulder widths apart), then a detail pass in the figure's own shape | the reference everything is cut from (no 3D). Close legs merged the thighs and the bottom in 3D; from a photo the model paints a square, the figure only 900 px tall |
 | 01 base body | the A-pose's own body as a matte grey shop mannequin (grey picture), then her skin colour (measured on the face) with realistic skin painted on top, front and back the same tone | on skin the edit model drew nipples whatever the words said (6 of 6); a mannequin has no anatomy (checked by Qwen3-VL on a close-up of the chest; asked about the whole body it said yes to all) |
 | pieces | Qwen3-VL boxes the piece on the A-pose, SAM 2.1 cuts its real pixels, the edit model only completes what was hidden, a size/offset search puts it back; visible pixels stay the A-pose's, cut-outs stay open | "keep only the hair" kept the whole outfit; the completion drew a red heart over the corset's cut-out |
 | bald head, hair | the A-pose made bald, the head cut out and its neck completed; the hair with what is worn on the head as one piece | |
@@ -95,7 +95,7 @@ Objects are made from the inside to the outside and put on the rigged base body.
 | **Base body** | the same body bare, uncoloured grey, bald, smooth (no nipples, no genitals): what everything is built on |
 | **Grey / clay** | uncoloured, for the shape; colour only at the very end |
 | **No light** | no lamp light or shadow drawn into the pictures; the 3D program adds light later |
-| **Edit model** | Qwen-Image-Edit 2511 (local, ComfyUI): makes and changes pictures (generated) |
+| **Edit model** | Qwen-Image-2.1 (local, ComfyUI): makes and changes pictures (generated) |
 | **Reference** | a second picture the edit model copies the look from (the original for the bodysuit) |
 | **Multi-diffusion** | TRELLIS.2 with several views (front, side, back) at once for one model (`make_model.py --pictures front side back`) |
 | **Rig / skeleton** | 22 body bones and 30 finger bones in the base body (the rig head, `rig_from_glb.py`), every point weighted to its bones |

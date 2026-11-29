@@ -199,7 +199,7 @@ Both servers read the same job .zip. How to use them: [HOW-TO.md](HOW-TO.md#1-th
 | TRELLIS.2-4B (+ DINOv3 as its eyes) | generating and inpainting | `generate.py`, `inpaint.py` |
 | RMBG-2.0 | background away: cutting views and parts out | `data_sheet.py`, `picture_check.py`, `make_edit.py` |
 | Qwen3.6-27B with vision (Ollama) | says what a picture shows and which side (a sheet's views together); judges seeds, the picture of a change and results | `data_sheet.py`, `pick_seed.py`, `picture_check.py`, `edit_judge.py` |
-| Qwen-Image-Edit 2511 (ComfyUI) | paints a prompt into a picture; missing sides; reworks the picture of a change | `picture_from_prompt.py`, `views_from_picture.py`, `picture_check.py` |
+| Qwen-Image-2.1 (ComfyUI) | paints a prompt into a picture; missing sides; reworks the picture of a change | `picture_from_prompt.py`, `views_from_picture.py`, `picture_check.py` |
 | Grounding DINO + SAM 2.1 | a word → the part on a picture | `find_part.py` |
 | Qwen3-VL-8B | sorts the pictures of the character pipeline | `sort_pictures.py`, `organise_pictures.py` |
 | Rig head (ours, trained on Rig-XL from UniRig) | a humanoid's skeleton (22 body + 30 finger bones) and skin weights from TRELLIS.2's shape latent | `rig_head.py`, `rig_from_glb.py` |

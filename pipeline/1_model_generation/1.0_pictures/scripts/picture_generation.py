@@ -6,7 +6,7 @@
     from picture_generation import generate
     picture = generate(picture, "the command", reference=None, seed=1)
 
-The local picture AI (Qwen-Image-Edit 2511 in ComfyUI, model/comfyui) follows the command on the picture; a reference
+The local picture AI (Qwen-Image-2.1 in ComfyUI, model/comfyui) follows the command on the picture; a reference
 picture, when given, is what it copies a design from. The picture is cut to its figure's shape before (the AI paints
 about one megapixel in the shape it gets) and brought to 2048 x 2048 after (Real-ESRGAN, model/RealESRGAN_x4plus.pth).
 The work is in picture_tools.edit (next to this file); ComfyUI is started and stopped by picture_from_prompt.py.

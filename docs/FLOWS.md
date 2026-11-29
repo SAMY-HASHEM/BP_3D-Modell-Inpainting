@@ -42,7 +42,7 @@ works on the same flow files and result folders as `flow.py`:
    place in 3D (`make_edit.py --place`).
 2. *Paint the area* (red: this changes too) or *Protect* (blue: this stays) on any side: corrections of the 2D mask
    (`make_edit.py --hand`, kept in `flows/hand/<flow>_<node>/add_<view>.png` and `erase_<view>.png`).
-3. Or *describe the new part*: the local picture AI (Qwen-Image-Edit through ComfyUI, `picture_from_prompt.py`, about half
+3. Or *describe the new part*: the local picture AI (Qwen-Image-2.1 through ComfyUI, `picture_from_prompt.py`, about half
    a minute) paints the prompt into the red area of the main side. Every picture made stays in a row to choose
    from; the chosen one is the AFTER picture then (`make_edit.py --after`), no part picture is pasted.
 4. *Apply* writes it into the flow file (the edit node's `place`, `side`, `hand`, `after`) and makes the edit again
@@ -64,7 +64,7 @@ An edit node without a `part` input and with a `prompt` needs no picture of the 
 `make_edit.py --prompt` then does this on this PC (about 45 s):
 
 1. BEFORE = the model from its main side (the side that fits the object's own picture, or `side`).
-2. The local picture AI (Qwen-Image-Edit) gets BEFORE and the sentence "add … to the object, keep everything else
+2. The local picture AI (Qwen-Image-2.1) gets BEFORE and the sentence "add … to the object, keep everything else
    exactly" and paints the part where the words say. Nothing is marked in the picture (`words.png`).
 3. The part and its 2D mask are **what differs** between that picture and BEFORE: differences over a limit, small
    specks removed, only the big connected pieces kept. Outside of them AFTER stays the exact BEFORE.
@@ -323,7 +323,7 @@ PART 2 COLOUR   07_colour_base → 08_colour_<part> (colours only, one sharp pic
 PART 3 HAIR     06_hair: strands on the final shell, colours from the final texture
 99_compare      shape rounds and colour rounds side by side, always also from behind
 ```
-Helpers (TRELLIS.2 stays the core): Qwen-Image-Edit (already in the project, `views_from_picture.py`)
+Helpers (TRELLIS.2 stays the core): Qwen-Image-2.1 (already in the project, `views_from_picture.py`)
 colours the grey back view like the front (there is no colour picture of the back and butt) and evens out
 the coloured light in the face picture. For the thesis: **TRELLIS.2 alone vs. TRELLIS.2 + this pipeline**
 on the same pictures (optionally one commercial model as a reference).
@@ -351,7 +351,7 @@ pictures and a 3D viewer (ComfyUI's Preview 3D). The nodes call the same scripts
 ### What we have and what to add next (research, Nov 3)
 
 **Already on this PC** (`~/ai-models`, ComfyUI from Oct 2026): Qwen3.6-27B with vision (Ollama), SAM 3.1 (text →
-mask), FLUX.2, Qwen-Image-Edit 2511; ComfyUI's own nodes for TRELLIS.2, Pixal3D, SAM 3, SAM 3D Body, MoGe /
+mask), FLUX.2, Qwen-Image-2.1; ComfyUI's own nodes for TRELLIS.2, Pixal3D, SAM 3, SAM 3D Body, MoGe /
 Depth Anything 3, mesh tools (UV unwrap, bake, remesh, fill holes) and a 3D viewer. In the TRELLIS.2 repo:
 `Trellis2TexturingPipeline` (colours an existing mesh from a picture). The uni server's worker did not answer on
 Nov 3 (not running); its models still have to be listed.
@@ -402,7 +402,7 @@ The project as one web page: add data, say what you want, press Run, see the 3D 
 | City gate (a pylon gate, a guard) | the data arrives | our device | input |
 | House of scribes (a mud-brick house, a scribe) | Qwen3.6-27B reads every picture | our device | data sheet |
 | The great pyramid (the master builder) | TRELLIS.2 builds the model | uni server | base |
-| Painters' pavilion (a painter) | Qwen-Image-Edit paints the wish | our device | edit |
+| Painters' pavilion (a painter) | Qwen-Image-2.1 paints the wish | our device | edit |
 | House of life (a mastaba, a priest with an ankh) | UniRig finds the bones | our device | none yet |
 | Builders' yard (an obelisk in its scaffold, a mason) | the new part is placed | our device | none yet |
 | The forge (a step pyramid with a fire, a metal worker) | TRELLIS.2 inpaints shape, details, colours | uni server | inpaint |

@@ -4,10 +4,10 @@ Every second it looks into playground/outputs/inpainting/*/:
 - a plan_request.json: Qwen3-VL looks at the pictures and the parts are planned (inpainting_plan.py);
 - a message you typed that has no answer yet: Qwen3-VL answers it in the chat. It sees your pictures, the plan, the
   step you are on and the chat so far, and it can change the current step's prompt when you ask for that.
-- a picture asked for in the chat, or a step's Make it (parts/<id>/request.json): Qwen-Image-Edit makes it and
+- a picture asked for in the chat, or a step's Make it (parts/<id>/request.json): Qwen-Image-2.1 makes it and
   BiRefNet cuts it out (picture_tools.py); Qwen3-VL leaves the GPU meanwhile. The 3D models come next.
 
-One model on the GPU at a time: Qwen3-VL (about 17 GB) for the chat, or ComfyUI's Qwen-Image-Edit (about 32 GB)
+One model on the GPU at a time: Qwen3-VL (about 17 GB) for the chat, or ComfyUI's Qwen-Image-2.1 (about 32 GB)
 for a picture; each one is stopped before the other loads. Whatever is loaded is let go after 10 quiet minutes.
 
     python pipeline/5_front_ends/scripts/inpainting_worker.py          # keeps running; Ctrl+C stops it

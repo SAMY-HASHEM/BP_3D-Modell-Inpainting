@@ -35,7 +35,7 @@ GREY = ("The same picture as an unpainted grey clay sculpt: every shape, fold an
 GREY_BASE = ("The same picture as an unpainted grey clay sculpt of a smooth featureless doll body: the same soft "
              "shapes and outline exactly, smooth surfaces, no muscle lines, no nipples, no genitals, nothing sexual, "
              "one even grey material, no colours, no patterns.")
-EDITOR = "Qwen-Image-Edit 2511 (local, ComfyUI), made at about 1024 and brought to 2048 by Real-ESRGAN"
+EDITOR = "Qwen-Image-2.1 (local, ComfyUI), made at about 1024 and brought to 2048 by Real-ESRGAN"
 
 # the layers made from the A-pose keep its frame (no new centring): the base body and every piece line up with it
 FRAME = "Plain flat #808080 grey background, soft even studio light, no shadow on the floor, no text."

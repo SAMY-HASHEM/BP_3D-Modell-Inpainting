@@ -2,7 +2,7 @@
 
 TRELLIS.2 has to guess what a picture doesn't show. multi_image.py can use several views, but often there
 are only one or two. This script takes any number of pictures (or only a prompt), finds out from each file
-name which side it shows, and lets Qwen-Image-Edit-2511 (local, through ComfyUI) draw only the sides that
+name which side it shows, and lets Qwen-Image-2.1 (local, through ComfyUI) draw only the sides that
 are missing, always from the front picture:
 
     file name contains   side         file name contains        side
@@ -10,11 +10,11 @@ are missing, always from the front picture:
     right, side          90 deg       left                      270 deg
     (no word: the first picture is the front)
 
-    (right = the camera moved to the right of the object, as the angle LoRA means it)
+    (right = the camera moved to the right of the object)
 
 Without pictures, --prompt first makes the front picture. Two ways to make a missing side:
 
-    angles   A (default): one Qwen edit per side with the multiple-angles LoRA ("<sks> back view ..."); every
+    angles   A (default): one Qwen edit per side, the side said in words ("turned around, seen from the back"); every
                 view is sharp, but they are made apart from each other, so they can disagree a little
     sheet    B: one Qwen edit that fills a turnaround sheet: the front in the first slot of a wide canvas, the
                 missing sides drawn into the empty slots in one picture, so they agree better; smaller views,
@@ -45,6 +45,14 @@ from picture_from_prompt import comfy, start_comfyui, upload, wait_for_picture
 from generate import OUTPUT_DIR, picture_name
 
 ANGLES = {0: "front view", 90: "right side view", 180: "back view", 270: "left side view"}
+# one side in words (Qwen-Image-2.1 has no angle LoRA; 2511's "<sks> back view" needed one): the camera moved to the
+# object's right is 90 degrees
+SIDES = {90: "turned 90 degrees, so that we see it straight from its right side",
+         180: "turned around 180 degrees, so that we see it straight from the back",
+         270: "turned 90 degrees the other way, so that we see it straight from its left side"}
+SIDE_PROMPT = ("Show exactly the same object from another side: {side}. The same size, shape, colours, materials and "
+               "details, the whole object visible and centred at the same place, orthographic, on the same plain light "
+               "grey background, even studio light, no shadow.")
 WORDS = [("front", 0), ("back", 180), ("left", 270), ("right", 90), ("side", 90)]  # first match counts
 GREY = (191, 191, 191)  # like picture_from_prompt.py's background
 
@@ -59,44 +67,19 @@ SHEET_PROMPT = ("Character turnaround sheet in one row of {n} equal slots on a p
                 "Keep the first slot exactly as it is.")
 
 
-def workflow(image_name, prompt, seed, angle_lora, megapixels=None):
-    """Qwen-Image-Edit-2511 with the 4-step Lightning LoRA (and the angle LoRA), in ComfyUI's API format.
-    megapixels: scale the picture to this size keeping its shape (for the wide sheet); None: Qwen's sizes."""
-    lora_in = ["norm", 0]
-    w = {
-        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_edit_2511_fp8mixed.safetensors", "weight_dtype": "default"}},
-        "shift": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["unet", 0], "shift": 3.1}},
-        "norm": {"class_type": "CFGNorm", "inputs": {"model": ["shift", 0], "strength": 1.0}},
-        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors", "type": "qwen_image"}},
-        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}},
-        "image": {"class_type": "LoadImage", "inputs": {"image": image_name}},
-    }
-    if angle_lora:
-        w["angle"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": lora_in, "lora_name": "qwen-image-edit-2511-multiple-angles-lora.safetensors", "strength_model": 1.0}}
-        lora_in = ["angle", 0]
-    w["lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": lora_in, "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors", "strength_model": 1.0}}
-    if megapixels:
-        w["scaled"] = {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["image", 0], "upscale_method": "lanczos", "megapixels": megapixels, "resolution_steps": 16}}
-    else:
-        w["scaled"] = {"class_type": "FluxKontextImageScale", "inputs": {"image": ["image", 0]}}
-    w.update({
-        "positive": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["clip", 0], "prompt": prompt, "vae": ["vae", 0], "image1": ["scaled", 0]}},
-        "negative": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["clip", 0], "prompt": "", "vae": ["vae", 0], "image1": ["scaled", 0]}},
-        "pos_ref": {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["positive", 0], "reference_latents_method": "index_timestep_zero"}},
-        "neg_ref": {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["negative", 0], "reference_latents_method": "index_timestep_zero"}},
-        "latent": {"class_type": "VAEEncode", "inputs": {"pixels": ["scaled", 0], "vae": ["vae", 0]}},
-        "sample": {"class_type": "KSampler", "inputs": {"model": ["lora", 0], "seed": seed, "steps": 4, "cfg": 1.0, "sampler_name": "euler",
-                                                        "scheduler": "simple", "positive": ["pos_ref", 0], "negative": ["neg_ref", 0],
-                                                        "latent_image": ["latent", 0], "denoise": 1.0}},
-        "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
-        "save": {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": "inpaint3d/views"}},
-    })
+def workflow(image_name, prompt, seed, megapixels=None):
+    """Qwen-Image-2.1 with the turbo LoRA (picture_from_prompt.py's chain), in ComfyUI's API format.
+    megapixels: the picture's size for the wide sheet (keeping its shape); None: about 1024 x 1024."""
+    from picture_from_prompt import qwen21_edit_workflow
+    resolution = round((megapixels * 1e6) ** 0.5 / 32) * 32 if megapixels else 1024
+    w = qwen21_edit_workflow(image_name, prompt, seed, lora=True, resolution=resolution)
+    w["save"]["inputs"]["filename_prefix"] = "inpaint3d/views"
     return w
 
 
-def run(image, prompt, seed, angle_lora, megapixels=None):
+def run(image, prompt, seed, megapixels=None):
     name = upload(image, "inpaint3d_views.png")
-    job = comfy("/prompt", {"prompt": workflow(name, prompt, seed, angle_lora, megapixels), "client_id": "inpaint3d"})
+    job = comfy("/prompt", {"prompt": workflow(name, prompt, seed, megapixels), "client_id": "inpaint3d"})
     if job.get("node_errors"):
         raise RuntimeError(f"ComfyUI: {job['node_errors']}")
     return wait_for_picture(job["prompt_id"])
@@ -138,7 +121,7 @@ def by_angles(front, missing, seed):
     views = {}
     for angle in missing:
         print(f"  {angle} deg: {ANGLES[angle]}", flush=True)
-        views[angle] = run(front, f"<sks> {ANGLES[angle]} eye-level shot medium shot", seed, angle_lora=True)
+        views[angle] = run(front, SIDE_PROMPT.format(side=SIDES[angle]), seed)
     return views, None
 
 
@@ -147,7 +130,7 @@ def by_sheet(front, missing, seed, megapixels):
     canvas = Image.new("RGB", (front.width * n, front.height), GREY)
     canvas.paste(front, (0, 0))
     prompt = SHEET_PROMPT.format(n=n, sides=", ".join(ANGLES[a] for a in missing))
-    sheet = run(canvas, prompt, seed, angle_lora=False, megapixels=megapixels)
+    sheet = run(canvas, prompt, seed, megapixels=megapixels)
     slot = sheet.width / n
     views = {angle: sheet.crop((round(k * slot), 0, round((k + 1) * slot), sheet.height))
              for k, angle in enumerate(missing, start=1)}
@@ -157,7 +140,7 @@ def by_sheet(front, missing, seed, megapixels):
 def from_prompt(prompt, seed):
     """A front picture made from the prompt alone."""
     print(f"  front from the prompt: {prompt}", flush=True)
-    return run(Image.new("RGB", (768, 1024), GREY), FRONT_PROMPT.format(prompt=prompt), seed, angle_lora=False)
+    return run(Image.new("RGB", (768, 1024), GREY), FRONT_PROMPT.format(prompt=prompt), seed)
 
 
 def main():
@@ -192,7 +175,7 @@ def main():
                 given[0] = made[0] = from_prompt(args.prompt, args.seed)
                 missing.remove(0)
             if missing:
-                print(f"Making {len(missing)} views ({args.way}) with Qwen-Image-Edit-2511...", flush=True)
+                print(f"Making {len(missing)} views ({args.way}) with Qwen-Image-2.1...", flush=True)
                 new, sheet = by_angles(given[0], missing, args.seed) if args.way == "angles" else \
                     by_sheet(given[0], missing, args.seed, args.megapixels)
                 made.update(new)
@@ -223,7 +206,7 @@ def main():
         names = [f"view_{k:02d}_{angle:03d}deg" for k, angle in enumerate(views)]
         json.dump({"what": args.sheet, "views": [{"name": n, "path": os.path.abspath(os.path.join(folder, n + ".png")),
                                                   "side": ANGLES[a].split()[0], "made": a in made} for n, a in zip(names, views)],
-                   "lists": {"base": names, "sides": names, "why": [f"the front and {len(made)} side(s) made by Qwen-Image-Edit ({args.way}), in turning order"]}},
+                   "lists": {"base": names, "sides": names, "why": [f"the front and {len(made)} side(s) made by Qwen-Image-2.1 ({args.way}), in turning order"]}},
                   open(os.path.join(folder, "sheet.json"), "w"), indent=1)
     print(f"Done in {time.time() - start:.0f} s ({len(made)} made): {folder}")
 
