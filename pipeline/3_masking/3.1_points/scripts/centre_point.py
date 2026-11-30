@@ -148,6 +148,9 @@ def where_words(words):
     return {"head": "high", "high": "high", "feet": "low", "low": "low"}.get(place)
 
 
+PAIR_BIGGER = 3  # a pair's first piece this many times the next: the two touching as one, split
+
+
 def split(points, vertices, expected=None, region=None, prefer=None):
     """The part's points as pieces (labels per point, -1 for specks and pieces beyond the expected number), biggest
     first. Feet that touch are one piece: when the prompt judge expects two of a left-right pair, it is split at the
@@ -167,15 +170,16 @@ def split(points, vertices, expected=None, region=None, prefer=None):
     if prefer and len(order) > 1:  # the words say where: the highest (or lowest) piece first
         height = {i: float(np.median(points[per_point == i][:, 1])) for i in order}
         order.sort(key=lambda i: -height[i] if prefer == "high" else height[i])
-    middle_x = (vertices.min(0)[0] + vertices.max(0)[0]) / 2
-    if expected == 2 and region in PAIRS and order:  # the pair touching as one piece across the middle (the toaster's
-        biggest = points[per_point == order[0]]   # feet): split it, not another piece taken for the second (a lump
-        left = (biggest[:, 0] >= middle_x).mean()  # behind its body got a cube and was made again, Nov 30)
-        if 0.25 <= left <= 0.75:
+    if expected == 2 and region in PAIRS and len(order) > 1:  # the pair touching as one piece, far bigger than the
+        # next (the toaster's feet: 1,691 points, a lump behind its body 244, taken as the second foot, Nov 30): split it
+        first, second = points[per_point == order[0]], points[per_point == order[1]]
+        apart = abs(float(np.median(second[:, 1]) - np.median(first[:, 1])))  # a pair's two sit at one height
+        if len(first) >= PAIR_BIGGER * len(second) or apart > float(np.ptp(first[:, 1])):
             order = order[:1]
     if expected and len(order) < expected and (region in PAIRS or expected == 2) and order:
-        middle = (vertices.min(0)[0] + vertices.max(0)[0]) / 2  # one piece for a pair: her left and her right
-        whole = per_point == order[0]
+        whole = per_point == order[0]  # one piece for a pair: her left and her right, at the piece's own middle (the
+        x = points[whole][:, 0]        # model's middle is off to one side when it holds something: the toaster)
+        middle = (x.min() + x.max()) / 2
         for n, side in enumerate((points[:, 0] >= middle, points[:, 0] < middle)):
             label[whole & side] = n
         return label, 2
