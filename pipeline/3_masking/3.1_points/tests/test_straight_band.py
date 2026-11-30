@@ -53,3 +53,15 @@ class WhereWords(unittest.TestCase):  # the toaster's toast on its head, in its 
         label, count = cp.split(points, vertices, expected=1, prefer="high")
         self.assertEqual(count, 1)
         self.assertGreater(points[label == 0][:, 1].mean(), 1.7)
+
+
+class Pair(unittest.TestCase):
+    def test_touching_feet_are_split_not_a_lump_taken(self):  # the toaster's boots (Nov 30)
+        rng = np.random.default_rng(0)
+        feet = rng.random((600, 3)) * [0.6, 0.2, 0.3] + [-0.3, 0, 0]  # one piece across the middle
+        lump = rng.random((200, 3)) * 0.2 + [0.2, 0.6, -0.4]
+        points = np.concatenate([feet, lump])
+        vertices = np.array([[-1, 0, -1], [1, 2, 1.0]])
+        label, count = cp.split(points, vertices, expected=2, region="feet")
+        self.assertEqual(count, 2)
+        self.assertTrue((label[600:] == -1).all())  # the lump is left out
