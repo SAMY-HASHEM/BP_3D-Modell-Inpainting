@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T15:02:52 from the folders and pipeline/scenario.json (commit a53517e 2026-11-30 Part search: a pair's first piece is split at its own middle when the next piece is far smaller or at).
+Built 2026-11-30T19:04:55 from the folders and pipeline/scenario.json (commit 845d18d 2026-11-30 Masking: a thing on the head masks at most 70 % of it; room above only when at most 35 % is masked).
 
 ```mermaid
 flowchart TD

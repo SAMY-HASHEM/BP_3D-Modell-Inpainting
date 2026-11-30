@@ -90,3 +90,11 @@ class OffCentre(unittest.TestCase):
         self.assertEqual(count, 2)
         self.assertTrue((label[1700:] == -1).all())
         self.assertGreater(min((label == 0).sum(), (label == 1).sum()), 500)  # both feet about half
+
+
+class Clearer(unittest.TestCase):
+    def test_tie_is_said_clearly(self):  # Furia's tie was found on her belt (Nov 30)
+        self.assertEqual(cp.clearer("tie"), "necktie")
+        self.assertEqual(cp.clearer("the red tie"), "the red necktie")
+        self.assertEqual(cp.clearer("bow tie"), "bow tie")
+        self.assertEqual(cp.clearer("necktie"), "necktie")
