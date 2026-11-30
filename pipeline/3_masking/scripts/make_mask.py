@@ -47,7 +47,39 @@ HEAD_ROOM = 0.15  # share of TRELLIS.2's cube kept free above the model for a ha
                   # in the mask, room emptied the head: now only its top is masked)
 
 
-def top_of_head(folder, report=print):
+def bottom_of_new(folder, model, words, report=print):
+    """How far down (glTF y) the new thing reaches on the expected photo (2.2c's, from its main view), or None: the
+    part finder looks for it there, and the photo's rows are turned into heights through the model's own photo from
+    the same camera. A knight helmet comes down over the brow, a hat does not (Furia's helmet stayed a cap on top with
+    only the head's top 20 % in the mask, Nov 30)."""
+    try:
+        from PIL import Image
+        photos = read_json(os.path.join(folder, "photos.json"))
+        view = photos["views"][0]
+        after = Image.open(os.path.join(folder, view["after"])).convert("RGB")
+        from find_part import finder, pick_device
+        f = finder(pick_device(False))
+        try:
+            mask, _ = f.find(after, words, [])
+        finally:
+            del f
+        if mask is None or not mask.any():
+            return None
+        from views12 import photograph
+        import cube_area
+        _, maps = photograph(model, [tuple(view["view"])], after.width)
+        vertices = cube_area.load(model)[0]
+        rows = maps[0](vertices)[:, 1]
+        a, b = np.polyfit(rows, vertices[:, 1], 1)  # an orthographic camera: height is a straight line of the row
+        bottom = float(a * np.flatnonzero(mask.any(1)).max() + b)
+        report(f"3.1 the {words} reaches down to {bottom:.2f} on the expected photo")
+        return bottom
+    except Exception as e:  # noqa: BLE001 (the head's top TOP then)
+        report(f"3.1 how far down the new thing reaches: not measured ({type(e).__name__})")
+        return None
+
+
+def top_of_head(folder, report=print, bottom=None):
     """For something put on the head: the part's points cut to the head's top TOP, so the face is not in the mask (on
     Furia the head is the whole upper block: the bowler hat smeared its eyes and mouth, Nov 29). The top of the head
     stays in the mask (with only empty space VoxHammer makes nothing)."""
@@ -58,7 +90,10 @@ def top_of_head(folder, report=print):
     if len(points) < 10:
         return
     low, high = points[:, 1].min(), points[:, 1].max()
-    keep = points[:, 1] >= high - TOP * (high - low)
+    cut = high - TOP * (high - low)
+    if bottom is not None and low < bottom < cut:  # it comes further down on the expected photo: so far
+        cut = bottom
+    keep = points[:, 1] >= cut
     np.save(path, points[keep])
     pieces = os.path.join(folder, "part_piece.npy")
     if os.path.isfile(pieces):
@@ -67,7 +102,7 @@ def top_of_head(folder, report=print):
             np.save(pieces, piece[keep])
     # the cube too: from the cut up (its empty space in front of the face let VoxHammer paint a black band across
     # Furia's face under the top hat, Nov 29)
-    cut = float(high - TOP * (high - low))
+    cut = float(cut)
     points_path = os.path.join(folder, "points.json")
     result = read_json(points_path) if os.path.isfile(points_path) else None
     for one in (result or {}).get("points", []):
@@ -80,7 +115,8 @@ def top_of_head(folder, report=print):
         box["limit"] = {"axis": 1, "low": cut}  # the mask judge's corrections stay above it
     if result:
         write_json(points_path, result)
-    report(f"3.1 a thing put on the head: only the head's top {int(TOP * 100)} % in the mask, the face stays")
+    report(f"3.1 a thing put on the head: only the head above {cut:.2f} in the mask "
+           f"({int(round(100 * (high - cut) / max(high - low, 1e-9)))} % of it)")
 
 
 BACK_WORDS = {"back", "backpack", "spine"}  # a thing put on these goes behind the body: a cape, a backpack
@@ -151,7 +187,7 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         # around it: with only the empty space VoxHammer made nothing (1 new voxel for boots, Nov 26 night): the body's
         # surface there has to be made new as well, as the booted foot
         if judged.get("kind") == "add" and centre_point.region_of(judged.get("find") or request["part"]) == "head":
-            top_of_head(folder, report)
+            top_of_head(folder, report, bottom_of_new(folder, model, judged.get("new") or request["change"], report))
             centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # free space above the head for the hat
         if judged.get("kind") == "add" and BACK_WORDS & set(re.findall(r"[a-z]+", (judged.get("find") or request["part"]).lower())):
             back_half(folder, report, neck_height(project) if project else None)
