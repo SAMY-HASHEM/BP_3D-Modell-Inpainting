@@ -136,7 +136,19 @@ def find_in_photos(pictures, words, figures=None, report=print):
     return masks, notes
 
 
-def split(points, vertices, expected=None, region=None):
+def where_words(words):
+    """"high" when the words put the part on the head or on top ("the slice of toast on its head"), "low" on the feet or
+    the floor, else None: which of several found pieces is meant (the toaster has toast on its head, in its hand and on
+    the floor; the biggest, in the hand, was taken for the one on its head, Nov 30)."""
+    m = re.search(r"\b(?:on|in|at|under|around)\s+(?:its|his|her|their|the)\s+(.*)", words.lower())
+    if not m:
+        return None
+    place = region_of(m.group(1)) or ("high" if re.search(r"\btop\b", m.group(1)) else
+                                       "low" if re.search(r"\b(floor|ground)\b", m.group(1)) else None)
+    return {"head": "high", "high": "high", "feet": "low", "low": "low"}.get(place)
+
+
+def split(points, vertices, expected=None, region=None, prefer=None):
     """The part's points as pieces (labels per point, -1 for specks and pieces beyond the expected number), biggest
     first. Feet that touch are one piece: when the prompt judge expects two of a left-right pair, it is split at the
     body's middle."""
@@ -152,6 +164,9 @@ def split(points, vertices, expected=None, region=None):
     per_point = np.where(ok, lab[tuple(np.clip(cells, 0, cube_area.GRID - 1).T)], 0)
     sizes = np.bincount(per_point, minlength=k + 1)[1:]
     order = [i + 1 for i in np.argsort(-sizes) if sizes[i] >= max(8, 0.1 * sizes.max())]
+    if prefer and len(order) > 1:  # the words say where: the highest (or lowest) piece first
+        height = {i: float(np.median(points[per_point == i][:, 1])) for i in order}
+        order.sort(key=lambda i: -height[i] if prefer == "high" else height[i])
     if expected and len(order) < expected and (region in PAIRS or expected == 2) and order:
         middle = (vertices.min(0)[0] + vertices.max(0)[0]) / 2  # one piece for a pair: her left and her right
         whole = per_point == order[0]
@@ -232,7 +247,10 @@ def find(model_path, words, out, project=None, expected=None, report=print):
     if side and len(points):  # "right hand": the skeleton (and a find on the photos) has both; keep her right one
         points = one_side(points, vertices, side)
         report(f"only her {side} side")
-    label, count = split(points, vertices, expected, section)
+    prefer = where_words(words)
+    label, count = split(points, vertices, expected, section, prefer)
+    if prefer and count:
+        report(f"3.1 the words say where: the {'highest' if prefer == 'high' else 'lowest'} piece first")
     result = {"words": words, "how": how, "found_in": seen, "of": len(masks), "region": section, "notes": notes,
               "expected": expected, "found_objects": count, "moved": False, "made": time.strftime("%Y-%m-%d %H:%M:%S")}
     objects, at_top = [], False

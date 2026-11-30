@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T10:06:16 from the folders and pipeline/scenario.json (commit c6c5296 2026-11-30 Masking: a thing put on the head masks down to where it reaches on the expected photo (at least the h).
+Built 2026-11-30T11:28:45 from the folders and pipeline/scenario.json (commit 31f7949 2026-11-30 Masking: the head's and the back's rules only for what the part itself is ("the slice of toast on its).
 
 ```mermaid
 flowchart TD

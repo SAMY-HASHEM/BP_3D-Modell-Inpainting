@@ -36,3 +36,20 @@ class Band(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhereWords(unittest.TestCase):  # the toaster's toast on its head, in its hand and on the floor (Nov 30)
+    def test_words(self):
+        self.assertEqual(cp.where_words("the slice of toast on its head"), "high")
+        self.assertEqual(cp.where_words("the toast on the floor"), "low")
+        self.assertIsNone(cp.where_words("feet"))
+
+    def test_the_highest_piece_first(self):
+        rng = np.random.default_rng(0)
+        hand = rng.random((400, 3)) * 0.2 + [0.6, 0.8, 0]  # the bigger piece, lower
+        head = rng.random((150, 3)) * 0.2 + [0, 1.8, 0]
+        points = np.concatenate([hand, head])
+        vertices = np.array([[-1, 0, -1], [1, 2, 1.0]])
+        label, count = cp.split(points, vertices, expected=1, prefer="high")
+        self.assertEqual(count, 1)
+        self.assertGreater(points[label == 0][:, 1].mean(), 1.7)
