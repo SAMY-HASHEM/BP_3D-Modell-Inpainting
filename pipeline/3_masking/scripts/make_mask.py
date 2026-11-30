@@ -133,12 +133,25 @@ BACK_WORDS = {"back", "backpack", "spine"}  # a thing put on these goes behind t
 
 
 def neck_height(project):
-    """The rig's neck joint height (glTF y), or None without a rig."""
+    """The neck joint's height (glTF y): the rig's, else the uploaded model's own skeleton's (a joint named "neck", in
+    its placed file: the Cyberpunk Robot has no rig.npz, its cape's cube ran the whole height and VoxHammer drew a
+    second head behind it, Dec 1); None without either."""
     try:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "3.4a_voxel_mask", "scripts"))
         import voxel_mask
         return float(voxel_mask.joints(project)["neck"][1])
-    except Exception:  # noqa: BLE001 (no rig: the whole height)
+    except Exception:  # noqa: BLE001 (no rig: the model's own skeleton)
+        pass
+    try:
+        import trimesh
+        base = os.path.join(_paths.PROJECT, "playground", "outputs", "inpainting", project, "base_3d")
+        skeleton = os.path.join(base, read_json(os.path.join(base, "ready.json")).get("skeleton") or "")
+        if not os.path.isfile(skeleton) or not skeleton.endswith(".glb"):
+            return None
+        scene = trimesh.load(skeleton, process=False)
+        necks = sorted(n for n in scene.graph.nodes if isinstance(n, str) and re.search(r"neck", n, re.I))
+        return float(scene.graph[necks[0]][0][1, 3]) if necks else None
+    except Exception:  # noqa: BLE001 (no skeleton: the whole height)
         return None
 
 
