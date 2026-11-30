@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T00:17:45 from the folders and pipeline/scenario.json (commit eeec502 2026-11-30 keep_outside: the original's faces taken away one voxel past the mask, new faces two voxels past it a).
+Built 2026-11-30T02:37:19 from the folders and pipeline/scenario.json (commit d050102 2026-11-30 Masking: a hat gets room 0.15 above the head by default (without it Furia's top hat was a flat block;).
 
 ```mermaid
 flowchart TD
