@@ -91,6 +91,11 @@ def photos(model_path, size=SIZE):
     return pictures, maps, TWELVE
 
 
+STRAIGHT = 3  # the vote of the photos straight from the front and from behind: the clearest ones (on Furia, white shirt
+# over white trousers, the photos from the sides and from above took the shirt for the trousers too and outvoted them:
+# the jeans' mask held the whole shirt, Nov 30)
+
+
 def find_in_photos(pictures, words, figures=None, report=print):
     """The part's mask in each photo (None where it is not seen, or where the whole figure was taken for it), and a
     note per photo. figures: per photo, where the model is (its silhouette). Frees the GPU afterwards."""
@@ -194,7 +199,8 @@ def find(model_path, words, out, project=None, expected=None, report=print):
         # missed it); a voxel needs two of them that see it, and half of those saying yes
         voting = [k for k, m in enumerate(masks) if m is not None]
         points, _, _ = voxel_mask_from_views(model_path, [masks[k] for k in voting], [views[k] for k in voting],
-                                             share=0.5, one_piece=False, least=2)
+                                             share=0.5, one_piece=False, least=2,
+                                             weights=[STRAIGHT if tuple(views[k]) in ((0, 0), (180, 0)) else 1 for k in voting])
         how = "found" if len(points) else "none"
     section = region_of(words)
     rig = os.path.join(_paths.PROJECT, "playground", "outputs", "inpainting", project or "", "base_3d", "rig.npz")
