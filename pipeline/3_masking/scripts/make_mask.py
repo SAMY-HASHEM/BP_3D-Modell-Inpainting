@@ -19,6 +19,7 @@ import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.
 import argparse
 import json
 import os
+import sys
 import re
 
 import numpy as np
@@ -85,7 +86,17 @@ def top_of_head(folder, report=print):
 BACK_WORDS = {"back", "backpack", "spine"}  # a thing put on these goes behind the body: a cape, a backpack
 
 
-def back_half(folder, report=print):
+def neck_height(project):
+    """The rig's neck joint height (glTF y), or None without a rig."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "3.4a_voxel_mask", "scripts"))
+        import voxel_mask
+        return float(voxel_mask.joints(project)["neck"][1])
+    except Exception:  # noqa: BLE001 (no rig: the whole height)
+        return None
+
+
+def back_half(folder, report=print, neck=None):
     """For something put on the back: the part's points and the cube only behind the body's middle (glTF: the front
     is +z), so the front stays out of the mask (Furia's cape: the cube went through the whole body, 44 % of the model
     was made again and the face and the shirt's front came out smeared dark red, Nov 30)."""
@@ -97,6 +108,8 @@ def back_half(folder, report=print):
         return
     middle = float((points[:, 2].min() + points[:, 2].max()) / 2)
     keep = points[:, 2] <= middle
+    if neck is not None:  # below the neck too: the back of the head stays (the cape's third try left it patchy, Nov 30)
+        keep &= points[:, 1] <= neck
     np.save(path, points[keep])
     pieces = os.path.join(folder, "part_piece.npy")
     if os.path.isfile(pieces):
@@ -112,10 +125,15 @@ def back_half(folder, report=print):
         back, front = box["centre"][2] - box["size"][2] / 2, box["centre"][2] + box["size"][2] / 2
         if back < middle < front:
             box["centre"][2], box["size"][2] = (back + middle) / 2, middle - back
-        box["limit"] = {"axis": 2, "high": middle}  # the mask judge's corrections stay behind it
+        box["limit"] = [{"axis": 2, "high": middle}]  # the mask judge's corrections stay behind it
+        bottom, top = box["centre"][1] - box["size"][1] / 2, box["centre"][1] + box["size"][1] / 2
+        if neck is not None and bottom < neck < top:
+            box["centre"][1], box["size"][1] = (bottom + neck) / 2, neck - bottom
+            box["limit"].append({"axis": 1, "high": neck})
     if result:
         write_json(points_path, result)
-    report("3.1 a thing put on the back: only the body's back half in the mask, the front stays")
+    report("3.1 a thing put on the back: only the body's back half in the mask, the front stays"
+           + (f", below the neck ({neck:.2f})" if neck is not None else ""))
 
 
 def run(folder, project=None, until=None, ai=True, report=print, settings=None):
@@ -136,7 +154,7 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
             top_of_head(folder, report)
             centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # free space above the head for the hat
         if judged.get("kind") == "add" and BACK_WORDS & set(re.findall(r"[a-z]+", (judged.get("find") or request["part"]).lower())):
-            back_half(folder, report)
+            back_half(folder, report, neck_height(project) if project else None)
         if settings:
             centre_point.move(folder, 0, mask=settings)
             result = read_json(points_path)

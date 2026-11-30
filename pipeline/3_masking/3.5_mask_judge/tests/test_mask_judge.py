@@ -56,6 +56,13 @@ class Limit(unittest.TestCase):
         self.assertAlmostEqual(kept["centre"][2] + kept["size"][2] / 2, 0.0)
         self.assertAlmostEqual(kept["centre"][2] - kept["size"][2] / 2, -0.6)
 
+    def test_two_limits(self):
+        box = {"centre": [0, 1, 0], "size": [2, 2, 2], "turn": [0, 0, 0],
+               "limit": [{"axis": 2, "high": 0.0}, {"axis": 1, "high": 1.5}]}
+        kept = mj.within_limit(box)
+        self.assertAlmostEqual(kept["centre"][2] + kept["size"][2] / 2, 0.0)
+        self.assertAlmostEqual(kept["centre"][1] + kept["size"][1] / 2, 1.5)
+
     def test_no_limit_no_change(self):
         box = {"centre": [0, 1, 0], "size": [1, 1, 1], "turn": [0, 0, 0]}
         self.assertIs(mj.within_limit(box), box)
