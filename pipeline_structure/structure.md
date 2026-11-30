@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T02:38:32 from the folders and pipeline/scenario.json (commit 5dc486a 2026-11-30 Masking: a thing put on the back (a cape, a backpack) masks only the body's back half).
+Built 2026-11-30T04:20:55 from the folders and pipeline/scenario.json (commit ff4590f 2026-11-30 Result judge: kept measured on every side with an expected photo, the lowest counts).
 
 ```mermaid
 flowchart TD

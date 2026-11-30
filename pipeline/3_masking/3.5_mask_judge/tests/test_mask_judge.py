@@ -46,5 +46,20 @@ class Grow(unittest.TestCase):
         self.assertTrue(cube_area.inside_box(np.array([[-0.49, -0.49, -0.49]]), cube_area.corners_of(grown)).all())
 
 
+
+class Limit(unittest.TestCase):
+    def test_a_cut_cube_does_not_grow_past_its_cut(self):  # Furia's cape cube grew to the front again (Nov 30)
+        box = {"centre": [0, 1, -0.3], "size": [2, 2, 0.6], "turn": [0, 0, 0], "limit": {"axis": 2, "high": 0.0}}
+        grown = mj.grow_side(box, np.array([0, 0, 1.0]), amount=0.66)
+        self.assertGreater(grown["centre"][2] + grown["size"][2] / 2, 0.3)
+        kept = mj.within_limit(grown)
+        self.assertAlmostEqual(kept["centre"][2] + kept["size"][2] / 2, 0.0)
+        self.assertAlmostEqual(kept["centre"][2] - kept["size"][2] / 2, -0.6)
+
+    def test_no_limit_no_change(self):
+        box = {"centre": [0, 1, 0], "size": [1, 1, 1], "turn": [0, 0, 0]}
+        self.assertIs(mj.within_limit(box), box)
+
+
 if __name__ == "__main__":
     unittest.main()
