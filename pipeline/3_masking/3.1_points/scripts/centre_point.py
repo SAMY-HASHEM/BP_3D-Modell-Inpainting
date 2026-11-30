@@ -91,9 +91,28 @@ def photos(model_path, size=SIZE):
     return pictures, maps, TWELVE
 
 
-STRAIGHT = 3  # the vote of the photos straight from the front and from behind: the clearest ones (on Furia, white shirt
-# over white trousers, the photos from the sides and from above took the shirt for the trousers too and outvoted them:
-# the jeans' mask held the whole shirt, Nov 30)
+def in_straight_band(points, masks, maps, views, report=print, margin=0.03):
+    """Only the points within the height the part has on the photos straight from the front and from behind (where
+    those found it): the photos from the sides and from above took Furia's white shirt for her white trousers too, so
+    the jeans' mask held the whole shirt (Nov 30); straight from the front the trousers end at the belt. margin: a
+    share of the photo's height."""
+    if not len(points):
+        return points
+    keep, used = np.zeros(len(points), bool), 0
+    for k, v in enumerate(views):
+        if tuple(v) not in ((0, 0), (180, 0)) or masks[k] is None:
+            continue
+        rows = np.flatnonzero(masks[k].any(1))
+        if not len(rows):
+            continue
+        size = masks[k].shape[0]
+        y = maps[k](points)[:, 1]
+        keep |= (y >= rows.min() - margin * size) & (y <= rows.max() + margin * size)
+        used += 1
+    if not used or keep.all():
+        return points
+    report(f"3.1 {int((~keep).sum())} of {len(points)} points outside the part's height on the straight photos: dropped")
+    return points[keep]
 
 
 def find_in_photos(pictures, words, figures=None, report=print):
@@ -199,8 +218,8 @@ def find(model_path, words, out, project=None, expected=None, report=print):
         # missed it); a voxel needs two of them that see it, and half of those saying yes
         voting = [k for k, m in enumerate(masks) if m is not None]
         points, _, _ = voxel_mask_from_views(model_path, [masks[k] for k in voting], [views[k] for k in voting],
-                                             share=0.5, one_piece=False, least=2,
-                                             weights=[STRAIGHT if tuple(views[k]) in ((0, 0), (180, 0)) else 1 for k in voting])
+                                             share=0.5, one_piece=False, least=2)
+        points = in_straight_band(points, masks, maps, views, report)
         how = "found" if len(points) else "none"
     section = region_of(words)
     rig = os.path.join(_paths.PROJECT, "playground", "outputs", "inpainting", project or "", "base_3d", "rig.npz")

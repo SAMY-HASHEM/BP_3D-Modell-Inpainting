@@ -75,8 +75,7 @@ def solid_mask(name, bones, room=0.02, grid=160):
     return pts[near & np.isin(main_bone, ids)]
 
 
-def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, near=2.5, one_piece=True, least=3,
-                          weights=None):
+def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, near=2.5, one_piece=True, least=3):
     """The mask VoxHammer uses, on its own grid: TRELLIS.2's 64^3 voxels around the model, placed exactly as
     inpaint.py places the model (Placement). Each view votes only for the voxels it can see (on the body's surface
     and in front of it, by the photo's depth): yes when the voxel falls on the outfit's 2D mask there. A voxel is in
@@ -84,8 +83,7 @@ def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, n
     is hidden, left out the bottom and the crotch: from the front they lie behind the thighs, Nov 25.) Then the
     inside is filled: a solid, the outfit and the body under it. Returns the voxel centres (model coordinates),
     their grid indices and the cube scale. one_piece: only the biggest piece (an outfit; False for a part that comes in
-    several, two boots); least: a voxel needs at least this many views that see it; weights: per view, how much its
-    vote counts (None: all the same)."""
+    several, two boots); least: a voxel needs at least this many views that see it."""
     from scipy import ndimage
     sys.path.insert(0, os.path.join(HERE, "..", "inpainting"))
     from inpaint import Placement, load_model
@@ -98,11 +96,9 @@ def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, n
     depths = photograph.depths
     voxel_px = size * 0.92 / grid  # about how wide a voxel is in these pictures
     voxel_depth = 2 * 0.92 / grid  # and how deep, in the photos' depth units
-    yes = np.zeros(len(model))
-    seen = np.zeros(len(model))
-    count = np.zeros(len(model), int)
-    weights = [1.0] * len(masks) if weights is None else list(weights)
-    for m, f, d, w in zip(masks, maps, depths, weights):
+    yes = np.zeros(len(model), int)
+    seen = np.zeros(len(model), int)
+    for m, f, d in zip(masks, maps, depths):
         m = ndimage.binary_dilation(m, iterations=max(1, int(voxel_px / 2)))
         q = f(model)
         xy = np.round(q[:, :2]).astype(int)
@@ -115,10 +111,9 @@ def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, n
         visible[ok] = np.abs(q[ok, 2] - dmin[xy[ok, 1], xy[ok, 0]]) <= near * voxel_depth
         hit = np.zeros(len(model), bool)
         hit[ok] = m[xy[ok, 1], xy[ok, 0]]
-        count += visible
-        seen += w * visible
-        yes += w * (visible & hit)
-    surface = (count >= least) & (yes >= share * np.maximum(seen, 1e-9))
+        seen += visible
+        yes += visible & hit
+    surface = (seen >= least) & (yes >= share * np.maximum(seen, 1))
     g = np.zeros((grid,) * 3, bool)
     g[tuple(idx[surface].T)] = True
     # close gaps in the outfit's surface (a voxel or two where too few views agreed left square holes of bare body
