@@ -119,6 +119,12 @@ def top_of_head(folder, report=print, bottom=None):
            f"({int(round(100 * (high - cut) / max(high - low, 1e-9)))} % of it)")
 
 
+def itself(words):
+    """What the part is, without where it is: "the slice of toast on its head" is toast, not the head (the head's rule
+    cut the toaster's toast to its top fifth, and no cupcake was made, Nov 30)."""
+    return re.split(r"\b(?:on|in|at|of the|under|over|behind|around)\s+(?:its|his|her|their|the)\b", words, maxsplit=1)[0]
+
+
 BACK_WORDS = {"back", "backpack", "spine"}  # a thing put on these goes behind the body: a cape, a backpack
 
 
@@ -186,10 +192,10 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         # something added onto the body (boots on the feet, a hat) keeps centre_point's mask too, the part AND the space
         # around it: with only the empty space VoxHammer made nothing (1 new voxel for boots, Nov 26 night): the body's
         # surface there has to be made new as well, as the booted foot
-        if judged.get("kind") == "add" and centre_point.region_of(judged.get("find") or request["part"]) == "head":
+        if judged.get("kind") == "add" and centre_point.region_of(itself(judged.get("find") or request["part"])) == "head":
             top_of_head(folder, report, bottom_of_new(folder, model, judged.get("new") or request["change"], report))
             centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # free space above the head for the hat
-        if judged.get("kind") == "add" and BACK_WORDS & set(re.findall(r"[a-z]+", (judged.get("find") or request["part"]).lower())):
+        if judged.get("kind") == "add" and BACK_WORDS & set(re.findall(r"[a-z]+", itself(judged.get("find") or request["part"]).lower())):
             back_half(folder, report, neck_height(project) if project else None)
         if settings:
             centre_point.move(folder, 0, mask=settings)

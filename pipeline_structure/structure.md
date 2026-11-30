@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T09:32:15 from the folders and pipeline/scenario.json (commit 8da4b29 2026-11-30 Part search: points outside the part's height on the photos straight from the front and from behind a).
+Built 2026-11-30T10:06:16 from the folders and pipeline/scenario.json (commit c6c5296 2026-11-30 Masking: a thing put on the head masks down to where it reaches on the expected photo (at least the h).
 
 ```mermaid
 flowchart TD
