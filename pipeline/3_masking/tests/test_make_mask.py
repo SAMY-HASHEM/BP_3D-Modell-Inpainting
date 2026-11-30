@@ -31,6 +31,13 @@ class TopOfHead(unittest.TestCase):
         make_mask.top_of_head(folder, lambda *a: None, bottom=2.0)
         self.assertLess(np.load(os.path.join(folder, "part_points.npy"))[:, 1].min(), 2.05)
 
+    def test_never_the_whole_head(self):  # the mushroom's wizard hat read down to its chin (Nov 30)
+        folder = tempfile.mkdtemp()
+        np.save(os.path.join(folder, "part_points.npy"), np.random.default_rng(0).random((1000, 3)) * [1, 2, 1] + [0, 1, 0])
+        share = make_mask.top_of_head(folder, lambda *a: None, bottom=1.0)
+        self.assertLessEqual(share, make_mask.REACH + 0.01)
+        self.assertGreater(np.load(os.path.join(folder, "part_points.npy"))[:, 1].min(), 1.5)
+
     def test_the_cube_starts_at_the_cut(self):  # its empty space in front of the face is out too
         import json
         folder = tempfile.mkdtemp()

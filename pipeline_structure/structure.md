@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T14:32:26 from the folders and pipeline/scenario.json (commit f16568e 2026-11-30 Part search: feet are the lowest pieces and the head the highest when several are found).
+Built 2026-11-30T15:02:52 from the folders and pipeline/scenario.json (commit a53517e 2026-11-30 Part search: a pair's first piece is split at its own middle when the next piece is far smaller or at).
 
 ```mermaid
 flowchart TD
