@@ -65,3 +65,15 @@ class Pair(unittest.TestCase):
         label, count = cp.split(points, vertices, expected=2, region="feet")
         self.assertEqual(count, 2)
         self.assertTrue((label[600:] == -1).all())  # the lump is left out
+
+
+class FeetLowest(unittest.TestCase):
+    def test_a_bigger_lump_above_does_not_win(self):  # the toaster's boots, second try (Nov 30)
+        rng = np.random.default_rng(1)
+        feet = rng.random((300, 3)) * [0.6, 0.2, 0.3] + [-0.3, 0, 0]
+        lump = rng.random((500, 3)) * 0.2 + [0.3, 0.6, -0.4]  # more voxels, higher
+        points = np.concatenate([feet, lump])
+        vertices = np.array([[-1, 0, -1], [1, 2, 1.0]])
+        label, count = cp.split(points, vertices, expected=2, region="feet", prefer="low")
+        self.assertEqual(count, 2)
+        self.assertTrue((label[300:] == -1).all())
