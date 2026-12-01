@@ -1,0 +1,547 @@
+// The Inpainting page's work in the Studio (moved from web/inpainting.html, Dec 1): the projects, the chat, the edit of a
+// part (the request, the AI's points and cubes, Make it) and the live 3D view. The window itself is studio.js.
+// Every address is relative to the server's root (index.html's <base href="../">).
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+
+const $ = s => document.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k.startsWith("on") ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v);
+  for (const k of kids) e.append(k); return e; };
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+
+$("#devbtn").onclick = () => window.open("structure", "_blank");  // the pipeline map (pipeline_structure/), in its own tab
+
+// ---- the 3D environment
+const view = $("#view");
+let renderer;  // without WebGL (an old browser, a remote desktop) the 3D says so and everything else still works
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+} catch (e) {
+  const canvas = document.createElement("canvas");
+  renderer = { domElement: canvas, setSize() {}, setPixelRatio() {}, setAnimationLoop() {}, render() {} };
+  setTimeout(() => { $("#empty").innerHTML = "This browser cannot show 3D (no WebGL).<br>The rest of the Studio works."; }, 0);
+}
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1d21);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
+camera.position.set(0, 1, 4);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x2a2015, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(2, 4, 3); scene.add(sun);
+const grid = new THREE.GridHelper(10, 40, 0x3d434b, 0x272b31); scene.add(grid);
+const parts = new THREE.Group(); scene.add(parts);
+const loader = new GLTFLoader();
+const loaded = {};  // part id -> {url, object, home: its own position, on}
+let sideBySide = true, chosenLayout = false;  // with a base body the parts start assembled on it
+
+function resize() {  // the node's own size (not the floor's zoom of it): the 3D stays sharp when the floor zooms
+  const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view);
+renderer.setAnimationLoop(() => { controls.update(); if (bonesOn) followBones(); renderer.render(scene, camera); });
+
+function arrange() {  // side by side (each part on the floor, in order) or each where it was made
+  let x = 0; const ids = Object.keys(loaded).sort();
+  for (const id of ids) { const o = loaded[id].object; o.visible = loaded[id].on; o.position.copy(loaded[id].home); }
+  for (const id of ids) { const o = loaded[id].object; o.scale.setScalar(1); o.quaternion.identity(); }
+  if (sideBySide) {
+    for (const id of ids) { const o = loaded[id].object; if (!o.visible) continue;
+      const box = boxOf(o), size = box.getSize(new THREE.Vector3());
+      o.position.x += x - box.min.x; o.position.y -= box.min.y; o.position.z -= (box.min.z + box.max.z) / 2; x += size.x + 0.15; }
+    parts.position.x = -x / 2;
+  } else {  // Assembled: every layer where its place.json says, on the A-pose model (all pictures share its frame)
+    parts.position.x = 0;
+    const ref = loaded["00_apose"] || loaded["01_base_body"];
+    if (ref) {
+      const bb = boxOf(ref.object);
+      const H = bb.max.y - bb.min.y, C = bb.getCenter(new THREE.Vector3());
+      for (const id of ids) { const p = loaded[id], o = p.object; if (p === ref || !p.place || p.place.whole) continue;
+        const box = boxOf(o), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        const k = p.place.h * H / Math.max(size.y, 1e-6); o.scale.setScalar(k);
+        o.position.x += C.x + p.place.cx * H - c.x * k; o.position.y += C.y - p.place.cy * H - c.y * k; o.position.z += C.z - c.z * k;
+        // depth: its front lined up with the A-pose's front at the same height (the box centre is pulled back by
+        // capes and wings: demon's mannequin stood behind her, Nov 24)
+        const nb = boxOf(o), y0 = nb.min.y + 0.4 * (nb.max.y - nb.min.y), y1 = nb.min.y + 0.6 * (nb.max.y - nb.min.y);
+        const mine = frontDepth(o, y0, y1), theirs = frontDepth(ref.object, y0, y1);
+        if (mine !== null && theirs !== null) o.position.z += theirs - mine; }
+    }
+  }
+  if (!sideBySide) for (const id of ids) { const p = loaded[id]; if (!p.manual) continue;  // moved by hand: exactly there
+    p.object.position.fromArray(p.manual.position); p.object.quaternion.fromArray(p.manual.quaternion); p.object.scale.fromArray(p.manual.scale); }
+  $("#empty").style.display = ids.length ? "none" : "";
+  if (bonesOn) bones();
+}
+function frontDepth(object, lo, hi) {  // how far forward (+z: glTF faces +z) the surface reaches between heights lo and hi
+  const zs = [], v = new THREE.Vector3();
+  object.updateMatrixWorld(true);
+  object.traverse(m => { if (!m.isMesh) return; const pos = m.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 30000));
+    for (let i = 0; i < pos.count; i += step) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (v.y >= lo && v.y <= hi) zs.push(v.z); } });
+  if (!zs.length) return null;
+  zs.sort((a, b) => a - b); return zs[Math.floor(zs.length * 0.9)];
+}
+function boxOf(object) {  // the box of what is drawn: a model with its own skeleton measured through its bones (the
+  // quick box of a skinned mesh is its unskinned bind pose: Cyberpunk Robot came out far too big or small, Nov 29)
+  let skinned = false;
+  object.updateMatrixWorld(true);
+  object.traverse(m => { if (m.isSkinnedMesh) { skinned = true; m.skeleton.update(); } });
+  return new THREE.Box3().setFromObject(object, skinned);
+}
+function fit() {
+  const box = boxOf(parts); if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+  const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9;
+  controls.target.copy(c); camera.position.set(c.x, c.y + r * 0.25, c.z + d); camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
+}
+$("#fit").onclick = fit;
+$("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; $("#layout").textContent = sideBySide ? "Side by side" : "Assembled"; arrange(); fit(); };
+
+let shown = 0;  // which project the 3D view shows: goes up at every switch, so a load still under way for the old project is thrown away
+function clear3d() {  // the 3D view empty: every model, the skeleton, the move tool, one by one
+  shown++;
+  if (typeof dropEdit === "function" && typeof EDIT !== "undefined") dropEdit();
+  if (typeof gizmo !== "undefined") gizmo.detach(); selected = null; $("#modes").classList.remove("show");
+  for (const id in loaded) { const o = loaded[id].object; parts.remove(o);
+    o.traverse(m => { if (m.isMesh) { m.geometry?.dispose(); for (const mat of [].concat(m.material)) { for (const k in mat) mat[k]?.isTexture && mat[k].dispose(); mat.dispose?.(); } } });
+    delete loaded[id]; }
+  parts.clear();
+  for (const b of boneViews.splice(0)) { scene.remove(b.helper); for (const s of b.balls) scene.remove(s); }
+  oneAt = null; $("#onebyone").classList.remove("show"); $("#one").classList.remove("on");
+  legend(); arrange(); seen = -1; lastKey = "";
+}
+function show3d(part, epoch = shown) {  // a part's model: loaded once per new file (its address has the file's time)
+  if (epoch !== shown) return;
+  const url = part.files.model, have = loaded[part.id];
+  if (!url) { if (have) { parts.remove(have.object); delete loaded[part.id]; arrange(); } return; }
+  if (have && have.url === url) { if (JSON.stringify(have.place) !== JSON.stringify(part.place)) { have.place = part.place; arrange(); } return; }
+  loader.load(url, g => {
+    if (epoch !== shown || loaded[part.id] !== have) return;  // another project by now, or a newer file came first
+    if (have) parts.remove(have.object);
+    loaded[part.id] = { url, object: g.scene, home: g.scene.position.clone(), on: have ? have.on : true, name: part.name,
+                        place: part.place, manual: part.manual || null, opacity: have ? have.opacity : 1 };
+    if (have && have.opacity < 1) opacity(loaded[part.id], have.opacity);
+    parts.add(g.scene);
+    if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; }
+    arrange(); legend(); if (!have) fit();
+  }, undefined, e => console.warn("could not load", url, e));
+}
+function opacity(p, v) {  // see-through: 1 = solid
+  p.opacity = v;
+  p.object.traverse(m => { if (!m.isMesh) return; for (const mat of [].concat(m.material)) {
+    mat.transparent = v < 1; mat.opacity = v; mat.depthWrite = v >= 1; mat.needsUpdate = true; } });
+}
+function legend() {
+  const el = $("#legend"); el.replaceChildren();
+  for (const id of Object.keys(loaded).sort()) { const p = loaded[id];
+    const slider = h("input", { type: "range", min: "0.1", max: "1", step: "0.05", title: "See-through", "aria-label": "See-through " + p.name });
+    slider.value = p.opacity ?? 1; slider.oninput = () => opacity(p, +slider.value);
+    el.append(h("span", { class: "layer" + (p.on ? "" : " off") + (selected === id ? " sel" : "") },
+      h("span", { class: "lname", title: "Show or hide", onclick: () => { p.on = !p.on; arrange(); legend(); } }, `${id.slice(0, 2)} ${p.name}`),
+      slider,
+      h("button", { type: "button", title: "Move, turn or scale it by hand", onclick: () => select(id) }, "Move"))); }
+}
+// ---- one part at a time: ◀ ▶ go through them, the others hidden
+let oneAt = null;
+function showOne(step) {
+  const ids = Object.keys(loaded).sort(); if (!ids.length) return;
+  let i = Math.max(0, ids.indexOf(oneAt)); i = (i + step + ids.length) % ids.length; oneAt = ids[i];
+  for (const id of ids) loaded[id].on = id === oneAt;
+  $("#partname").textContent = `${oneAt.slice(0, 2)} ${loaded[oneAt].name}  (${i + 1}/${ids.length})`;
+  arrange(); legend(); fit();
+}
+$("#one").onclick = () => { const on = !$("#onebyone").classList.contains("show");
+  $("#onebyone").classList.toggle("show", on); $("#one").classList.toggle("on", on);
+  if (on) { oneAt = oneAt || Object.keys(loaded).sort()[0]; showOne(0); }
+  else { for (const id in loaded) loaded[id].on = true; oneAt = null; arrange(); legend(); fit(); } };
+$("#prevpart").onclick = () => showOne(-1);
+$("#nextpart").onclick = () => showOne(1);
+// ---- the skeleton of a rigged part: its bones as lines and a ball at every joint, drawn through the body
+let bonesOn = false; const boneViews = [];
+const ball = new THREE.SphereGeometry(1, 12, 8);
+const ballMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
+function bones() {
+  for (const b of boneViews.splice(0)) { scene.remove(b.helper); for (const s of b.balls) scene.remove(s); }
+  if (!bonesOn) return;
+  for (const id in loaded) { const p = loaded[id]; if (!p.on) continue;
+    const list = []; p.object.traverse(o => { if (o.isBone) list.push(o); });
+    if (!list.length) continue;
+    const helper = new THREE.SkeletonHelper(p.object); helper.material.depthTest = false; helper.material.linewidth = 2; helper.renderOrder = 10; scene.add(helper);
+    const size = boxOf(p.object).getSize(new THREE.Vector3()).y || 1;
+    const balls = list.map(bone => { const s = new THREE.Mesh(ball, ballMat); s.scale.setScalar(size * 0.008); s.renderOrder = 11; s.userData.bone = bone; scene.add(s); return s; });
+    boneViews.push({ helper, balls }); }
+}
+function followBones() { const v = new THREE.Vector3(); for (const b of boneViews) for (const s of b.balls) s.position.copy(s.userData.bone.getWorldPosition(v)); }
+$("#bones").onclick = () => { bonesOn = !bonesOn; $("#bones").classList.toggle("on", bonesOn);
+  for (const id in loaded) opacity(loaded[id], bonesOn ? Math.min(loaded[id].opacity ?? 1, 0.45) : 1);
+  bones(); legend();
+  if (bonesOn && !boneViews.length) alert("No part here has a skeleton yet."); };
+
+// ---- moving a layer by hand (saved as its manual.json; Reset goes back to the automatic place)
+const gizmo = new TransformControls(camera, renderer.domElement);
+scene.add(gizmo.getHelper ? gizmo.getHelper() : gizmo);
+gizmo.addEventListener("dragging-changed", e => { controls.enabled = !e.value; if (!e.value) saveHand(); });
+let selected = null;
+function select(id) {
+  selected = id && loaded[id] ? id : null;
+  if (selected) { if (sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; arrange(); }
+                  gizmo.attach(loaded[selected].object); } else gizmo.detach();
+  $("#modes").classList.toggle("show", !!selected); legend();
+}
+for (const b of document.querySelectorAll("#modes [data-mode]")) b.onclick = () => {
+  gizmo.setMode(b.dataset.mode); for (const o of document.querySelectorAll("#modes [data-mode]")) o.classList.toggle("on", o === b); };
+addEventListener("keydown", e => { if (!selected || e.target.closest?.("textarea,input")) return;
+  const k = { w: "translate", e: "rotate", r: "scale" }[e.key.toLowerCase()]; if (k) document.querySelector(`#modes [data-mode=${k}]`).click();
+  if (e.key === "Escape") select(null); });
+$("#done").onclick = () => select(null);
+$("#reset").onclick = async () => { if (!selected) return; const p = loaded[selected]; p.manual = null;
+  try { await api("api/place", { project: current, id: selected, manual: null }); } catch (e) { alert(e.message); }
+  arrange(); gizmo.attach(p.object); };
+async function saveHand() {
+  if (!selected) return; const o = loaded[selected].object;
+  const manual = { position: o.position.toArray(), quaternion: o.quaternion.toArray(), scale: o.scale.toArray() };
+  loaded[selected].manual = manual;
+  try { await api("api/place", { project: current, id: selected, manual }); } catch (e) { alert(e.message); }
+}
+function syncChecks() {}
+
+// ---- the Inpainting page half: a chat, one step at a time
+let current = null, seen = -1, lastKey = "";
+const LABEL = { make_pictures: "Make it", remake_pictures: "Make it again", make_3d: "Good, make it 3D", skip: "Skip this part", replan: "Plan the parts again", restart: "Start again from step 1" };
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await r.json(); if (!r.ok) throw new Error(data.error || r.statusText); return data;
+}
+function rich(text) {  // **bold** and line breaks, nothing else
+  const out = h("div"); text.split(/(\*\*[^*]+\*\*)/).forEach(t => out.append(t.startsWith("**") && t.endsWith("**") ? h("b", {}, t.slice(2, -2)) : t));
+  return out;
+}
+function pic(url, caption) {
+  const img = h("img", { src: url, alt: caption, loading: "eager" });
+  const wide = () => { if (img.naturalWidth > 1.4 * img.naturalHeight) { img.parentElement?.classList.add("wide"); img.parentElement?.parentElement?.classList.add("haswide"); } };
+  img.addEventListener("load", wide); requestAnimationFrame(() => img.complete && wide());
+  img.onclick = () => { $("#zoom img").src = url; $("#zoom").style.display = "flex"; };
+  const cap = h("figcaption", {}, caption);
+  if (/^#\d+$/.test(caption)) {  // #N: click to name this picture in your message
+    cap.classList.add("tag"); cap.title = "Click to name this picture in your message";
+    cap.onclick = () => { const box = $("#input"); box.value = (box.value ? box.value.replace(/\s*$/, " ") : "") + caption + " "; box.focus(); };
+  }
+  return h("figure", {}, img, cap);
+}
+$("#zoom").onclick = () => $("#zoom").style.display = "none";
+function promptEditor(part) {
+  const saved = h("span", { class: "saved" }, "saved");
+  const box = h("textarea", { "aria-label": "Prompt", "data-id": part.id }); box.value = part.prompt || "";
+  box.addEventListener("change", async () => {
+    try { await api("api/part", { project: current, id: part.id, field: "prompt", value: box.value });
+          saved.className = "saved show"; setTimeout(() => saved.className = "saved", 1500); }
+    catch (e) { saved.textContent = e.message; saved.className = "saved show error"; }
+  });
+  return h("details", { class: "prompt", open: "" }, h("summary", {}, "The prompt ", saved), box);
+}
+function message(m, st, last) {
+  const el = h("div", { class: "msg " + m.who + (m.kind === "working" ? " working" : "") });
+  el.append(h("div", { class: "who" }, m.who === "you" ? "You" + (m.time ? " · " + m.time : "") : "Inpainting"), rich(m.text));
+  if (m.kind === "working" && !(st.waiting || []).some(r => r.part === m.part)) el.classList.add("done");
+  if (!st.parts[m.part] && m.part !== "_plan" && m.kind === "step") return el;
+  if ((m.image === "source" || m.image === "sources") && (st.source_urls || []).length)
+    el.append(h("div", { class: "pics" }, ...st.source_urls.map((u, i) => u ? pic(u, `#${i + 1}`) : null).filter(Boolean)));
+  if (m.sources && (st.source_urls || []).length)
+    el.append(h("div", { class: m.views ? "pics row3" : "pics" }, ...m.sources.filter(i => st.source_urls[i]).map((i, k) => pic(st.source_urls[i], `#${i + 1}` + (m.views ? " · " + m.views[k] : "")))));
+  if (m.images) el.append(h("div", { class: "pics" }, ...m.images.map((u, i) => pic(u, (m.sources ? ["grey", "back", "back, grey"] : ["coloured", "grey", "back", "back, grey"])[i] || ""))));
+  const part = m.part && st.parts[m.part];
+  if (m.kind === "step" && part && last) el.append(promptEditor(part));
+  if (m.buttons && (part || m.part === "_plan")) {
+    const live = last && !(st.waiting || []).some(r => r.part === m.part);
+    el.append(h("div", { class: "buttons" }, ...m.buttons.map((b, i) => {
+      const btn = h("button", { class: i === 0 ? "main" : "", type: "button" }, LABEL[b] || b);
+      btn.disabled = !live;
+      btn.onclick = async () => { btn.disabled = true; try { await api("api/say", { project: current, action: b, part: m.part }); refresh(); } catch (e) { alert(e.message); } };
+      return btn; })));
+  }
+  return el;
+}
+function drawChat(st) {
+  const box = $("#messages"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const lastWithButtons = [...st.messages].reverse().find(m => m.buttons);
+  box.replaceChildren(...st.messages.map(m => message(m, st, m === lastWithButtons)));
+  if (st.thinking) box.append(h("div", { class: "msg inpainting working" }, h("div", { class: "who" }, "Inpainting"), "typing…"));
+  // while a picture or a model is made the chat waits: the chat model and the picture model never share the GPU
+  const busy = (st.waiting || []).some(w => ["edit", "make_pictures", "remake_pictures", "make_3d", "plan"].includes(w.do));
+  for (const el of [$("#input"), $("#send"), $("#attach")]) el.disabled = busy;
+  $("#composer").classList.toggle("busy", busy);
+  $("#input").placeholder = busy ? "Making a picture… the chat waits until it is done."
+                                 : "Write to the Inpainting page…  (Enter sends, Shift+Enter a new line; click a #number to name a picture)";
+  if (atEnd || st.messages.length > seen) box.scrollTop = box.scrollHeight;
+  if (seen >= 0 && st.messages.length > seen && $("#node-edit [data-pane=chat]").hidden) {
+    const badge = $("#chatbadge"); badge.textContent = String((+badge.textContent || 0) + st.messages.length - seen); badge.hidden = false; }
+  seen = st.messages.length;
+}
+let attached = [];  // pictures waiting to be sent with the next message
+const PICTURE = /\.(png|jpe?g|webp)$/i;
+function attach(files) {
+  const ok = [...files].filter(f => PICTURE.test(f.name) || /^image\/(png|jpeg|webp)$/.test(f.type));
+  for (const f of ok) attached.push(f.name && PICTURE.test(f.name) ? f : new File([f], `pasted_${Date.now()}.${f.type.split("/")[1].replace("jpeg", "jpg")}`, { type: f.type }));
+  if (ok.length < files.length) alert("Only pictures: png, jpg or webp.");
+  drawAttached(); $("#input").focus();
+  if (attached.length) window.studio?.board(URL.createObjectURL(attached[attached.length - 1]));
+}
+function drawAttached() {
+  $("#attached").replaceChildren(...attached.map((f, i) => {
+    const fig = h("figure", {}, h("img", { src: URL.createObjectURL(f), alt: f.name }));
+    fig.append(h("button", { class: "x", type: "button", title: "Remove", onclick: () => { attached.splice(i, 1); drawAttached(); } }, "✕"));
+    return fig; }));
+}
+$("#attach").onclick = () => $("#files").click();
+$("#files").onchange = () => { attach($("#files").files); $("#files").value = ""; };
+const panel = $("#node-input"); let depth = 0;
+panel.addEventListener("dragenter", e => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); depth++; panel.classList.add("drop"); } });
+panel.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
+panel.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; panel.classList.remove("drop"); } });
+panel.addEventListener("drop", e => { e.preventDefault(); depth = 0; panel.classList.remove("drop"); attach(e.dataTransfer.files); });
+document.addEventListener("paste", e => {  // anywhere on the page, not only in the text box
+  if ($("#newbox").open || $("#modelbox").open || $("#choosebox").open) return;
+  const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); attach(f); } });
+$("#composer").addEventListener("submit", async e => {
+  e.preventDefault(); const t = $("#input").value.trim(); if ((!t && !attached.length) || !current) return;
+  $("#send").disabled = true;
+  try {
+    const files = await Promise.all(attached.map(async f => ({ name: f.name, data: await readAs(f) })));
+    await api("api/say", { project: current, text: t, files });
+    $("#input").value = ""; attached = []; drawAttached(); refresh();
+  } catch (err) { alert(err.message); }
+  $("#send").disabled = false;
+});
+$("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#composer").requestSubmit(); } });
+async function refresh() {
+  if (!current) return;
+  try {
+    const asked = current, epoch = shown;
+    const st = await api("api/chat?name=" + encodeURIComponent(asked));
+    if (asked !== current || epoch !== shown) return;  // the project was switched while this answer was on its way
+    const key = JSON.stringify([st.messages.length, st.waiting, st.thinking, Object.values(st.parts).map(p => p.files)]);
+    const typing = document.activeElement?.closest?.(".prompt");
+    if (key !== lastKey && !typing) { drawChat(st); lastKey = key; }
+    for (const part of Object.values(st.parts)) show3d(part, epoch);
+    drawEditPanel(st);
+    const made = Object.values(st.parts).filter(p => p.status === "made").length;
+    $("#status").textContent = `${made} of ${Object.keys(st.parts).length} parts in 3D`; $("#status").className = "muted";
+  } catch (e) { $("#status").textContent = e.message; $("#status").className = "error"; }
+}
+// ---- edit a part (the scenario after the meeting point): the prompt and its judge, the points and their cubes (one
+// per object: two boots, two cubes), the user moves them, Make it; the masking environment's judge then corrects them
+const EDIT = { id: null, key: "", group: null, cubes: [], host: null, active: 0, other: null, pointing: false };
+const boxMat = new THREE.MeshBasicMaterial({ color: 0x6fa8dc, transparent: true, opacity: 0.14, depthWrite: false });
+const boxMatOn = new THREE.MeshBasicMaterial({ color: 0x8cb8cf, transparent: true, opacity: 0.24, depthWrite: false });
+const boxEdge = new THREE.LineBasicMaterial({ color: 0x8cb8cf, transparent: true, opacity: 0.95 });
+const pointMat = new THREE.MeshBasicMaterial({ color: 0xf5d250, depthTest: false, transparent: true });
+const R2D = 180 / Math.PI;
+let edits = [], epPicture = null, lastState = null, opened = null;
+function hostOf(edit) { return loaded[String(edit.model || "").startsWith("edits/") ? "02_character" : "01_base_body"] || null; }
+function dropEdit() {
+  if (gizmo.object && EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach();
+  if (EDIT.group) { EDIT.group.parent?.remove(EDIT.group); EDIT.group.traverse(m => m.geometry?.dispose()); }
+  Object.assign(EDIT, { id: null, key: "", group: null, cubes: [], host: null });
+  pointing(false); cubeButtons();
+}
+function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-through), in the edited model's coordinates
+  const P = edit && edit.points, host = edit && hostOf(edit);
+  if (!P || !P.points || !host) { if (EDIT.group && (!edit || EDIT.id !== edit.id)) dropEdit(); return; }
+  const key = edit.id + JSON.stringify(P.points.map(o => [o.box, o.centre]));
+  if (EDIT.group && EDIT.key === key && EDIT.host === host) return;
+  if (EDIT.group && EDIT.id === edit.id && gizmo.dragging) return;  // being dragged right now
+  const keepActive = EDIT.id === edit.id ? EDIT.active : 0;
+  dropEdit();
+  const g = new THREE.Group(), height = boxOf(host.object).getSize(new THREE.Vector3()).y || 1;
+  const cubes = P.points.map((o, i) => {
+    const b = o.box, box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
+    box.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), boxEdge));
+    box.position.fromArray(b.centre); box.scale.fromArray(b.size);
+    box.rotation.order = "ZYX"; box.rotation.set(...(b.turn || [0, 0, 0]).map(d => d / R2D));  // as cube_area.turn_matrix
+    box.userData.cube = i;
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pointMat);
+    ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(o.centre);
+    g.add(box, ball);
+    return { box, ball, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || o.centre } };
+  });
+  host.object.add(g);
+  Object.assign(EDIT, { id: edit.id, key, group: g, cubes, host, active: Math.min(keepActive, cubes.length - 1) });
+  activate(EDIT.active);
+}
+function activate(i) {  // the cube the gizmo moves
+  EDIT.active = i;
+  EDIT.cubes.forEach((c, k) => c.box.material = k === i ? boxMatOn : boxMat);
+  if (EDIT.cubes[i] && !$("#epplace").hidden) { gizmo.attach(EDIT.cubes[i].box); $("#modes").classList.remove("show"); }
+  cubeButtons();
+}
+function cubeButtons() {
+  const row = $("#epcubes"); if (!row) return;
+  row.replaceChildren(...EDIT.cubes.map((c, k) => h("button", { type: "button", class: k === EDIT.active ? "on" : "",
+    title: "Move, size or turn this cube", onclick: () => activate(k) }, `Cube ${k + 1}`)));
+  row.hidden = EDIT.cubes.length < 2;
+}
+gizmo.addEventListener("objectChange", () => {  // a point goes with its cube
+  const c = EDIT.cubes.find(c => c.box === gizmo.object);
+  if (c && gizmo.mode === "translate") c.ball.position.copy(c.box.position).add(c.offset); });
+gizmo.addEventListener("dragging-changed", e => { if (!e.value && EDIT.cubes.some(c => c.box === gizmo.object)) saveCube(EDIT.active); });
+const cubeNow = c => { const r = c.box.rotation;
+  return { centre: c.box.position.toArray(), size: c.box.scale.toArray().map(v => Math.max(Math.abs(v), 1e-3)), turn: [r.x * R2D, r.y * R2D, r.z * R2D] }; };
+const maskNow = () => ({ use: $("#epuse").value, grow: +$("#epgrow").value, room: +$("#eproom").value });
+function remember(r) { if (r && r.points) EDIT.key = EDIT.id + JSON.stringify(r.points.points.map(o => [o.box, o.centre])); }
+async function saveCube(i, centre) {
+  const c = EDIT.cubes[i]; if (!EDIT.id || !c) return;
+  try { remember(await api("api/edit_box", { project: current, edit: EDIT.id, index: i, centre: centre || c.ball.position.toArray(), box: cubeNow(c) })); }
+  catch (e) { alert(e.message); }
+}
+for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
+  const c = EDIT.cubes[EDIT.active]; if (!c) return; pointing(false); gizmo.attach(c.box); gizmo.setMode(b.dataset.boxmode);
+  for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o === b); };
+// put the point here: the next click on the model moves the active cube's point there, and its cube with it;
+// a click on a cube (not on the model) makes that cube the active one
+function pointing(on) { EDIT.pointing = on; $("#view").classList.toggle("pointing", on); $("#eppoint")?.classList.toggle("on", on); }
+$("#eppoint").onclick = () => pointing(!EDIT.pointing);
+const ray = new THREE.Raycaster(); let downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!EDIT.host || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || gizmo.dragging) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  if (!EDIT.pointing) {
+    const hit = ray.intersectObjects(EDIT.cubes.map(c => c.box), false)[0];
+    if (hit) activate(hit.object.userData.cube);
+    return;
+  }
+  const meshes = []; EDIT.host.object.traverse(m => { if (m.isMesh && !EDIT.group.getObjectById(m.id)) meshes.push(m); });
+  const hit = ray.intersectObjects(meshes, false)[0]; if (!hit) return;
+  const c = EDIT.cubes[EDIT.active], p = EDIT.host.object.worldToLocal(hit.point.clone());
+  c.box.position.copy(p).sub(c.offset); c.ball.position.copy(p);
+  pointing(false); saveCube(EDIT.active, p.toArray());
+});
+$("#epreset").onclick = async () => {
+  const c = EDIT.cubes[EDIT.active]; if (!c) return;
+  try { await api("api/edit_box", { project: current, edit: EDIT.id, index: EDIT.active, centre: c.ai.centre, box: c.ai.box }); EDIT.key = ""; refresh(); }
+  catch (e) { alert(e.message); }
+};
+function sliders() { $("#epgrowv").textContent = `${$("#epgrow").value} voxel${$("#epgrow").value === "1" ? "" : "s"}`;
+  $("#eproomv").textContent = +$("#eproom").value ? `${Math.round($("#eproom").value * 100)} % of the space` : "none"; }
+for (const id of ["#epuse", "#epgrow", "#eproom"]) $(id).addEventListener("change", async () => { sliders();
+  if (!EDIT.id) return; try { remember(await api("api/edit_box", { project: current, edit: EDIT.id, mask: maskNow() })); } catch (e) { alert(e.message); } });
+for (const id of ["#epgrow", "#eproom"]) $(id).addEventListener("input", sliders);
+$("#eppic").onclick = () => $("#eppicfile").click();
+$("#eppicfile").onchange = () => { epPicture = $("#eppicfile").files[0] || null; $("#eppicname").textContent = epPicture ? epPicture.name : ""; };
+$("#epask").addEventListener("submit", async e => {
+  e.preventDefault(); $("#epfind").disabled = true;
+  try {
+    const picture = epPicture ? { name: epPicture.name, data: await readAs(epPicture) } : null;
+    await api("api/edit", { project: current, part: $("#eppart").value, change: $("#epchange").value, picture });
+    $("#epask").reset(); epPicture = null; $("#eppicname").textContent = ""; EDIT.other = null; refresh();
+  } catch (err) { alert(err.message); }
+  $("#epfind").disabled = false;
+});
+$("#epgo").onclick = async () => {
+  if (!EDIT.id) return; $("#epgo").disabled = true;
+  try { await api("api/edit_go", { project: current, edit: EDIT.id, mask: maskNow() }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
+  $("#epgo").disabled = false;
+};
+$("#epother").onclick = () => { EDIT.other = EDIT.id; dropEdit(); drawEditPanel(lastState); };
+function drawEditPanel(st) {
+  lastState = st;
+  const panel = $("#editpanel");
+  edits = st.edits || [];
+  const show = !!(st.ready || st.importing);
+  panel.hidden = !show; $("#epaskwrap").hidden = !show; if (!show) { dropEdit(); return; }
+  const last = edits[edits.length - 1];
+  const stage = st.importing ? "importing" : !last || last.id === EDIT.other ? "ask" : last.stage;
+  $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = stage !== "placed";
+  $("#epnone").hidden = stage !== "ask" && stage !== "done";
+  if (stage === "placed" && last && opened !== last.id) { opened = last.id; window.studio?.tab("mask"); } $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
+  for (const el of $("#epask").querySelectorAll("input,button")) el.disabled = stage === "importing";
+  const ready = st.ready || {};
+  $("#epstate").textContent = st.importing ? "your model is being imported" :
+    `${ready.source === "uploaded" ? "your model" : "the model you made"}${ready.rigged ? ", rigged" : ""}` + (edits.length ? ` · ${edits.length} edit${edits.length > 1 ? "s" : ""}` : "");
+  const pj = last && last.prompt_judge;
+  if (stage === "importing") $("#epwork").textContent = "Importing your model: its meshes, its colours and its skeleton (rigged first when it has none)…";
+  if (stage === "asked" || stage === "finding") $("#epwork").textContent = pj
+    ? `The prompt judge: ${pj.say}. Now the expected photo and the points…` : `Reading the request: how many objects, points and cubes…`;
+  if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: the mask judge fits every cube to the expected photo, then VoxHammer and the result judge (about 20 minutes; the chat says each step).`;
+  if (stage === "placed") {
+    const P = last.points, n = P.points.length;
+    const how = { found: `Found in ${P.found_in} of ${P.of} photos.`, skeleton: `Not on the model yet: the skeleton's ${P.region} says where.`,
+                  none: `Not found: put the point${n > 1 ? "s" : ""} by hand.` }[P.how] || "";
+    $("#epsay").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"),
+      pj ? `The prompt judge: ${pj.objects} object${pj.objects > 1 ? "s" : ""}, so ${pj.objects} point${pj.objects > 1 ? "s" : ""} and ${pj.objects} cube${pj.objects > 1 ? "s" : ""}. ` : "",
+      how + " Move a cube if it's not right (a mask may be bigger, never smaller), then Make it.",
+      P.expected && n !== P.expected ? h("span", { class: "find" }, h("br"), `${n} found for ${P.expected} expected: add or move by hand.`) : "");
+    if (EDIT.id !== last.id) { const m = P.mask || {}; $("#epuse").value = m.use || "part_space"; $("#epgrow").value = m.grow ?? 1; $("#eproom").value = m.room ?? 0; sliders(); }
+    drawEditIn3d(last);
+  } else if (EDIT.group) dropEdit();
+}
+// ---- delete (into the trash)
+$("#del").onclick = async () => {
+  if (!current) return;
+  const st = await api("api/chat?name=" + encodeURIComponent(current));
+  const opts = [h("option", { value: "project|" }, `The whole project "${current}"`)];
+  for (const p of Object.values(st.parts)) if (p.status !== "planned") opts.push(h("option", { value: "part|" + p.id }, `Part ${p.id.slice(0, 2)} ${p.name}: its pictures and model`));
+  (st.source_urls || []).forEach((u, i) => { if (u) opts.push(h("option", { value: "picture|" + i }, `Picture #${i + 1}`)); });
+  $("#delwhat").replaceChildren(...opts); $("#delerror").textContent = ""; $("#delbox").showModal();
+};
+$("#delcancel").onclick = () => $("#delbox").close();
+$("#delform").addEventListener("submit", async e => {
+  e.preventDefault(); const [what, target] = $("#delwhat").value.split("|");
+  if (what === "project" && prompt(`Type the project's name to delete it: ${current}`) !== current) return;
+  try { await api("api/delete", { project: current, what, target });
+        $("#delbox").close();
+        if (what === "project") { store.set("inpainting.project", ""); await start(true); }
+        else { if (what === "part" && loaded[target]) { parts.remove(loaded[target].object); delete loaded[target]; legend(); arrange(); } lastKey = ""; refresh(); } }
+  catch (err) { $("#delerror").textContent = err.message; }
+});
+// ---- a new character
+const readAs = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+$("#new").onclick = () => $("#choosebox").showModal();  // the scenario's User node: two choices
+$("#choosecancel").onclick = () => $("#choosebox").close();
+$("#pickmake").onclick = () => { $("#choosebox").close(); $("#newform").reset(); $("#newpreview").replaceChildren(); $("#newerror").textContent = ""; $("#newbox").showModal(); };
+$("#pickmodel").onclick = () => { $("#choosebox").close(); $("#modelform").reset(); $("#modelerror").textContent = ""; $("#modelbox").showModal(); };
+$("#modelcancel").onclick = () => $("#modelbox").close();
+$("#modelname").oninput = () => { $("#modelname").value = $("#modelname").value.toLowerCase().replace(/ /g, "_"); };
+$("#modelform").addEventListener("submit", async e => {
+  e.preventDefault(); const f = $("#modelfile").files[0]; if (!f) return;
+  $("#modelgo").disabled = true; $("#modelerror").textContent = `Uploading ${(f.size / 1e6).toFixed(1)} MB…`;
+  try {
+    const r = await api("api/new", { name: $("#modelname").value, model: { name: f.name, data: await readAs(f) } });
+    store.set("inpainting.project", r.name); $("#modelbox").close(); await start(true);
+  } catch (err) { $("#modelerror").textContent = err.message; }
+  $("#modelgo").disabled = false;
+});
+$("#newcancel").onclick = () => $("#newbox").close();
+$("#newfiles").onchange = () => $("#newpreview").replaceChildren(...[...$("#newfiles").files].map(f => pic(URL.createObjectURL(f), f.name)));
+$("#newname").oninput = () => { $("#newname").value = $("#newname").value.toLowerCase().replace(/ /g, "_"); };
+$("#newform").addEventListener("submit", async e => {
+  e.preventDefault(); $("#newgo").disabled = true; $("#newerror").textContent = "Uploading…";
+  try {
+    const files = await Promise.all([...$("#newfiles").files].map(async f => ({ name: f.name, data: await readAs(f) })));
+    const r = await api("api/new", { name: $("#newname").value, files });
+    store.set("inpainting.project", r.name); $("#newbox").close(); await start(true);
+  } catch (err) { $("#newerror").textContent = err.message; }
+  $("#newgo").disabled = false;
+});
+let ticking = false;
+async function start(again) {
+  try {
+    const names = await api("api/projects");
+    const sel = $("#project"); sel.replaceChildren(...names.map(n => h("option", { value: n }, n)));
+    current = names.includes(store.get("inpainting.project")) ? store.get("inpainting.project") : names[0] || null;
+    if (current) sel.value = current;
+    sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); dropEdit(); EDIT.other = null; clear3d(); $("#messages").replaceChildren(); refresh(); };
+    if (!current) { $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: press + New to start."));
+                    if (!again) $("#choosebox").showModal(); }
+  } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python pipeline/5_front_ends/scripts/inpainting_page.py")); }
+  if (again) clear3d();
+  refresh(); if (!ticking) { ticking = true; setInterval(refresh, 2000); }
+}
+resize(); start();
