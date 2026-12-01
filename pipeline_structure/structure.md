@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-01T00:45:20 from the folders and pipeline/scenario.json (commit 913c51e 2026-11-30 Part search: "tie" is looked for as "necktie" (bow tie stays)).
+Built 2026-12-01T06:37:29 from the folders and pipeline/scenario.json (commit 37512bc 2026-12-01 Masking: the neck from the uploaded model's own skeleton when there is no rig; the night tests copy t).
 
 ```mermaid
 flowchart TD
