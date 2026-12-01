@@ -24,7 +24,7 @@ Each node can take the whole screen (⛶). Fit shows everything.
 Where it runs
 -------------
 The Inpainting page serves it at /studio/ (behind the same login):  http://nc.hcigroup.de:8780/studio/
-Or open index.html straight in a browser.
+(Not straight from the disk: its addresses go to the server.)
 
 Files
 -----
@@ -37,6 +37,5 @@ logo.png     from design/
 
 Not yet
 -------
-Nothing is sent to the pipeline: the marks (pen, highlight, points, boxes, critiques, in board coordinates 0..1)
-and the prompt are kept in the page. Next: connect Input to the projects, Edit to the edit request (2.1) and the
-mask (3.x), Output to the 3D view and the judges.
+The drawing board's marks are not sent yet (they stay on the page). What comes after Place: Samy says next. The flow
+page's features (web/app.html, flow_page.py) are still to move in: FEATURES.txt, parts B and C.
