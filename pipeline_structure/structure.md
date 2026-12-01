@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-01T14:38:13 from the folders and pipeline/scenario.json (commit 127e004 2026-12-01 Edits: not accepted below "like" 15 next to the expected photo; no room above the head by default).
+Built 2026-12-01T15:23:48 from the folders and pipeline/scenario.json (commit c3a769f 2026-12-01 Masking: a thing hung on the neck (a necktie, a necklace) gets its cube grown down to where it ends o).
 
 ```mermaid
 flowchart TD
