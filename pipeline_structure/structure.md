@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-01T06:37:29 from the folders and pipeline/scenario.json (commit 37512bc 2026-12-01 Masking: the neck from the uploaded model's own skeleton when there is no rig; the night tests copy t).
+Built 2026-12-01T14:38:13 from the folders and pipeline/scenario.json (commit 127e004 2026-12-01 Edits: not accepted below "like" 15 next to the expected photo; no room above the head by default).
 
 ```mermaid
 flowchart TD

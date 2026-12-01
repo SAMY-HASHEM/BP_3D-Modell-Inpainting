@@ -79,6 +79,24 @@ class BackHalf(unittest.TestCase):
 
 
 
+class DownTo(unittest.TestCase):
+    def test_the_cube_reaches_down_to_the_tie_end(self):  # the mushroom's necktie was a collar only (Dec 1)
+        import json
+        import trimesh
+        folder = tempfile.mkdtemp()
+        trimesh.creation.box(extents=[1, 2, 1]).export(os.path.join(folder, "m.glb"))  # y from -1 to 1
+        json.dump({"model": os.path.join(folder, "m.glb")}, open(os.path.join(folder, "request.json"), "w"))
+        json.dump({"points": [{"box": {"centre": [0, 0.6, 0], "size": [0.4, 0.2, 0.4], "turn": [0, 0, 0]}}]},
+                  open(os.path.join(folder, "points.json"), "w"))
+        make_mask.down_to(folder, 0.2, lambda *a: None)
+        box = json.load(open(os.path.join(folder, "points.json")))["points"][0]["box"]
+        self.assertAlmostEqual(box["centre"][1] - box["size"][1] / 2, 0.2)
+        self.assertAlmostEqual(box["centre"][1] + box["size"][1] / 2, 0.7)  # the top stays
+        make_mask.down_to(folder, -5, lambda *a: None)  # never more than DOWN_MAX of the height below
+        box = json.load(open(os.path.join(folder, "points.json")))["points"][0]["box"]
+        self.assertAlmostEqual(box["centre"][1] - box["size"][1] / 2, 0.2 - make_mask.DOWN_MAX * 2)
+
+
 class Itself(unittest.TestCase):
     def test_what_the_part_is(self):
         self.assertEqual(make_mask.itself("the slice of toast on its head").strip(), "the slice of toast")
