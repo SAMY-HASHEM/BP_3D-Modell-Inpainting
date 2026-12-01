@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-01T22:09:51 from the folders and pipeline/scenario.json (commit 8d067f9 2026-12-01 Masking: only a thing that covers the head (helmet, hood, cap, hat, mask, ...) reaches down it; a bow).
+Built 2026-12-01T22:45:47 from the folders and pipeline/scenario.json (commit 9148f12 2026-12-01 Inpainting page: --host and --accounts, so it can run as a website of its own on the NC (as ComfyUI o).
 
 ```mermaid
 flowchart TD
@@ -133,7 +133,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-29 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-12-01 |
 
 ## Archive
 

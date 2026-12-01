@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inpainting Studio</title>
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<!-- One window, one direction: the data on the left flows right through the editing board into the output.
+     The pipeline as nodes (as ComfyUI), but only ever left to right. Placeholders for now: nothing is sent yet. -->
+<header id="bar">
+  <button class="icon" id="menu" title="Menu">&#9776;</button>
+  <div id="brand"><img src="logo.png" alt=""><span>Inpainting Studio</span></div>
+  <div id="bar-right">
+    <button id="fit" title="Fit everything in view">Fit</button>
+    <span id="step" title="Step">1</span>
+  </div>
+</header>
+
+<main id="stage">
+  <svg id="wires"></svg>
+  <div id="world">
+
+    <!-- 1 INPUT: rows of data + prompt, as many as wanted -->
+    <section class="node" id="node-input" data-x="40" data-y="60">
+      <h2><span class="num">1</span> Input</h2>
+      <div id="rows"></div>
+      <button class="add" id="add-row">&#8679; Add data</button>
+      <div class="port out" data-port="input"></div>
+    </section>
+
+    <!-- 2 EDIT: the board the artist works on -->
+    <section class="node wide" id="node-edit" data-x="560" data-y="40">
+      <h2><span class="num">2</span> Edit</h2>
+      <div class="port in" data-port="edit"></div>
+      <div id="tools" role="toolbar">
+        <button class="tool on" data-tool="pen" title="Pen (a drawing tablet's pressure counts)">&#9998; Pen</button>
+        <button class="tool" data-tool="highlight" title="Highlight an area">&#9641; Highlight</button>
+        <button class="tool" data-tool="point" title="Add a point">&#9679; Point</button>
+        <button class="tool" data-tool="box" title="Draw an area box">&#9634; Box</button>
+        <button class="tool" data-tool="critique" title="Pin an artist's critique note">&#10077; Critique</button>
+        <span class="sep"></span>
+        <button id="undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
+        <button id="clear" title="Clear the board">Clear</button>
+      </div>
+      <div id="board">
+        <div id="board-empty"><div>The picture or model to edit comes here<br><small>(from the Input on the left)</small></div></div>
+        <canvas id="ink"></canvas>
+        <div id="pins"></div>
+      </div>
+      <label class="prompt">Prompt
+        <textarea id="prompt" rows="2" placeholder="What should change? e.g. a red scarf around the neck"></textarea>
+      </label>
+      <div class="port out" data-port="edit"></div>
+    </section>
+
+    <!-- 3 OUTPUT: the result -->
+    <section class="node" id="node-output" data-x="1300" data-y="60">
+      <h2><span class="num">3</span> Output</h2>
+      <div class="port in" data-port="output"></div>
+      <div id="result"><div>The result comes here<br><small>(3D model, pictures, the judges' verdict)</small></div></div>
+      <button class="run" id="run" disabled title="Not connected yet">Run &#9654;</button>
+    </section>
+
+  </div>
+</main>
+
+<template id="row-template">
+  <div class="row">
+    <label class="data" title="A picture or a 3D model">
+      <input type="file" accept="image/*,.glb,.gltf,.obj" hidden>
+      <span>Data</span>
+    </label>
+    <input class="row-prompt" type="text" placeholder="Prompt">
+    <button class="remove" title="Remove this row">&times;</button>
+  </div>
+</template>
+
+<script src="studio.js"></script>
+</body>
+</html>
