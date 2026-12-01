@@ -11,6 +11,14 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const keep = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window: not remembered */ } } };
 
+/* ---------------------------------------------------------------- a fault shows in the top bar, not only in the console */
+function fault(text) {  // its own place in the top bar: the status line is written again every two seconds
+  const s = $("#fault"); if (!s) return;
+  s.textContent = "Fault: " + text; s.title = text; s.hidden = false;
+}
+addEventListener("error", e => fault(`${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
+addEventListener("unhandledrejection", e => fault(String(e.reason && e.reason.message || e.reason)));
+
 /* ---------------------------------------------------------------- the floor: pan, zoom */
 const stage = $("#stage"), world = $("#world"), wires = $("#wires");
 const view = { x: 0, y: 0, k: 1 };
@@ -27,11 +35,45 @@ function place() {
   drawWires();
 }
 
-for (const node of $$(".node")) {
-  let saved = null;
-  try { saved = JSON.parse(keep.get("studio.place." + node.id) || "null"); } catch { saved = null; }
-  node.style.left = (saved ? saved.x : +node.dataset.x) + "px";
-  node.style.top = (saved ? saved.y : +node.dataset.y) + "px";
+/* ---------------------------------------------------------------- where the nodes stand: on the grid, 3 cells apart */
+const CELL = 26, GAP = 3 * CELL;  // the floor's dots; at least three of them between two nodes (Samy, Dec 1)
+const KEY = "studio.place2.";     // (2: the layout of Dec 1 with the gaps; older places are not used)
+const snap = v => Math.round(v / CELL) * CELL;
+const savedPlace = node => { try { return JSON.parse(keep.get(KEY + node.id) || "null"); } catch { return null; } };
+
+function layout() {  // every node not moved by hand: its column after the one before (+ GAP), stacked down its column
+  const cols = [...new Set($$(".node").map(n => +n.dataset.col))].sort((a, b) => a - b);
+  let x = CELL;
+  for (const c of cols) {
+    const nodes = $$(".node").filter(n => +n.dataset.col === c && shown(n));
+    let y = CELL, right = x;
+    for (const node of nodes) {
+      const saved = savedPlace(node);
+      const left = saved ? saved.x : x, top = saved ? saved.y : y;
+      node.style.left = left + "px"; node.style.top = top + "px";
+      y = snap(top + node.offsetHeight) + GAP;
+      right = Math.max(right, left + node.offsetWidth);
+    }
+    if (nodes.length) x = snap(right) + GAP;
+  }
+  drawWires();
+}
+
+function settle(node) {  // after a move by hand: on the grid, out of the other columns, not on top of its neighbours
+  let left = snap(node.offsetLeft), top = snap(node.offsetTop);
+  const col = +node.dataset.col, others = $$(".node").filter(o => shown(o) && o !== node);
+  for (const o of others) {
+    if (+o.dataset.col < col) left = Math.max(left, snap(o.offsetLeft + o.offsetWidth) + GAP);
+    if (+o.dataset.col > col) left = Math.min(left, snap(o.offsetLeft - node.offsetWidth) - GAP);
+  }
+  for (const o of others.filter(o => +o.dataset.col === col).sort((a, b) => a.offsetTop - b.offsetTop)) {
+    const overlapX = left < o.offsetLeft + o.offsetWidth + GAP && o.offsetLeft < left + node.offsetWidth + GAP;
+    const overlapY = top < o.offsetTop + o.offsetHeight + GAP && o.offsetTop < top + node.offsetHeight + GAP;
+    if (overlapX && overlapY) top = snap(o.offsetTop + o.offsetHeight) + GAP;  // below it
+  }
+  node.style.left = left + "px"; node.style.top = top + "px";
+  keep.set(KEY + node.id, JSON.stringify({ x: left, y: top }));
+  drawWires();
 }
 
 let pan = null;
@@ -68,8 +110,8 @@ for (const node of $$(".node")) {
     const col = +node.dataset.col;  // never into the column before or after: the flow stays left to right
     for (const o of $$(".node")) {
       if (!shown(o) || o === node) continue;
-      if (+o.dataset.col < col) left = Math.max(left, o.offsetLeft + o.offsetWidth + 60);
-      if (+o.dataset.col > col) left = Math.min(left, o.offsetLeft - node.offsetWidth - 60);
+      if (+o.dataset.col < col) left = Math.max(left, o.offsetLeft + o.offsetWidth + GAP);
+      if (+o.dataset.col > col) left = Math.min(left, o.offsetLeft - node.offsetWidth - GAP);
     }
     node.style.left = left + "px";
     node.style.top = drag.top + (e.clientY - drag.y) / view.k + "px";
@@ -78,7 +120,7 @@ for (const node of $$(".node")) {
   head.addEventListener("pointerup", () => {
     if (!drag) return;
     drag = null;
-    keep.set("studio.place." + node.id, JSON.stringify({ x: node.offsetLeft, y: node.offsetTop }));
+    settle(node);
   });
 }
 
@@ -116,12 +158,18 @@ function drawWires() {
   wires.innerHTML = parts.join("");
 }
 new ResizeObserver(drawWires).observe(world);
+const grown = new ResizeObserver(() => { layout(); if (!touched) fit(); });  // until the floor is moved by hand: fitted as the nodes fill
+for (const node of $$(".node")) grown.observe(node);
+function resetLayout() {
+  for (const node of $$(".node")) { try { localStorage.removeItem(KEY + node.id); } catch { /* not remembered anyway */ } }
+  layout(); fit();
+}
 
 /* ---------------------------------------------------------------- the way in: a 3D model or a picture; a node on the whole screen */
 function path(way) {  // "model" or "picture": only that asset's window (and its wires) is shown
   for (const node of $$(".node[data-path]")) node.hidden = node.dataset.path !== way;
   for (const b of [$("#pickmodel"), $("#pickmake")]) b.classList.toggle("on", (b.id === "pickmodel") === (way === "model"));
-  drawWires();
+  layout();
 }
 function focus(id) {  // a node brought into the middle of the window
   const node = $("#" + id); if (!shown(node)) return;
@@ -151,6 +199,7 @@ const menu = $("#menu"), menuList = $("#menu-list");
 menu.addEventListener("click", () => { menuList.hidden = !menuList.hidden; menu.setAttribute("aria-expanded", String(!menuList.hidden)); });
 document.addEventListener("click", e => { if (!e.target.closest(".menu-wrap")) { menuList.hidden = true; menu.setAttribute("aria-expanded", "false"); } });
 $("#help").addEventListener("click", () => { menuList.hidden = true; $("#helpbox").showModal(); });
+$("#resetlayout").addEventListener("click", () => { menuList.hidden = true; resetLayout(); });
 $("#helpclose").addEventListener("click", () => $("#helpbox").close());
 
 /* ---------------------------------------------------------------- the drawing board: pen, highlight, point, box, critique */
@@ -257,19 +306,12 @@ function board(url) {  // the picture the board draws on (the last picture given
   $("#board-empty").hidden = true;
 }
 
-/* ---------------------------------------------------------------- a fault shows in the top bar, not only in the console */
-function fault(text) {
-  const s = $("#status"); if (!s) return;
-  s.textContent = "Fault: " + text; s.className = "error"; s.title = text;
-}
-addEventListener("error", e => fault(`${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
-addEventListener("unhandledrejection", e => fault(String(e.reason && e.reason.message || e.reason)));
-
 /* ---------------------------------------------------------------- for inpainting.js; start */
 $("#drawwrap").addEventListener("toggle", () => { sizeInk(); drawWires(); });
-window.studio = { path, focus, board, wires: drawWires, fit };
+window.studio = { path, focus, board, wires: drawWires, fit, layout };
 requestAnimationFrame(() => {
   path("model");
+  layout();
   fit();
   document.fonts?.ready.then(() => { if (!touched) fit(); });
 });
