@@ -279,7 +279,7 @@ function drawChat(st) {
   $("#input").placeholder = busy ? "Making a picture… the chat waits until it is done."
                                  : "Write to the Inpainting page…  (Enter sends, Shift+Enter a new line; click a #number to name a picture)";
   if (atEnd || st.messages.length > seen) box.scrollTop = box.scrollHeight;
-  if (seen >= 0 && st.messages.length > seen && $("#node-edit [data-pane=chat]").hidden) {
+  if (seen >= 0 && st.messages.length > seen && !document.activeElement?.closest?.("#node-chat")) {
     const badge = $("#chatbadge"); badge.textContent = String((+badge.textContent || 0) + st.messages.length - seen); badge.hidden = false; }
   seen = st.messages.length;
 }
@@ -300,13 +300,13 @@ function drawAttached() {
 }
 $("#attach").onclick = () => $("#files").click();
 $("#files").onchange = () => { attach($("#files").files); $("#files").value = ""; };
-const panel = $("#node-input"); let depth = 0;
+const panel = $("#node-chat"); let depth = 0;
 panel.addEventListener("dragenter", e => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); depth++; panel.classList.add("drop"); } });
 panel.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
 panel.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; panel.classList.remove("drop"); } });
 panel.addEventListener("drop", e => { e.preventDefault(); depth = 0; panel.classList.remove("drop"); attach(e.dataTransfer.files); });
 document.addEventListener("paste", e => {  // anywhere on the page, not only in the text box
-  if ($("#newbox").open || $("#modelbox").open || $("#choosebox").open) return;
+  if (e.target.closest?.("#modelform, #newform")) return;
   const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); attach(f); } });
 $("#composer").addEventListener("submit", async e => {
   e.preventDefault(); const t = $("#input").value.trim(); if ((!t && !attached.length) || !current) return;
@@ -450,17 +450,29 @@ $("#epgo").onclick = async () => {
   $("#epgo").disabled = false;
 };
 $("#epother").onclick = () => { EDIT.other = EDIT.id; dropEdit(); drawEditPanel(lastState); };
+function assets(st) {  // the 3D model's window: the project's model and its state; the way in (a model or a picture)
+  const has = !!(st.ready || st.importing);
+  $("#modelnow").hidden = !has; $("#modelform").hidden = has && !wantOther;
+  $("#modelname-now").textContent = current || "";
+  if (asked !== current) {  // each project shows its own way in, once (a choice made by hand stays)
+    asked = current;
+    if (has || !(st.source_urls || []).length) window.studio?.path("model"); else window.studio?.path("picture");
+  }
+}
+let asked = null, wantOther = false;
+$("#modelother").onclick = () => { wantOther = true; $("#modelform").reset(); $("#modelerror").textContent = ""; $("#modelform").hidden = false; $("#modelname").focus(); };
 function drawEditPanel(st) {
   lastState = st;
   const panel = $("#editpanel");
   edits = st.edits || [];
   const show = !!(st.ready || st.importing);
-  panel.hidden = !show; $("#epaskwrap").hidden = !show; if (!show) { dropEdit(); return; }
+  panel.hidden = !show; $("#epaskwrap").hidden = !show; $("#partwait").hidden = show; assets(st);
+  if (!show) { dropEdit(); return; }
   const last = edits[edits.length - 1];
   const stage = st.importing ? "importing" : !last || last.id === EDIT.other ? "ask" : last.stage;
   $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = stage !== "placed";
   $("#epnone").hidden = stage !== "ask" && stage !== "done";
-  if (stage === "placed" && last && opened !== last.id) { opened = last.id; window.studio?.tab("mask"); } $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
+  if (stage === "placed" && last && opened !== last.id) { opened = last.id; window.studio?.focus("node-place"); } $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
   for (const el of $("#epask").querySelectorAll("input,button")) el.disabled = stage === "importing";
   const ready = st.ready || {};
   $("#epstate").textContent = st.importing ? "your model is being imported" :
@@ -503,30 +515,31 @@ $("#delform").addEventListener("submit", async e => {
 });
 // ---- a new character
 const readAs = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
-$("#new").onclick = () => $("#choosebox").showModal();  // the scenario's User node: two choices
-$("#choosecancel").onclick = () => $("#choosebox").close();
-$("#pickmake").onclick = () => { $("#choosebox").close(); $("#newform").reset(); $("#newpreview").replaceChildren(); $("#newerror").textContent = ""; $("#newbox").showModal(); };
-$("#pickmodel").onclick = () => { $("#choosebox").close(); $("#modelform").reset(); $("#modelerror").textContent = ""; $("#modelbox").showModal(); };
-$("#modelcancel").onclick = () => $("#modelbox").close();
+$("#new").onclick = () => window.studio?.focus("node-start");  // the scenario's User node: two choices
+$("#pickmake").onclick = () => { window.studio?.path("picture"); $("#newform").reset(); $("#newpreview").replaceChildren(); $("#newerror").textContent = "";
+  window.studio?.focus("node-picture"); $("#newname").focus(); };
+$("#pickmodel").onclick = () => { window.studio?.path("model"); wantOther = true; $("#modelform").reset(); $("#modelerror").textContent = ""; $("#modelform").hidden = false;
+  window.studio?.focus("node-model"); $("#modelname").focus(); };
 $("#modelname").oninput = () => { $("#modelname").value = $("#modelname").value.toLowerCase().replace(/ /g, "_"); };
 $("#modelform").addEventListener("submit", async e => {
   e.preventDefault(); const f = $("#modelfile").files[0]; if (!f) return;
   $("#modelgo").disabled = true; $("#modelerror").textContent = `Uploading ${(f.size / 1e6).toFixed(1)} MB…`;
   try {
     const r = await api("api/new", { name: $("#modelname").value, model: { name: f.name, data: await readAs(f) } });
-    store.set("inpainting.project", r.name); $("#modelbox").close(); await start(true);
+    store.set("inpainting.project", r.name); wantOther = false; await start(true); window.studio?.focus("node-place");
   } catch (err) { $("#modelerror").textContent = err.message; }
   $("#modelgo").disabled = false;
 });
-$("#newcancel").onclick = () => $("#newbox").close();
-$("#newfiles").onchange = () => $("#newpreview").replaceChildren(...[...$("#newfiles").files].map(f => pic(URL.createObjectURL(f), f.name)));
+$("#newfiles").onchange = () => { const files = [...$("#newfiles").files];
+  $("#newpreview").replaceChildren(...files.map(f => pic(URL.createObjectURL(f), f.name)));
+  if (files.length) window.studio?.board(URL.createObjectURL(files[0])); };
 $("#newname").oninput = () => { $("#newname").value = $("#newname").value.toLowerCase().replace(/ /g, "_"); };
 $("#newform").addEventListener("submit", async e => {
   e.preventDefault(); $("#newgo").disabled = true; $("#newerror").textContent = "Uploading…";
   try {
     const files = await Promise.all([...$("#newfiles").files].map(async f => ({ name: f.name, data: await readAs(f) })));
     const r = await api("api/new", { name: $("#newname").value, files });
-    store.set("inpainting.project", r.name); $("#newbox").close(); await start(true);
+    store.set("inpainting.project", r.name); await start(true); window.studio?.focus("node-chat");
   } catch (err) { $("#newerror").textContent = err.message; }
   $("#newgo").disabled = false;
 });
@@ -539,7 +552,7 @@ async function start(again) {
     if (current) sel.value = current;
     sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); dropEdit(); EDIT.other = null; clear3d(); $("#messages").replaceChildren(); refresh(); };
     if (!current) { $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: press + New to start."));
-                    if (!again) $("#choosebox").showModal(); }
+                    if (!again) window.studio?.focus("node-start"); }
   } catch (e) { $("#messages").append(h("div", { class: "msg inpainting error" }, "The Inpainting page's server is not reachable: python pipeline/5_front_ends/scripts/inpainting_page.py")); }
   if (again) clear3d();
   refresh(); if (!ticking) { ticking = true; setInterval(refresh, 2000); }

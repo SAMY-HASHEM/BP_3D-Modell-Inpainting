@@ -6,6 +6,8 @@
 <title>Inpainting Studio</title>
 <!-- The whole project's interface as one window (Dec 1): the pipeline as nodes, as in ComfyUI, flowing only left to right
      (the sketch, design/main- panal.png). Every feature of the old pages moves in here (FEATURES.txt).
+     The flow (Samy, Dec 1): Start (a 3D model or a picture) -> the assets, each its own window (the 3D model, the part)
+     -> Place: the 3D model with the AI's centre point and its area cube, both editable -> (what comes next: to be said).
      base: the server's addresses (api/, files/, source/, structure) are relative to its root; this page is at studio/ -->
 <base href="../">
 <link rel="stylesheet" href="studio/studio.css">
@@ -26,7 +28,7 @@
   <div id="brand"><img src="studio/logo.png" alt=""><span>Inpainting Studio</span></div>
   <div id="project-bar">
     <select id="project" aria-label="Project"></select>
-    <button id="new" title="Start: make a 3D model first, or bring your own and inpaint it right away">+ New</button>
+    <button id="new" title="Start a new project: with a 3D model or with a picture">+ New</button>
     <button id="del" class="icon" title="Delete: this project, a part's pictures and model, or a picture" aria-label="Delete">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
     <span id="status" class="muted"></span>
@@ -41,27 +43,83 @@
   <svg id="wires"></svg>
   <div id="world">
 
-    <!-- 1 INPUT: what goes in: the data with its prompt (the chat's message), and the edit request -->
-    <section class="node" id="node-input" data-x="40" data-y="40">
-      <h2><span class="num">1</span> Input</h2>
+    <!-- 1 START: a 3D model or a picture -->
+    <section class="node" id="node-start" data-col="0" data-x="40" data-y="40">
+      <h2><span class="num">1</span> Start</h2>
       <div class="port out"></div>
-      <form id="composer">
-        <p class="hint">Data + prompt: pictures (drop or paste them anywhere) and what you want.</p>
-        <div id="attached" class="pics"></div>
-        <div class="row">
-          <button type="button" id="attach" class="data" title="Add pictures" aria-label="Add pictures">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg>
-            <span>Data</span></button>
-          <input type="file" id="files" accept=".png,.jpg,.jpeg,.webp" multiple hidden>
-          <textarea id="input" rows="3" placeholder="Prompt: write to the Inpainting page… (Enter sends, Shift+Enter a new line)" aria-label="Message"></textarea>
-        </div>
-        <button type="submit" id="send" class="run">Send &#9654;</button>
-      </form>
+      <p class="hint">What do you start with?</p>
+      <div class="choices one">
+        <button type="button" class="choice" id="pickmodel"><span class="n">3D MODEL</span><b>I have a 3D model</b>
+          <span>Upload it and edit it right away (.glb, .gltf, .obj, .ply, .stl, .fbx). Without a skeleton it is rigged first.</span></button>
+        <button type="button" class="choice" id="pickmake"><span class="n">PICTURE</span><b>I have a picture</b>
+          <span>Pictures of the character (front, back, side): a 3D model is made from them and rigged first.</span></button>
+      </div>
+    </section>
 
+    <!-- 2a ASSET: the 3D model, alone -->
+    <section class="node" id="node-model" data-col="1" data-x="480" data-y="40" data-path="model">
+      <h2><span class="num">2</span> 3D model</h2>
+      <div class="port in"></div>
+      <div class="port out"></div>
+      <div id="modelnow" hidden>
+        <p class="asset"><span class="dot"></span><b id="modelname-now"></b></p>
+        <p id="epstate" class="muted"></p>
+        <button type="button" id="modelother" title="Upload another model: a new project">Another model…</button>
+      </div>
+      <form id="modelform">
+        <label>Name <input id="modelname" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="e.g. knight" autocomplete="off"></label>
+        <label>The model (.glb, .gltf, .obj, .ply, .stl, .fbx)
+          <input id="modelfile" type="file" accept=".glb,.gltf,.obj,.ply,.stl,.fbx" required></label>
+        <p class="muted">A .gltf with separate texture files: export it as one .glb. A skeleton in the file is kept; without
+          one the model goes through the rigging (made for humanoids, about 6 minutes).</p>
+        <p class="muted error" id="modelerror"></p>
+        <button type="submit" class="run" id="modelgo">Upload &#9654;</button>
+      </form>
+    </section>
+
+    <!-- 2a' ASSET: the picture(s), alone (the other way in: a 3D model is made from them) -->
+    <section class="node" id="node-picture" data-col="1" data-x="480" data-y="40" data-path="picture" hidden>
+      <h2><span class="num">2</span> Picture</h2>
+      <div class="port in"></div>
+      <div class="port out"></div>
+      <form id="newform">
+        <label>Name <input id="newname" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="e.g. lou" autocomplete="off"></label>
+        <label>Pictures of the character (front, back, side; more can follow in the Chat)
+          <input id="newfiles" type="file" accept=".png,.jpg,.jpeg,.webp" multiple></label>
+        <div id="newpreview" class="pics"></div>
+        <p class="muted error" id="newerror"></p>
+        <button type="submit" class="run" id="newgo">Make the 3D model &#9654;</button>
+      </form>
+      <details id="drawwrap">
+        <summary>Draw on the picture</summary>
+        <div id="tools" role="toolbar">
+          <button class="tool on" data-tool="pen" title="Pen (a drawing tablet's pressure counts)">&#9998; Pen</button>
+          <button class="tool" data-tool="highlight" title="Highlight an area">&#9641; Highlight</button>
+          <button class="tool" data-tool="point" title="Add a point">&#9679; Point</button>
+          <button class="tool" data-tool="box" title="Draw an area box">&#9634; Box</button>
+          <button class="tool" data-tool="critique" title="Pin an artist's critique note">&#10077; Critique</button>
+          <span class="sep"></span>
+          <button id="undo" title="Undo (Ctrl+Z)">&#8630;</button>
+          <button id="clear" title="Clear the board">Clear</button>
+        </div>
+        <div id="board">
+          <div id="board-empty"><div>The picture comes here<br><small>(choose one above)</small></div></div>
+          <canvas id="ink"></canvas>
+          <div id="pins"></div>
+        </div>
+        <p class="muted">Not sent yet: the marks stay on this page for now.</p>
+      </details>
+    </section>
+
+    <!-- 2b ASSET: the part to change, alone -->
+    <section class="node" id="node-part" data-col="1" data-x="480" data-y="420">
+      <h2><span class="num">2</span> The part</h2>
+      <div class="port in"></div>
+      <div class="port out"></div>
+      <p id="partwait" class="muted">First the 3D model: once it is ready, say here which part to change.</p>
       <div id="epaskwrap" hidden>
-        <h3>Edit a part</h3>
         <form id="epask">
-          <label>Which part would you like to edit?<input type="text" id="eppart" placeholder="e.g. boots, the hat, left hand" required autocomplete="off"></label>
+          <label>Which part would you like to change?<input type="text" id="eppart" placeholder="e.g. boots, the hat, left hand" required autocomplete="off"></label>
           <label>What should it become?<input type="text" id="epchange" placeholder="e.g. short red sneakers" required autocomplete="off"></label>
           <div class="row">
             <button type="button" id="eppic" title="A picture of the part as it should look (optional): its design is copied">Picture of the part…</button>
@@ -70,86 +128,17 @@
           </div>
           <button type="submit" class="run" id="epfind">Find it &#9654;</button>
         </form>
+        <p id="epwork" hidden></p>
       </div>
     </section>
 
-    <!-- 2 EDIT: the conversation, the mask (points and cubes), and the drawing board -->
-    <section class="node wide" id="node-edit" data-x="560" data-y="40">
-      <h2><span class="num">2</span> Edit
-        <span class="tabs" role="tablist">
-          <button role="tab" class="tab on" data-tab="chat">Chat <span class="badge" id="chatbadge" hidden></span></button>
-          <button role="tab" class="tab" data-tab="mask">Mask</button>
-          <button role="tab" class="tab" data-tab="draw">Draw</button>
-        </span>
-        <button class="nodefull" data-full="node-edit" title="This node on the whole screen (again: back)">&#9974;</button>
+    <!-- 3 PLACE: the 3D model, the AI's centre point and its area cube; both editable -->
+    <section class="node xwide" id="node-place" data-col="2" data-x="1000" data-y="40">
+      <h2><span class="num">3</span> Place
+        <button class="nodefull" data-full="node-place" title="This node on the whole screen (again: back)">&#9974;</button>
       </h2>
       <div class="port in"></div>
       <div class="port out"></div>
-
-      <div class="pane" data-pane="chat">
-        <div id="messages" aria-live="polite"></div>
-      </div>
-
-      <div class="pane" data-pane="mask" hidden>
-        <section id="editpanel" hidden aria-label="Edit a part">
-          <div class="ephead"><b>The mask</b><span id="epstate" class="muted"></span></div>
-          <p id="epnone" class="muted">Ask for an edit in the Input on the left ("Edit a part"): the AI's point and cube appear
-            here and in the 3D view.</p>
-          <div id="epplace" hidden>
-            <p id="epsay"></p>
-            <div class="eprow" id="epcubes" hidden></div>
-            <div class="eprow">
-              <button type="button" data-boxmode="translate" class="on" title="Drag the box (and the point with it)">Move</button>
-              <button type="button" data-boxmode="scale" title="Make the box bigger or smaller">Size</button>
-              <button type="button" data-boxmode="rotate" title="Turn the box">Turn</button>
-              <button type="button" id="eppoint" title="Then click on the model: the active cube's point and the cube go there">Put the point here…</button>
-              <button type="button" id="epreset" title="The active cube back to where the AI put it">The AI's cube</button>
-            </div>
-            <label>What in the cubes is made new<select id="epuse">
-              <option value="part_space">The part + the empty space around it (replace a part)</option>
-              <option value="space">Only the empty space: add something, the model stays</option>
-              <option value="replace">Replace what the new part covers (a helmet for hair)</option>
-              <option value="all">Everything in the box</option>
-              <option value="part">Only the part itself</option></select></label>
-            <div class="eprow">
-              <label>Grow <span class="val" id="epgrowv"></span><input type="range" id="epgrow" min="0" max="8" step="1"></label>
-              <label>Room above <span class="val" id="eproomv"></span><input type="range" id="eproom" min="0" max="0.5" step="0.05"></label>
-            </div>
-            <div class="eprow">
-              <button type="button" class="run" id="epgo">Make it &#9654;</button>
-              <button type="button" id="epother">Another part instead</button>
-            </div>
-          </div>
-          <p id="epwork" hidden></p>
-        </section>
-      </div>
-
-      <div class="pane" data-pane="draw" hidden>
-        <div id="tools" role="toolbar">
-          <button class="tool on" data-tool="pen" title="Pen (a drawing tablet's pressure counts)">&#9998; Pen</button>
-          <button class="tool" data-tool="highlight" title="Highlight an area">&#9641; Highlight</button>
-          <button class="tool" data-tool="point" title="Add a point">&#9679; Point</button>
-          <button class="tool" data-tool="box" title="Draw an area box">&#9634; Box</button>
-          <button class="tool" data-tool="critique" title="Pin an artist's critique note">&#10077; Critique</button>
-          <span class="sep"></span>
-          <button id="undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
-          <button id="clear" title="Clear the board">Clear</button>
-        </div>
-        <div id="board">
-          <div id="board-empty"><div>The picture to draw on comes here<br><small>(add a picture in the Input on the left)</small></div></div>
-          <canvas id="ink"></canvas>
-          <div id="pins"></div>
-        </div>
-        <p class="muted">Not sent yet: the marks stay on this page for now.</p>
-      </div>
-    </section>
-
-    <!-- 3 OUTPUT: the result, live in 3D -->
-    <section class="node xwide" id="node-output" data-x="1300" data-y="40">
-      <h2><span class="num">3</span> Output
-        <button class="nodefull" data-full="node-output" title="This node on the whole screen (again: back)">&#9974;</button>
-      </h2>
-      <div class="port in"></div>
       <div id="view" aria-label="3D view">
         <div class="overlay">
           <button id="layout" title="Side by side, or each where it belongs">Side by side</button>
@@ -160,12 +149,64 @@
           <button id="bones" title="Show the skeleton: bones and joints">Skeleton</button>
         </div>
         <div id="onebyone"><button id="prevpart" title="The part before">&#9664;</button><span id="partname"></span><button id="nextpart" title="The next part">&#9654;</button></div>
-        <div class="empty" id="empty">No part is in 3D yet.<br>Each one appears here as soon as its model is made.</div>
+        <div class="empty" id="empty">No 3D model yet.<br>It appears here as soon as it is there.</div>
         <div class="legend" id="legend"></div>
         <div id="modes" aria-label="Move tools"><button data-mode="translate" class="on" title="Move (W)">Move</button>
           <button data-mode="rotate" title="Turn (E)">Turn</button><button data-mode="scale" title="Scale (R)">Scale</button>
           <button id="reset" title="Back to the automatic place">Reset</button><button id="done" title="Stop moving">Done</button></div>
       </div>
+      <section id="editpanel" hidden aria-label="The centre point and the area cube">
+        <p id="epnone" class="muted">When the part is found, the AI's centre point (yellow) and its area cube (blue) appear on
+          the model: move them if they are not right.</p>
+        <div id="epplace" hidden>
+          <p id="epsay"></p>
+          <div class="eprow" id="epcubes" hidden></div>
+          <div class="eprow">
+            <button type="button" id="eppoint" title="Then click on the model: the centre point (and its cube) go there">&#9679; Move the centre point…</button>
+            <button type="button" data-boxmode="translate" class="on" title="Drag the cube (and the point with it)">Move the cube</button>
+            <button type="button" data-boxmode="scale" title="Make the cube bigger or smaller">Size</button>
+            <button type="button" data-boxmode="rotate" title="Turn the cube">Turn</button>
+            <button type="button" id="epreset" title="The point and the cube back to where the AI put them">The AI's place</button>
+          </div>
+          <details>
+            <summary>More: what in the cube is made new, grow, room above</summary>
+            <label>What in the cubes is made new<select id="epuse">
+              <option value="part_space">The part + the empty space around it (replace a part)</option>
+              <option value="space">Only the empty space: add something, the model stays</option>
+              <option value="replace">Replace what the new part covers (a helmet for hair)</option>
+              <option value="all">Everything in the box</option>
+              <option value="part">Only the part itself</option></select></label>
+            <div class="eprow">
+              <label>Grow <span class="val" id="epgrowv"></span><input type="range" id="epgrow" min="0" max="8" step="1"></label>
+              <label>Room above <span class="val" id="eproomv"></span><input type="range" id="eproom" min="0" max="0.5" step="0.05"></label>
+            </div>
+          </details>
+          <div class="eprow">
+            <button type="button" class="run" id="epgo">Make it &#9654;</button>
+            <button type="button" id="epother">Another part instead</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- the chat: every step said, the AI's questions; write to it (the picture way runs here) -->
+    <section class="node" id="node-chat" data-col="3" data-x="1960" data-y="40">
+      <h2><span class="num">&#8594;</span> Chat
+        <span class="badge" id="chatbadge" hidden></span>
+        <button class="nodefull" data-full="node-chat" title="This node on the whole screen (again: back)">&#9974;</button>
+      </h2>
+      <div class="port in"></div>
+      <div id="messages" aria-live="polite"></div>
+      <form id="composer">
+        <div id="attached" class="pics"></div>
+        <div class="row">
+          <button type="button" id="attach" class="data" title="Add pictures (or drop or paste them)" aria-label="Add pictures">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg></button>
+          <input type="file" id="files" accept=".png,.jpg,.jpeg,.webp" multiple hidden>
+          <textarea id="input" rows="2" placeholder="Write… (Enter sends, Shift+Enter a new line)" aria-label="Message"></textarea>
+          <button type="submit" id="send">Send</button>
+        </div>
+      </form>
     </section>
 
   </div>
@@ -183,48 +224,15 @@
     <div class="buttons"><button type="submit" class="run" id="delgo">Delete</button><button type="button" id="delcancel">Cancel</button></div>
   </form>
 </dialog>
-<dialog id="choosebox" class="wide" aria-label="Start">
-  <h3>Start</h3>
-  <p class="muted">Do you already have a 3D model?</p>
-  <div class="choices">
-    <button type="button" class="choice" id="pickmake"><span class="n">1 · NO</span><b>Make a 3D model first</b>
-      <span>From pictures of your character (front, back, side). It is made in 3D and rigged; then you edit it part by part.</span></button>
-    <button type="button" class="choice" id="pickmodel"><span class="n">2 · YES</span><b>I have a 3D model</b>
-      <span>Upload it and inpaint it right away (.glb, .gltf, .obj, .ply, .stl, .fbx). Without a skeleton it is rigged first.</span></button>
-  </div>
-  <div class="buttons"><button type="button" id="choosecancel">Cancel</button></div>
-</dialog>
-<dialog id="modelbox">
-  <form method="dialog" id="modelform">
-    <h3>Your own 3D model</h3>
-    <label>Name <input id="modelname" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="e.g. knight" autocomplete="off"></label>
-    <label>The model (.glb, .gltf, .obj, .ply, .stl, .fbx)
-      <input id="modelfile" type="file" accept=".glb,.gltf,.obj,.ply,.stl,.fbx" required></label>
-    <p class="muted">A .gltf with separate texture files: export it as one .glb. A skeleton in the file is kept; without one
-      the model goes through the rigging (made for humanoids, about 6 minutes).</p>
-    <p class="muted error" id="modelerror"></p>
-    <div class="buttons"><button type="submit" class="run" id="modelgo">Upload</button><button type="button" id="modelcancel">Cancel</button></div>
-  </form>
-</dialog>
-<dialog id="newbox">
-  <form method="dialog" id="newform">
-    <h3>A new character</h3>
-    <label>Name <input id="newname" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="e.g. lou" autocomplete="off"></label>
-    <label>Pictures (optional: you can also send them in the Input)
-      <input id="newfiles" type="file" accept=".png,.jpg,.jpeg,.webp" multiple></label>
-    <div id="newpreview" class="pics"></div>
-    <p class="muted error" id="newerror"></p>
-    <div class="buttons"><button type="submit" class="run" id="newgo">Start</button><button type="button" id="newcancel">Cancel</button></div>
-  </form>
-</dialog>
 <dialog id="helpbox" class="wide">
   <h3>How it works</h3>
   <ol class="help">
-    <li><b>1 Input</b>: start a project (+ New: make a 3D model from pictures, or upload your own), then send pictures and
-      what you want. To change one part: "Edit a part", then Find it.</li>
-    <li><b>2 Edit</b>: the Chat says every step and asks when it needs you; the Mask shows the AI's point and cube for the
-      edit (move them, then Make it); Draw is a board for a drawing tablet.</li>
-    <li><b>3 Output</b>: the model in 3D, live: each part as soon as it is made.</li>
+    <li><b>1 Start</b>: a 3D model you have, or a picture (a 3D model is made from it first).</li>
+    <li><b>2 The assets</b>, each in its own window: the 3D model (upload it) and the part (which part to change, what it
+      should become, a picture of it if you have one), then Find it.</li>
+    <li><b>3 Place</b>: the AI puts a centre point (yellow) on the part and an area cube (blue) around it. Move the point
+      (click on the model) and move, size or turn the cube until they are right, then Make it.</li>
+    <li><b>Chat</b>: every step is said there, and the AI asks there when it needs you.</li>
   </ol>
   <p class="muted">Drag the empty floor to move around, the mouse wheel on it zooms, a node moves by its title.</p>
   <div class="buttons"><button type="button" id="helpclose">Close</button></div>
