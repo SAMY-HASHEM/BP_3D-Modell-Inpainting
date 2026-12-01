@@ -98,6 +98,14 @@ class DownTo(unittest.TestCase):
         self.assertAlmostEqual(box["centre"][1] - box["size"][1] / 2, 0.2 - make_mask.DOWN_MAX * 2)
 
 
+class CoversHead(unittest.TestCase):
+    def test_which_things_reach_down(self):  # Furia's pink bow took her eyes (Dec 1)
+        self.assertTrue(make_mask.covers_head("a round steel knight helmet"))
+        self.assertTrue(make_mask.covers_head("a red baseball cap"))
+        self.assertFalse(make_mask.covers_head("a big pink bow on top of the head"))
+        self.assertFalse(make_mask.covers_head("a small golden crown"))
+
+
 class Itself(unittest.TestCase):
     def test_what_the_part_is(self):
         self.assertEqual(make_mask.itself("the slice of toast on its head").strip(), "the slice of toast")

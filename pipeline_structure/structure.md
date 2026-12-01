@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-01T15:23:48 from the folders and pipeline/scenario.json (commit c3a769f 2026-12-01 Masking: a thing hung on the neck (a necktie, a necklace) gets its cube grown down to where it ends o).
+Built 2026-12-01T18:30:39 from the folders and pipeline/scenario.json (commit f38730a 2026-12-01 Masking: a cube grown down for a thing hung on the neck makes everything in it new (use "all"), the c).
 
 ```mermaid
 flowchart TD

@@ -119,6 +119,16 @@ def down_to(folder, bottom, report=print):
                "all of it made new")
 
 
+COVERS = {"helmet", "hood", "cap", "hat", "beanie", "mask", "balaclava", "bandana", "turban", "headscarf", "wig", "hair"}
+
+
+def covers_head(words):
+    """Whether the new thing covers the head, so it may reach down it (a helmet over the brow, a cap over the eyes); a bow,
+    a crown or a tiara sits on top: its mask stays at the head's top (Furia's pink bow read down to the 70 % limit and
+    her eyes were made again without eyes, Dec 1)."""
+    return bool(COVERS & set(re.findall(r"[a-z]+", words.lower())))
+
+
 def top_of_head(folder, report=print, bottom=None):
     """For something put on the head: the part's points cut to the head's top TOP, so the face is not in the mask (on
     Furia the head is the whole upper block: the bowler hat smeared its eyes and mouth, Nov 29). The top of the head
@@ -248,7 +258,8 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         # around it: with only the empty space VoxHammer made nothing (1 new voxel for boots, Nov 26 night): the body's
         # surface there has to be made new as well, as the booted foot
         if judged.get("kind") == "add" and centre_point.region_of(itself(judged.get("find") or request["part"])) == "head":
-            share = top_of_head(folder, report, bottom_of_new(folder, model, judged.get("new") or request["change"], report))
+            new_words = judged.get("new") or request["change"]
+            share = top_of_head(folder, report, bottom_of_new(folder, model, new_words, report) if covers_head(new_words) else None)
             if share is not None and share <= ROOM_UP_TO:  # free space above the head for the hat; not with most of
                 centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # the head masked: then it was emptied (Nov 26, 30)
         if judged.get("kind") == "add" and centre_point.region_of(itself(judged.get("find") or request["part"])) == "neck":
