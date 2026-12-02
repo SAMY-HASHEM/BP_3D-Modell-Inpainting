@@ -143,15 +143,16 @@
       <div class="port in"></div>
       <div class="port out"></div>
       <div id="view" aria-label="3D view">
-        <div class="overlay">
-          <button id="layout" title="Side by side, or each where it belongs">Side by side</button>
-          <button id="fit">Fit view</button>
+        <div class="vtop" aria-label="The view">
+          <button type="button" class="ic" id="layout" data-key="L" aria-label="Side by side, or each where it belongs" title="Side by side, or each where it belongs (L)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="6.5" height="10" rx="1"/><rect x="11" y="5" width="6.5" height="10" rx="1"/></svg><kbd>L</kbd></button>
+          <button type="button" class="ic" id="one" data-key="O" aria-label="Show the parts one at a time" title="Show the parts one at a time (O)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="8" height="12" rx="1"/><path d="M3.5 8L1.5 10l2 2M16.5 8l2 2-2 2"/></svg><kbd>O</kbd></button>
+          <button type="button" class="ic" id="bones" data-key="K" aria-label="Skeleton: click a ball, Tab, R to turn a joint, as in Blender" title="Skeleton: click a ball, Tab, R to turn a joint, as in Blender (K)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="3.8" r="1.9"/><path d="M10 5.7v6.3M5 8h10M10 12l-3.2 5.2M10 12l3.2 5.2"/><circle cx="5" cy="8" r=".9" fill="currentColor"/><circle cx="15" cy="8" r=".9" fill="currentColor"/></svg><kbd>K</kbd></button>
+          <button type="button" class="ic" id="posereset" hidden data-key="Alt+R" aria-label="Reset pose: every joint back" title="Reset pose: every joint back (Alt+R)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 10a5.8 5.8 0 1 0 1.9-4.3"/><path d="M4.2 3v3.6h3.6"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/></svg><kbd>Alt+R</kbd></button>
+          <button type="button" class="ic" id="fit" data-key="." aria-label="Fit the view" title="Fit the view (.)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/><circle cx="10" cy="10" r="2.2"/></svg><kbd>.</kbd></button>
+          <button type="button" class="ic" id="keyshelp" data-key="?" aria-label="All the hotkeys" title="All the hotkeys (?)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="5" width="16.4" height="10" rx="1.6"/><path d="M5 8.2h.01M8 8.2h.01M11 8.2h.01M14 8.2h.01M6 11.8h8"/></svg><kbd>?</kbd></button>
+          <button type="button" class="ic" id="viewfull" data-key="F" aria-label="The whole window (again: back)" title="The whole window (again: back) (F)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 7.5L3 3m0 3.6V3h3.6M12.5 7.5L17 3m-3.6 0H17v3.6M7.5 12.5L3 17m0-3.6V17h3.6M12.5 12.5L17 17m-3.6 0H17v-3.6"/></svg><kbd>F</kbd></button>
         </div>
-        <div class="tools3d">
-          <button id="one" title="Show the parts one at a time">One by one</button>
-          <button id="bones" title="Show the skeleton: bones and joints (click a ball, Tab, R: rotate it, as in Blender)">Skeleton</button>
-          <button id="posereset" title="Every joint back as it was" hidden>Reset pose</button>
-        </div>
+        <div id="keys" class="vcard" hidden></div>
         <div id="onebyone"><button id="prevpart" title="The part before">&#9664;</button><span id="partname"></span><button id="nextpart" title="The next part">&#9654;</button></div>
         <div id="posehint" hidden></div>
         <div id="posetab" hidden>
@@ -171,42 +172,45 @@
         <div id="modes" aria-label="Move tools"><button data-mode="translate" class="on" title="Move (W)">Move</button>
           <button data-mode="rotate" title="Turn (E)">Turn</button><button data-mode="scale" title="Scale (R)">Scale</button>
           <button id="reset" title="Back to the automatic place">Reset</button><button id="done" title="Stop moving">Done</button></div>
-      </div>
-      <section id="editpanel" hidden aria-label="The centre point and the area cube">
-        <p id="epnone" class="muted">When the part is found, the AI's centre point (yellow) and its area cube (blue) appear on
-          the model: move them if they are not right.</p>
-        <div id="epplace" hidden>
-          <p id="epsay"></p>
-          <div class="eprow" id="epcubes" hidden></div>
-          <div class="eprow">
-            <button type="button" id="eppoint" title="Then click on the model: the centre point (and its cube) go there">&#9679; Move the centre point…</button>
-            <button type="button" data-boxmode="translate" class="on" title="Drag the cube (and the point with it)">Move the cube</button>
-            <button type="button" data-boxmode="scale" title="Make the cube bigger or smaller">Size</button>
-            <button type="button" data-boxmode="rotate" title="Turn the cube">Turn</button>
-            <button type="button" data-boxmode="shape" title="An arrow on each side (drag: only that side moves) and a dot on each corner (drag: that corner anywhere), as in the Blender add-on">Shape: sides &amp; corners</button>
-            <button type="button" id="epreset" title="The point and the cube back to where the AI put them">The AI's place</button>
-          </div>
-          <details>
-            <summary>More: what in the cube is made new, grow, room above</summary>
-            <label>What in the cubes is made new<select id="epuse">
-              <option value="part_space">The part + the empty space around it (replace a part)</option>
-              <option value="space">Only the empty space: add something, the model stays</option>
-              <option value="replace">Replace what the new part covers (a helmet for hair)</option>
-              <option value="all">Everything in the box</option>
-              <option value="part">Only the part itself</option></select></label>
-            <div class="eprow">
-              <label>Grow <span class="val" id="epgrowv"></span><input type="range" id="epgrow" min="0" max="8" step="1"></label>
-              <label>Room above <span class="val" id="eproomv"></span><input type="range" id="eproom" min="0" max="0.5" step="0.05"></label>
+        <section id="editpanel" hidden aria-label="The centre point and the area cube">
+          <p id="epnone" class="vcard muted">When the part is found, the AI's centre point (yellow) and its area cube (blue)
+            appear on the model: move them if they are not right.</p>
+          <div id="epplace" hidden>
+            <div class="vtools" aria-label="The point and the cube">
+              <button type="button" class="ic" id="eppoint" data-key="P" aria-label="Put the centre point: then click on the model" title="Put the centre point: then click on the model (P)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="1.8" fill="currentColor"/><path d="M10 1.5v2.2M10 16.3v2.2M1.5 10h2.2M16.3 10h2.2"/></svg><kbd>P</kbd></button>
+              <button type="button" data-boxmode="translate" class="ic on" data-key="G" aria-label="Move the cube (and its point)" title="Move the cube (and its point) (G)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v16M2 10h16M7.6 4.4L10 2l2.4 2.4M7.6 15.6L10 18l2.4-2.4M4.4 7.6L2 10l2.4 2.4M15.6 7.6L18 10l-2.4 2.4"/></svg><kbd>G</kbd></button>
+              <button type="button" class="ic" data-boxmode="scale" data-key="S" aria-label="Size the cube" title="Size the cube (S)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="9.5" height="9.5" rx="1"/><path d="M11 2.5h6.5V9M17.5 2.5L10 10"/></svg><kbd>S</kbd></button>
+              <button type="button" class="ic" data-boxmode="rotate" data-key="R" aria-label="Turn the cube" title="Turn the cube (R)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15.8 10a5.8 5.8 0 1 1-1.9-4.3"/><path d="M15.8 3v3.6h-3.6"/></svg><kbd>R</kbd></button>
+              <button type="button" class="ic" data-boxmode="shape" data-key="E" aria-label="Shape: drag a side arrow, or a corner dot to stretch (Shift: that corner alone)" title="Shape: drag a side arrow, or a corner dot to stretch (Shift: that corner alone) (E)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 6.2L10 3l6.5 3.2v7.6L10 17l-6.5-3.2zM3.5 6.2L10 9.4l6.5-3.2M10 9.4V17"/><circle cx="3.5" cy="6.2" r="1.5" fill="currentColor"/><circle cx="16.5" cy="13.8" r="1.5" fill="currentColor"/><circle cx="10" cy="17" r="1.5" fill="currentColor"/></svg><kbd>E</kbd></button>
+              <button type="button" class="ic" id="epreset" data-key="A" aria-label="Back to the AI's place" title="Back to the AI's place (A)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.2l1.9 5.2 5.2 1.9-5.2 1.9L10 16.4l-1.9-5.2-5.2-1.9 5.2-1.9z"/><path d="M16 14v3.5M14.2 15.8h3.6"/></svg><kbd>A</kbd></button>
+              <span class="vsep"></span>
+              <button type="button" class="ic" id="epgear" data-key="," aria-label="Settings: what in the cube is made new, grow, room above" title="Settings: what in the cube is made new, grow, room above (,)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.8"/><path d="M10 1.8v2.6M10 15.6v2.6M1.8 10h2.6M15.6 10h2.6M4.2 4.2l1.8 1.8M14 14l1.8 1.8M4.2 15.8L6 14M14 6l1.8-1.8"/></svg><kbd>,</kbd></button>
+              <button type="button" class="ic" id="epother" data-key="N" aria-label="Another part instead" title="Another part instead (N)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h12l-3-3M16.5 13h-12l3 3"/></svg><kbd>N</kbd></button>
+              <div id="epsettings" class="vcard vpop" hidden>
+                <b>Settings</b>
+                <label>What in the cubes is made new<select id="epuse">
+                  <option value="part_space">The part + the empty space around it (replace a part)</option>
+                  <option value="space">Only the empty space: add something, the model stays</option>
+                  <option value="replace">Replace what the new part covers (a helmet for hair)</option>
+                  <option value="all">Everything in the box</option>
+                  <option value="part">Only the part itself</option></select></label>
+                <label>Grow <span class="val" id="epgrowv"></span><input type="range" id="epgrow" min="0" max="8" step="1"></label>
+                <label>Room above <span class="val" id="eproomv"></span><input type="range" id="eproom" min="0" max="0.5" step="0.05"></label>
+              </div>
             </div>
-          </details>
-          <div class="eprow" id="epconfirmrow">
-            <button type="button" class="run" id="epconfirm" title="The centre point and the cube are right: on to Make">Confirm the placement &#10003;</button>
-            <button type="button" id="epother">Another part instead</button>
+            <div id="epcard" class="vcard">
+              <button type="button" id="epfold" class="fold" title="Fold the text (H)" aria-label="Fold the text">&#8211;</button>
+              <p id="epsay"></p>
+              <div class="eprow" id="epcubes" hidden></div>
+              <div class="eprow" id="epconfirmrow">
+                <button type="button" class="run" id="epconfirm" data-key="C" title="The centre point and the cube are right: on to Make (C)">Confirm the placement &#10003; <kbd>C</kbd></button>
+              </div>
+              <p id="epconfirmed" class="confirmed" hidden>&#10003; Confirmed: on to <b>4 Make</b>.
+                <button type="button" id="epunlock" title="Move the point or the cube again (then confirm again)">Change it</button></p>
+            </div>
           </div>
-          <p id="epconfirmed" class="confirmed" hidden>&#10003; Placement confirmed: on to <b>4 Make</b>.
-            <button type="button" id="epunlock" title="Move the point or the cube again (then confirm again)">Change it again</button></p>
-        </div>
-      </section>
+        </section>
+      </div>
     </section>
 
     <!-- 4 MAKE: the goal (the expected photos, front and side), the confirmed mask, Make it; then how it went -->
