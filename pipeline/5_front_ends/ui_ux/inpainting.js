@@ -197,8 +197,99 @@ function bones() {
     const balls = list.map(bone => { const s = new THREE.Mesh(ball, ballMat); s.scale.setScalar(size * 0.008); s.renderOrder = 11; s.userData.bone = bone; scene.add(s); return s; });
     boneViews.push({ helper, balls }); }
 }
-function followBones() { const v = new THREE.Vector3(); for (const b of boneViews) for (const s of b.balls) s.position.copy(s.userData.bone.getWorldPosition(v)); }
+function followBones() { const v = new THREE.Vector3(); for (const b of boneViews) for (const s of b.balls) {
+  s.position.copy(s.userData.bone.getWorldPosition(v));
+  if (typeof POSE !== "undefined" && POSE.bone === s.userData.bone && s.material !== ballHot) { POSE.ball = s; s.material = ballHot; } } }
+// ---- the joints posed as in Blender (Samy, Dec 2): with the skeleton shown, click a ball (the joint is chosen), Tab
+// (pose mode), R: the joint turns with the mouse around the view's axis; X, Y or Z: around that axis (again: free);
+// a click or Enter keeps it, Esc or a right click puts it back. Reset pose: every joint as it was. Seen only here:
+// the model's file does not change.
+const ballHot = new THREE.MeshBasicMaterial({ color: 0xf5d250, depthTest: false, transparent: true });
+const POSE = { bone: null, ball: null, mode: false, turn: null, moved: new Set() };
+function poseHint() {
+  const el = $("#posehint"); if (!el) return;
+  const name = POSE.bone ? (POSE.bone.name || "joint") : "";
+  if (!bonesOn) { el.hidden = true; return; }
+  el.hidden = false;
+  if (POSE.turn) {
+    const deg = Math.round(POSE.turn.angle * 180 / Math.PI);
+    el.innerHTML = `<b>R</b> ${name}: ${deg}°${POSE.turn.axis ? " around " + POSE.turn.axis.toUpperCase() : ""} · X/Y/Z: axis · click or Enter: keep · Esc: back`;
+  } else if (POSE.mode) el.innerHTML = `<b>Pose mode</b> · ${name || "click a joint"} · R: rotate · Tab: leave`;
+  else el.innerHTML = name ? `<b>${name}</b> chosen · Tab: pose mode` : "Click a joint (a ball) to choose it";
+}
+function chooseBall(s) {
+  if (POSE.ball && POSE.ball !== s) POSE.ball.material = ballMat;
+  POSE.ball = s; POSE.bone = s ? s.userData.bone : null;
+  if (s) s.material = ballHot;
+  poseHint(); wake();
+}
+// a click near a ball chooses it (the balls are small: the nearest within 16 pixels on the screen)
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!bonesOn || POSE.turn || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || EDIT.pointing) return;
+  const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+  let best = null, dist = 16;
+  for (const b of boneViews) for (const s of b.balls) {
+    v.copy(s.position).project(camera);
+    const d = Math.hypot((v.x + 1) / 2 * r.width - (e.clientX - r.left), (1 - v.y) / 2 * r.height - (e.clientY - r.top));
+    if (d < dist) { dist = d; best = s; }
+  }
+  if (best) chooseBall(best);
+});
+let mouse = [0, 0];
+addEventListener("pointermove", e => {
+  mouse = [e.clientX, e.clientY];
+  if (!POSE.turn) return;
+  const t = POSE.turn, a = Math.atan2(e.clientY - t.cy, e.clientX - t.cx);
+  t.angle = -(a - t.a0);  // the screen's y goes down: as the mouse goes round counter-clockwise, so does the joint
+  turnBone(); poseHint();
+});
+function turnBone() {
+  const t = POSE.turn, bone = POSE.bone;
+  const axis = t.axis ? new THREE.Vector3(+(t.axis === "x"), +(t.axis === "y"), +(t.axis === "z"))
+                      : camera.getWorldDirection(new THREE.Vector3()).negate();  // the view's axis, as Blender's R
+  const delta = new THREE.Quaternion().setFromAxisAngle(axis, t.angle);
+  const world = delta.multiply(t.startWorld);  // the joint's new turn in the world, then in its parent's space
+  const parent = bone.parent ? bone.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+  bone.quaternion.copy(parent.invert().multiply(world));
+  wake();
+}
+function startTurn() {
+  const bone = POSE.bone; if (!bone) return;
+  if (!bone.userData.rest) bone.userData.rest = bone.quaternion.clone();
+  const r = renderer.domElement.getBoundingClientRect(), p = bone.getWorldPosition(new THREE.Vector3()).project(camera);
+  const cx = r.left + (p.x + 1) / 2 * r.width, cy = r.top + (1 - p.y) / 2 * r.height;
+  POSE.turn = { start: bone.quaternion.clone(), startWorld: bone.getWorldQuaternion(new THREE.Quaternion()), cx, cy,
+                a0: Math.atan2(mouse[1] - cy, mouse[0] - cx), angle: 0, axis: null };
+  controls.enabled = false; poseHint();
+}
+function endTurn(keep) {
+  if (!POSE.turn) return;
+  if (!keep) POSE.bone.quaternion.copy(POSE.turn.start); else POSE.moved.add(POSE.bone);
+  POSE.turn = null; controls.enabled = true; $("#posereset").hidden = !POSE.moved.size; poseHint(); wake();
+}
+addEventListener("keydown", e => {
+  if (!bonesOn || e.target.closest?.("input, textarea, select")) return;
+  const k = e.key.toLowerCase();
+  if (POSE.turn) {
+    if (["x", "y", "z"].includes(k)) { POSE.turn.axis = POSE.turn.axis === k ? null : k; turnBone(); poseHint(); e.preventDefault(); }
+    else if (k === "enter") { endTurn(true); e.preventDefault(); }
+    else if (k === "escape") { endTurn(false); e.preventDefault(); }
+    return;
+  }
+  if (k === "tab" && POSE.bone) { POSE.mode = !POSE.mode; poseHint(); e.preventDefault(); return; }
+  if (k === "r" && POSE.mode && POSE.bone && !selected) { startTurn(); e.preventDefault(); }
+});
+addEventListener("pointerdown", e => {  // while turning: a click keeps it, a right click puts it back
+  if (!POSE.turn) return;
+  e.preventDefault(); e.stopPropagation(); endTurn(e.button === 0);
+}, { capture: true });
+addEventListener("contextmenu", e => { if (POSE.turn) e.preventDefault(); });
+$("#posereset").onclick = () => {
+  for (const b of POSE.moved) if (b.userData.rest) b.quaternion.copy(b.userData.rest);
+  POSE.moved.clear(); $("#posereset").hidden = true; wake();
+};
 $("#bones").onclick = () => { bonesOn = !bonesOn; $("#bones").classList.toggle("on", bonesOn);
+  if (!bonesOn) { endTurn(false); chooseBall(null); POSE.mode = false; }
   for (const id in loaded) opacity(loaded[id], bonesOn ? Math.min(loaded[id].opacity ?? 1, 0.45) : 1);
   bones(); legend();
   if (bonesOn && !boneViews.length) alert("No part here has a skeleton yet."); };
