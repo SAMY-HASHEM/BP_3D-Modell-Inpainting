@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-02T19:12:44 from the folders and pipeline/scenario.json (commit d124adc 2026-12-01 Studio: a node on the whole screen is lifted out of the floor onto the page; the start does not wait ).
+Built 2026-12-02T19:58:47 from the folders and pipeline/scenario.json (commit b62620f 2026-12-02 Inpainting page: the address opens the Studio; the old page at /old/ until the Studio has everything).
 
 ```mermaid
 flowchart TD
@@ -133,7 +133,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-12-01 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-12-02 |
 
 ## Archive
 

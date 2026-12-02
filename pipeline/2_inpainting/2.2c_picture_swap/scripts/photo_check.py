@@ -7,7 +7,8 @@ right hand, Nov 29) looks at the photo before and after the edit and says:
 
     changed_where_asked   the change is on the part that was named
     picture_side          on which side of the picture the change is (checked against where the figure's own left or
-                          right part is on this photo, when the part names a side)
+                          right part is on this photo, when the part names a side): measured from the changed pixels
+                          (measured_side); the AI's answer only when too little changed to measure
     pose_kept             arms and legs where they were (a raised arm can't be made by masking)
     rest_kept             nothing else changed: no part gone, nothing else added
     matches_request       it shows what was asked for
@@ -68,6 +69,26 @@ def picture_side(part, view):
     return None
 
 
+def measured_side(before, after, least=400, near=0.04):
+    """Which side of the picture changed: "left", "right" or "middle", measured from the pixels that differ between the
+    photo before and the expected photo (the middle of the changed pixels against the middle of the figure), or None
+    when too few changed to say. The vision AI, asked for the picture's side, said "left" three times for a knife in the
+    robot's left hand that is on the picture's right (it took the figure's own left, Dec 2)."""
+    import numpy as np
+    b = np.asarray(before.convert("RGB"), int)
+    a = np.asarray(after.convert("RGB").resize(before.size), int)
+    figure = np.abs(b - 128).sum(-1) > 24  # the figure on the photos' #808080
+    if not figure.any():
+        return None
+    cols = np.flatnonzero(figure.any(0))
+    middle, width = (cols.min() + cols.max()) / 2, max(cols.max() - cols.min(), 1)
+    xs = np.nonzero(np.abs(a - b).sum(-1) > 90)[1]
+    if len(xs) < least:
+        return None
+    offset = (xs.mean() - middle) / width
+    return "middle" if abs(offset) < near else "right" if offset > 0 else "left"
+
+
 def check(folder, seed=1, ai=True, model=None, report=print):
     """The check of the expected photo of `seed` (its main view): a dict with the answers, "verdict" ("pass" / "redo"),
     "score" (more is better) and "say"; written to photo_check_seed<N>.json."""
@@ -93,14 +114,15 @@ def check(folder, seed=1, ai=True, model=None, report=print):
         if own:
             del model
     want_side = picture_side(part, view["view"])
-    side_ok = want_side is None or str(data.get("picture_side", "")).lower() == want_side
+    seen_side = measured_side(before, after) or str(data.get("picture_side", "")).lower()  # measured; the AI's word only
+    side_ok = want_side is None or seen_side == want_side                                 # when too little changed
     checks = {"changed_where_asked": data.get("changed_where_asked") is True,
               "side": side_ok,
               "pose_kept": data.get("pose_kept") is True,
               "rest_kept": data.get("rest_kept") is True,
               "matches_request": data.get("matches_request") is True}
     failed = [k for k, ok in checks.items() if not ok]
-    result.update(answer=data or text[:300], checks=checks, want_side=want_side,
+    result.update(answer=data or text[:300], checks=checks, want_side=want_side, seen_side=seen_side,
                   verdict="pass" if not failed else "redo",
                   score=sum(checks.values()) + (2 if checks["side"] and checks["changed_where_asked"] else 0),
                   say=("the expected photo shows what was asked" if not failed else
