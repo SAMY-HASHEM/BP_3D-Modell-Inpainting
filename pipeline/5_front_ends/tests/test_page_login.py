@@ -87,6 +87,16 @@ class Studio(unittest.TestCase):  # the one-window interface (ui_ux/) at /studio
         self.assertEqual(self.code("/studio")[0], 200)  # redirected to /studio/
         self.assertEqual(self.code("/studio/studio.js")[0], 200)
 
+    def test_the_root_opens_the_studio_the_old_page_at_old(self):  # Samy, Dec 2: the address opened the old page
+        code, body = self.code("/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"Inpainting Studio", body)
+        self.assertIn(b'<base href="./">', body)  # its addresses from the root
+        code, body = self.code("/old/")
+        self.assertEqual(code, 200)
+        self.assertIn(b'<base href="../">', body)
+        self.assertNotIn(b"Inpainting Studio", body)
+
     def test_nothing_outside_its_folder(self):
         for path in ("/studio/..%2Fscripts%2Faccounts.py", "/studio/../scripts/accounts.py", "/studio/.hidden"):
             self.assertIn(self.code(path)[0], (400, 404))

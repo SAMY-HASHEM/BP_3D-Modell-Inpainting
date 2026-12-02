@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-01T22:45:47 from the folders and pipeline/scenario.json (commit 9148f12 2026-12-01 Inpainting page: --host and --accounts, so it can run as a website of its own on the NC (as ComfyUI o).
+Built 2026-12-02T19:12:44 from the folders and pipeline/scenario.json (commit d124adc 2026-12-01 Studio: a node on the whole screen is lifted out of the floor onto the page; the start does not wait ).
 
 ```mermaid
 flowchart TD
