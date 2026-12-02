@@ -361,6 +361,7 @@ let edits = [], epPicture = null, lastState = null, opened = null;
 function hostOf(edit) { return loaded[String(edit.model || "").startsWith("edits/") ? "02_character" : "01_base_body"] || null; }
 function dropEdit() {
   if (gizmo.object && EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach();
+  shapeDrag = null; controls.enabled = true;
   if (EDIT.group) { EDIT.group.parent?.remove(EDIT.group); EDIT.group.traverse(m => m.geometry?.dispose()); }
   Object.assign(EDIT, { id: null, key: "", group: null, cubes: [], host: null });
   pointing(false); cubeButtons();
@@ -386,12 +387,16 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
     return { box, ball, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || o.centre } };
   });
   host.object.add(g);
-  Object.assign(EDIT, { id: edit.id, key, group: g, cubes, host, active: Math.min(keepActive, cubes.length - 1) });
+  const handles = new THREE.Group(); handles.visible = false; g.add(handles);
+  Object.assign(EDIT, { id: edit.id, key, group: g, cubes, host, handles, unit: 0.012 * height / (host.object.scale.x || 1),
+                        active: Math.min(keepActive, cubes.length - 1) });
+  P.points.forEach((o, i) => { if (o.box.corners) setShape(cubes[i], o.box.corners.map(v => new THREE.Vector3(...v))); });
   activate(EDIT.active);
 }
 function activate(i) {  // the cube the gizmo moves
   EDIT.active = i;
   EDIT.cubes.forEach((c, k) => c.box.material = k === i ? boxMatOn : boxMat);
+  if (EDIT.shaping) { if (gizmo.object && EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach(); updateHandles(); cubeButtons(); return; }
   if (EDIT.cubes[i] && !$("#epplace").hidden && !isConfirmed()) { gizmo.attach(EDIT.cubes[i].box); $("#modes").classList.remove("show"); }
   cubeButtons();
 }
@@ -403,10 +408,92 @@ function cubeButtons() {
 }
 gizmo.addEventListener("objectChange", () => {  // a point goes with its cube
   const c = EDIT.cubes.find(c => c.box === gizmo.object);
-  if (c && gizmo.mode === "translate") c.ball.position.copy(c.box.position).add(c.offset); });
+  if (c && gizmo.mode === "translate") c.ball.position.copy(c.box.position).add(c.offset); updateHandles(); });
 gizmo.addEventListener("dragging-changed", e => { if (!e.value && EDIT.cubes.some(c => c.box === gizmo.object)) saveCube(EDIT.active); });
-const cubeNow = c => { const r = c.box.rotation;
-  return { centre: c.box.position.toArray(), size: c.box.scale.toArray().map(v => Math.max(Math.abs(v), 1e-3)), turn: [r.x * R2D, r.y * R2D, r.z * R2D] }; };
+// ---- the cube shaped by hand (the Blender add-on's arrows and dots, Dec 2): its 8 corners in cube_area's order
+const SIGNS = [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [1, -1, -1], [1, -1, 1], [1, 1, 1], [1, 1, -1]];
+const TRIS = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 4, 5], [0, 5, 1], [3, 2, 6], [3, 6, 7], [0, 3, 7], [0, 7, 4], [1, 5, 6], [1, 6, 2]];
+const EDGES12 = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+const SIDES = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]];  // the corners of each side
+const handleMat = new THREE.MeshBasicMaterial({ color: 0xcbb98d, depthTest: false, transparent: true });
+const handleHot = new THREE.MeshBasicMaterial({ color: 0xf5d250, depthTest: false, transparent: true });
+let shapeDrag = null;
+function cornersOf(c) {  // the cube's corners in the edited model's coordinates
+  c.box.updateMatrix();
+  return c.shaped ? c.local.map(v => v.clone().applyMatrix4(c.box.matrix))
+                  : SIGNS.map(s => new THREE.Vector3(...s).multiplyScalar(0.5).applyMatrix4(c.box.matrix));
+}
+function setShape(c, corners) {  // the cube drawn from its 8 corners (any shape), its middle at its centre
+  const mid = corners.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / 8);
+  c.local = corners.map(v => v.clone().sub(mid));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(c.local.flatMap(v => v.toArray()), 3));
+  geo.setIndex(TRIS.flat()); geo.computeVertexNormals();
+  const lines = new THREE.BufferGeometry();
+  lines.setAttribute("position", new THREE.Float32BufferAttribute(EDGES12.flatMap(([a, b]) => [...c.local[a].toArray(), ...c.local[b].toArray()]), 3));
+  c.box.geometry.dispose(); c.box.geometry = geo;
+  const edge = c.box.children[0]; edge.geometry.dispose(); edge.geometry = lines;
+  c.box.position.copy(mid); c.box.rotation.set(0, 0, 0); c.box.scale.set(1, 1, 1);
+  c.offset = c.ball.position.clone().sub(c.box.position);
+  c.shaped = true;
+}
+function updateHandles() {  // the active cube's arrows (sides) and dots (corners), only with the Shape tool
+  const H = EDIT.handles; if (!H) return;
+  const c = EDIT.cubes[EDIT.active], on = !!(EDIT.shaping && c && !isConfirmed() && !$("#epplace").hidden);
+  H.visible = on; if (!on) return;
+  if (!H.children.length) {
+    for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), handleMat); m.userData.corner = i; m.renderOrder = 30; H.add(m); }
+    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2, 14), handleMat); m.userData.side = i; m.renderOrder = 30; H.add(m); }
+  }
+  const corners = cornersOf(c), mid = c.box.position, u = EDIT.unit;
+  for (const m of H.children) {
+    m.material = shapeDrag && shapeDrag.handle === m ? handleHot : handleMat;
+    if (m.userData.corner !== undefined) { m.position.copy(corners[m.userData.corner]); m.scale.setScalar(u); continue; }
+    const side = SIDES[m.userData.side], centre = side.reduce((a, k) => a.add(corners[k]), new THREE.Vector3()).multiplyScalar(0.25);
+    const out = centre.clone().sub(mid).normalize();
+    m.position.copy(centre).addScaledVector(out, 2.2 * u); m.scale.setScalar(u);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out);  // the cone points out of its side
+  }
+  wake();
+}
+function rayAt(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  const v = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  const rc = new THREE.Raycaster(); rc.setFromCamera(v, camera); return rc;
+}
+// a drag on a handle goes before the camera and the move tool (captured on the way down to the canvas)
+view.addEventListener("pointerdown", e => {
+  if (!EDIT.handles || !EDIT.handles.visible || e.button !== 0) return;
+  const hit = rayAt(e).intersectObjects(EDIT.handles.children, false)[0]; if (!hit) return;
+  e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
+  const c = EDIT.cubes[EDIT.active], start = cornersOf(c), toLocal = EDIT.host.object.matrixWorld.clone().invert();
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), hit.point);
+  let normal = null;
+  if (hit.object.userData.side !== undefined) {
+    const side = SIDES[hit.object.userData.side];
+    normal = side.reduce((a, k) => a.add(start[k]), new THREE.Vector3()).multiplyScalar(0.25).sub(c.box.position).normalize();
+  }
+  shapeDrag = { handle: hit.object, c, start, toLocal, plane, from: hit.point.clone().applyMatrix4(toLocal), normal };
+  updateHandles();
+}, { capture: true });
+view.addEventListener("pointermove", e => {
+  if (!shapeDrag) return;
+  e.stopPropagation();
+  const p = rayAt(e).ray.intersectPlane(shapeDrag.plane, new THREE.Vector3()); if (!p) return;
+  const d = p.applyMatrix4(shapeDrag.toLocal).sub(shapeDrag.from), corners = shapeDrag.start.map(v => v.clone());
+  const h = shapeDrag.handle.userData;
+  if (h.corner !== undefined) corners[h.corner].add(d);  // a dot: that corner anywhere
+  else { const t = d.dot(shapeDrag.normal); for (const k of SIDES[h.side]) corners[k].addScaledVector(shapeDrag.normal, t); }  // an arrow: that side in or out
+  setShape(shapeDrag.c, corners); updateHandles();
+}, { capture: true });
+for (const ev of ["pointerup", "pointercancel"]) view.addEventListener(ev, e => {
+  if (!shapeDrag) return;
+  e.stopPropagation(); shapeDrag = null; controls.enabled = true; updateHandles(); saveCube(EDIT.active);
+}, { capture: true });
+
+const cubeNow = c => { if (c.shaped) return { corners: cornersOf(c).map(v => v.toArray()) };  // shaped: its corners
+  const r = c.box.rotation;
+  return { centre: c.box.position.toArray(), size: c.box.scale.toArray().map(v => Math.max(Math.abs(v), 1e-3)), turn: [r.x * R2D, r.y * R2D, r.z * R2D], corners: null }; };
 const maskNow = () => ({ use: $("#epuse").value, grow: +$("#epgrow").value, room: +$("#eproom").value });
 function remember(r) { if (r && r.points) EDIT.key = EDIT.id + JSON.stringify(r.points.points.map(o => [o.box, o.centre])); }
 async function saveCube(i, centre) {
@@ -415,8 +502,11 @@ async function saveCube(i, centre) {
   catch (e) { alert(e.message); }
 }
 for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
-  const c = EDIT.cubes[EDIT.active]; if (!c) return; pointing(false); gizmo.attach(c.box); gizmo.setMode(b.dataset.boxmode);
-  for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o === b); };
+  const c = EDIT.cubes[EDIT.active]; if (!c) return; pointing(false);
+  EDIT.shaping = b.dataset.boxmode === "shape";
+  if (EDIT.shaping) gizmo.detach(); else { gizmo.attach(c.box); gizmo.setMode(b.dataset.boxmode); }
+  for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o === b);
+  updateHandles(); };
 // put the point here: the next click on the model moves the active cube's point there, and its cube with it;
 // a click on a cube (not on the model) makes that cube the active one
 function pointing(on) { EDIT.pointing = on; $("#view").classList.toggle("pointing", on); $("#eppoint")?.classList.toggle("on", on); }
@@ -440,7 +530,8 @@ renderer.domElement.addEventListener("pointerup", e => {
 });
 $("#epreset").onclick = async () => {
   const c = EDIT.cubes[EDIT.active]; if (!c) return;
-  try { await api("api/edit_box", { project: current, edit: EDIT.id, index: EDIT.active, centre: c.ai.centre, box: c.ai.box }); EDIT.key = ""; refresh(); }
+  const ai = c.ai.box, box = { centre: ai.centre, size: ai.size, turn: ai.turn || [0, 0, 0], corners: null };
+  try { await api("api/edit_box", { project: current, edit: EDIT.id, index: EDIT.active, centre: c.ai.centre, box }); EDIT.key = ""; refresh(); }
   catch (e) { alert(e.message); }
 };
 function sliders() { $("#epgrowv").textContent = `${$("#epgrow").value} voxel${$("#epgrow").value === "1" ? "" : "s"}`;
@@ -468,7 +559,8 @@ function lockPlacement() {
   for (const b of document.querySelectorAll("#epplace [data-boxmode], #eppoint, #epreset, #epuse, #epgrow, #eproom")) b.disabled = on;
   $("#epconfirmrow").hidden = on; $("#epconfirmed").hidden = !on;
   if (on) { pointing(false); if (EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach(); }
-  else if (EDIT.cubes[EDIT.active] && !$("#epplace").hidden) gizmo.attach(EDIT.cubes[EDIT.active].box);
+  else if (EDIT.cubes[EDIT.active] && !$("#epplace").hidden && !EDIT.shaping) gizmo.attach(EDIT.cubes[EDIT.active].box);
+  updateHandles();
 }
 $("#epconfirm").onclick = () => {
   if (!EDIT.id) return;

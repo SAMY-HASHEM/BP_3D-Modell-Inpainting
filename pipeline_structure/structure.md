@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-02T19:58:47 from the folders and pipeline/scenario.json (commit b62620f 2026-12-02 Inpainting page: the address opens the Studio; the old page at /old/ until the Studio has everything).
+Built 2026-12-02T20:05:32 from the folders and pipeline/scenario.json (commit be2a125 2026-12-02 Studio: 3 Mask placement with a confirm, 4 Make (the goal photos, the confirmed mask, Make it, how it).
 
 ```mermaid
 flowchart TD
@@ -102,7 +102,7 @@ flowchart TD
 | 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-29 |
 | 2.2a views | views12.py | — | — | yes | 2026-11-26 |
 | 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
-| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, photo_check.py, picture_check.py | — | yes | 2026-11-29 |
+| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, photo_check.py, picture_check.py | — | yes | 2026-12-02 |
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |

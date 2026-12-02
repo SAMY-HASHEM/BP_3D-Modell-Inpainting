@@ -213,9 +213,16 @@ def judge(model_path, folder, part, change, expected=None, new=None, ai=True, re
     has_photos = os.path.isfile(os.path.join(folder, "photos.json"))
     thing = (new or change.split(",")[0]).strip() or "part"
     rounds, corrections = [], []
+    shaped = lambda k: result["points"][k]["box"].get("corners") is not None  # its corners pulled by hand (the Studio's
+    # Shape, the add-on's dots and arrows): the user's shape stays; the judge says what it thinks, it does not change it
+    for k in range(len(result["points"])):
+        if shaped(k):
+            corrections.append({"round": 0, "cube": k + 1, "why": "shaped by hand", "grew": "kept as it is"})
     for round_ in range(1, ROUNDS + 1):
         before = len(corrections)
         for k, one in enumerate(result["points"]):  # 1: never smaller than its object
+            if shaped(k):
+                continue
             mine = part_points[pieces == k] if pieces is not None and len(pieces) == len(part_points) else part_points
             if len(mine) and cube_area.inside_box(mine, cube_area.corners_of(one["box"])).mean() < 0.99:
                 one["box"] = within_limit(dict(around(one["box"], mine, vertices), limit=one["box"].get("limit")))
@@ -228,6 +235,8 @@ def judge(model_path, folder, part, change, expected=None, new=None, ai=True, re
                 if key not in largest or amount > largest[key][1]:
                     largest[key] = (direction, amount, why)
             for (k, _), (direction, amount, why) in sorted(largest.items(), key=lambda x: x[0][0]):
+                if shaped(k):
+                    continue
                 limit = result["points"][k]["box"].get("limit")
                 grown = inside_space(grow_side(result["points"][k]["box"], direction, amount=amount), vertices,
                                      result["mask"].get("room", 0.0))
@@ -237,9 +246,9 @@ def judge(model_path, folder, part, change, expected=None, new=None, ai=True, re
                     continue  # at the edge of TRELLIS.2's space already
                 result["points"][k]["box"] = grown
                 corrections.append({"round": round_, "cube": k + 1, "why": why, "grew": f"{amount:.3f} on that side"})
-        rounds.append({"round": round_, "corrections": len(corrections) - before})
+        rounds.append({"round": round_, "corrections": len([c for c in corrections[before:] if c["round"]])})
         report(f"3.5 mask judge, round {round_}: {len(corrections) - before} correction(s)")
-        if len(corrections) == before:
+        if not any(c["round"] == round_ for c in corrections[before:]):
             break
     # 3: measured, the corrected cubes
     measured = check((vertices, faces), {"boxes": [o["box"] for o in result["points"]], **result["mask"]},
