@@ -154,6 +154,18 @@
         </div>
         <div id="onebyone"><button id="prevpart" title="The part before">&#9664;</button><span id="partname"></span><button id="nextpart" title="The next part">&#9654;</button></div>
         <div id="posehint" hidden></div>
+        <div id="posetab" hidden>
+          <button id="posetabbtn" class="sidetab" title="Common poses for the skeleton">Poses</button>
+          <div id="poselist" hidden>
+            <button data-pose="A" title="Arms down at 45 degrees">A pose</button>
+            <button data-pose="T" title="Arms straight out to the sides">T pose</button>
+            <button data-pose="X" title="Arms up and out, legs apart">X pose</button>
+            <button data-pose="I" title="Arms straight down">Arms down</button>
+            <button data-pose="F" title="Arms straight forward">Arms forward</button>
+            <button data-pose="U" title="Arms straight up">Arms up</button>
+            <button data-pose="rest" title="Every joint as the model came">As it came</button>
+          </div>
+        </div>
         <div class="empty" id="empty">No 3D model yet.<br>It appears here as soon as it is there.</div>
         <div class="legend" id="legend"></div>
         <div id="modes" aria-label="Move tools"><button data-mode="translate" class="on" title="Move (W)">Move</button>
