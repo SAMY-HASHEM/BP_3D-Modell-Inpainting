@@ -1,5 +1,6 @@
 // Inpainting Studio: the window itself. One floor, the pipeline as nodes flowing one way, left to right (the sketch,
-// design/main- panal.png): Start -> the assets (the 3D model or the picture; the part) -> Place -> Chat. This file: the
+// design/main- panal.png): Start -> the assets (the 3D model or the picture; the part) -> 3 Centre point -> 4 Area
+// cube -> 5 Make -> Chat. This file: the
 // floor (pan, zoom), the nodes in their columns (moved by their title, never into another column), the wires (they may
 // join: the model and the part both go into Place), the way chosen (3D model or picture), full screen for a node, the
 // menu, and the drawing board.
@@ -25,7 +26,7 @@ const view = { x: 0, y: 0, k: 1 };
 // the wires: from -> to (always out on the right of one, in on the left of the other: one direction)
 const EDGES = [["node-start", "node-model"], ["node-start", "node-picture"], ["node-start", "node-part"],
                ["node-model", "node-place"], ["node-picture", "node-place"], ["node-part", "node-place"],
-               ["node-place", "node-make"], ["node-make", "node-chat"]];
+               ["node-place", "node-cube"], ["node-cube", "node-make"], ["node-make", "node-chat"]];
 const shown = node => node && !node.hidden && !node.classList.contains("full");
 
 function place() {
@@ -205,10 +206,16 @@ function full(node, button) {
   drawWires();
 }
 document.addEventListener("fullscreenchange", () => {
-  if (!document.fullscreenElement && lifted) full(lifted.node, lifted.button);  // left with the browser's Esc
+  if (!lifted) return;
+  if (document.fullscreenElement === lifted.node) { lifted.fs = true; return; }
+  // left with the browser's Esc: only the node that had the browser's full screen goes back. The whole window handed
+  // from one node to the next (3 -> 4, Dec 7) ends the last one's full screen too: that must not put the new one back.
+  if (!document.fullscreenElement && lifted.fs) full(lifted.node, lifted.button);
 });
 for (const b of $$(".nodefull")) b.addEventListener("click", () => {
-  const fs = b.dataset.full === "node-place" && $("#viewfull");  // node 3: its 3D view on the whole screen (Dec 2)
+  // the node that holds the 3D view (3 Centre point, or 4 Area cube once the points are confirmed): the 3D view alone
+  // on the whole screen (Dec 2)
+  const fs = $("#" + b.dataset.full)?.contains($("#view")) && $("#viewfull");
   if (fs && !lifted) fs.click(); else full($("#" + b.dataset.full), b);
 });
 addEventListener("keydown", e => {
@@ -329,7 +336,10 @@ function board(url) {  // the picture the board draws on (the last picture given
 
 /* ---------------------------------------------------------------- for inpainting.js; start */
 $("#drawwrap").addEventListener("toggle", () => { sizeInk(); drawWires(); });
-window.studio = { path, focus, board, wires: drawWires, fit, layout };
+// full(id): that node on the whole screen (the one that had it goes back onto the floor); lifted(): which has it
+window.studio = { path, focus, board, wires: drawWires, fit, layout,
+                  full: id => { const n = $("#" + id); if (n && (!lifted || lifted.node !== n)) full(n, $(".nodefull", n)); },
+                  lifted: () => (lifted ? lifted.node.id : null) };
 let booted = false;  // started at the first frame, or after a moment when no frame comes (a tab in the background)
 function boot() {
   if (booted) return;

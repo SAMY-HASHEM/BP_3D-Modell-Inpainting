@@ -816,9 +816,11 @@ def do_edit(name, edit):
         how = {"found": f"I found the {pj.get('find') or request['part']} in {points['found_in']} of {points['of']} photos",
                "skeleton": f"I didn't see the {request['part']} on the model, so the skeleton's {points.get('region')} says where",
                "none": f"I couldn't find the {request['part']}: put the points by hand"}[found]
-        chat_pictures(name, f"{pj['say'].capitalize()}.\n{how}: {n} point{'s' if n > 1 else ''}, each with its own cube "
-                      f"(yellow points, blue cubes). Move them if they're not right, then press **Make it**: the mask judge "
-                      "then grows every cube until it holds what the expected photo shows.",
+        chat_pictures(name, f"{pj['say'].capitalize()}.\n{how}: {n} centre point{'s' if n > 1 else ''} (yellow). In "
+                      f"**3 Centre point** drag {'them' if n > 1 else 'it'} over the model if {'they are' if n > 1 else 'it is'} "
+                      "not right (P adds one, X removes one) and confirm; then **4 Area cube** shows a cube around each "
+                      "point to correct and confirm, and **5 Make** makes it: the mask judge grows every cube until it "
+                      "holds what the expected photo shows.",
                       [os.path.join(folder, "points.jpg"), os.path.join(folder, "after_seed1.png")])
     elif result.get("stopped") == "prompt":
         inpainting_says(name, f"Before I start: {result['judge'].get('question') or result['judge']['say']}")

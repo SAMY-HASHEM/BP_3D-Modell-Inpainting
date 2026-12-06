@@ -67,6 +67,23 @@ class Scenario(unittest.TestCase):
         for box, mask in (({"size": [0, 1, 1]}, None), ({"centre": [1, 2]}, None), (None, {"use": "everything"})):
             with self.assertRaises(ValueError):
                 page.edit_box(name, edit, 0, None, box, mask)
+        # 3 Centre point: a point added and removed, then confirmed; 4 Area cube: a shaped cube kept, then confirmed
+        added = page.edit_point(name, edit, add=[0, 2, 0])
+        self.assertEqual(len(added["points"]), 3)
+        self.assertEqual(len(page.edit_point(name, edit, remove=2)["points"]), 2)
+        for bad in ({"add": [0, 2]}, {"remove": 9}, {}):
+            with self.assertRaises(ValueError):
+                page.edit_point(name, edit, **bad)
+        with self.assertRaises(ValueError):
+            page.edit_confirm(name, edit, "cubes")
+        page.edit_confirm(name, edit, "points")
+        corners = [[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)]
+        shaped = page.edit_box(name, edit, 0, None, {"corners": corners})
+        self.assertEqual(shaped["points"][0]["box"]["corners"], corners)  # kept (they were dropped before Dec 7)
+        with self.assertRaises(ValueError):
+            page.edit_box(name, edit, 0, None, {"corners": corners[:7]})
+        page.edit_confirm(name, edit, "cubes")
+        self.assertEqual(page.edits_state(name)[0]["points"]["confirmed"], {"points": True, "cubes": True})
         page.edit_go(name, edit)
         self.assertEqual(page.edits_state(name)[0]["stage"], "working")
         with self.assertRaises(ValueError):

@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-02T20:05:32 from the folders and pipeline/scenario.json (commit be2a125 2026-12-02 Studio: 3 Mask placement with a confirm, 4 Make (the goal photos, the confirmed mask, Make it, how it).
+Built 2026-12-07T00:32:40 from the folders and pipeline/scenario.json (commit 8dc5096 2026-12-02 Studio: the real full screen; node 3: its 3D view alone on the whole monitor).
 
 ```mermaid
 flowchart TD
@@ -120,7 +120,7 @@ flowchart TD
 | 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-30 |
 | 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-29 |
 | 3.4c protected mask | — | — | — | yes | 2026-11-26 |
-| 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-30 |
+| 3.5 mask judge | — | mask_judge.py | — | yes | 2026-12-02 |
 | 3.6 mask file | mask_file.py | — | — | yes | 2026-11-26 |
 
 ## Common tools

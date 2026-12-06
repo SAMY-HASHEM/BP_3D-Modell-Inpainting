@@ -309,9 +309,82 @@ def write_json(path, data):
     os.replace(path + ".new", path)
 
 
+# The Studio's two steps (Samy, Dec 7): 3 Centre point (the points alone, confirmed), then 4 Area cube (the cube around
+# each confirmed point, confirmed), then Make. points.json's "confirmed": {"points": bool, "cubes": bool}; a point moved,
+# added or removed takes both back, a cube or the mask's settings changed takes the cubes back. Kept by the mask judge
+# (it rewrites the whole file), so a Make that has to be redone starts from what was confirmed.
+STEPS = ("points", "cubes")
+
+
+def unconfirm(result, step):
+    """`step` and every step after it are no longer confirmed."""
+    confirmed = dict(result.get("confirmed") or {})
+    for s in STEPS[STEPS.index(step):]:
+        confirmed[s] = False
+    result["confirmed"] = confirmed
+
+
+def confirm(out, step, on=True):
+    """The user confirmed (on) or took back (not on) the points or the cubes. The cubes only after the points."""
+    if step not in STEPS:
+        raise ValueError(f"confirm one of {', '.join(STEPS)}")
+    path = os.path.join(out, "points.json")
+    result = read_json(path)
+    if not on:
+        unconfirm(result, step)
+    else:
+        confirmed = dict(result.get("confirmed") or {})
+        if step == "cubes" and not confirmed.get("points"):
+            raise ValueError("confirm the centre points first (3)")
+        confirmed[step] = True
+        result["confirmed"] = confirmed
+    write_json(path, result)
+    return result
+
+
+def size_of(box):
+    """A cube's size along x, y, z (a shaped one: what its corners span)."""
+    if box.get("corners") is not None:
+        return np.ptp(np.asarray(box["corners"], float), 0).tolist()
+    return [float(v) for v in box["size"]]
+
+
+def add(out, centre):
+    """The user added a point (an object the AI missed: the second boot). Its cube: as big as the nearest point's,
+    unturned, around it; the AI has no point of its own for it (ai_centre None), its cube is that first cube."""
+    centre = [float(c) for c in centre]
+    if len(centre) != 3:
+        raise ValueError("a point is three numbers")
+    path = os.path.join(out, "points.json")
+    result = read_json(path)
+    near = min(result["points"], key=lambda o: float(np.linalg.norm(np.subtract(o["centre"], centre))), default=None)
+    box = {"centre": centre, "size": size_of(near["box"]) if near else [0.2, 0.2, 0.2], "turn": [0, 0, 0], "corners": None}
+    result["points"].append({"centre": centre, "ai_centre": None, "box": box, "ai_box": box, "voxels": 0, "added": True})
+    result["moved"] = True
+    unconfirm(result, "points")
+    write_json(path, result)
+    return result
+
+
+def remove(out, index):
+    """The user removed point `index` and its cube (one the AI found twice). The last one stays: move it instead."""
+    path = os.path.join(out, "points.json")
+    result = read_json(path)
+    if not 0 <= int(index) < len(result["points"]):
+        raise ValueError(f"there is no object {index}")
+    if len(result["points"]) == 1:
+        raise ValueError("the last point stays: move it instead")
+    result["points"].pop(int(index))
+    result["moved"] = True
+    unconfirm(result, "points")
+    write_json(path, result)
+    return result
+
+
 def move(out, index=0, centre=None, box=None, mask=None):
     """The user moved object `index`'s point and/or changed its cube, or changed the mask's settings. points.json keeps
-    the AI's point and cube (ai_centre, ai_box). A moved point takes its cube along unless a cube is given."""
+    the AI's point and cube (ai_centre, ai_box). A moved point takes its cube along unless a cube is given. A point
+    that really moved takes back the confirmed points (and cubes); a cube or the mask changed, the confirmed cubes."""
     path = os.path.join(out, "points.json")
     result = read_json(path)
     if not 0 <= int(index) < len(result["points"]):
@@ -319,6 +392,8 @@ def move(out, index=0, centre=None, box=None, mask=None):
     one = result["points"][int(index)]
     if centre is not None:
         shift = np.asarray(centre, float) - np.asarray(one["centre"], float)
+        if np.abs(shift).max() > 1e-6:
+            unconfirm(result, "points")
         one["centre"] = [float(c) for c in centre]
         if box is None:
             b = dict(one["box"])
@@ -330,11 +405,15 @@ def move(out, index=0, centre=None, box=None, mask=None):
         unknown = set(box) - {"centre", "size", "turn", "corners"}
         if unknown:
             raise ValueError(f"a cube has no {', '.join(sorted(unknown))}")
+        if {**one["box"], **box} != one["box"]:
+            unconfirm(result, "cubes")
         one["box"] = {**one["box"], **box}
     if mask is not None:
         unknown = set(mask) - {"use", "grow", "room"}
         if unknown:
             raise ValueError(f"the mask has no {', '.join(sorted(unknown))}")
+        if {**result["mask"], **mask} != result["mask"]:
+            unconfirm(result, "cubes")
         result["mask"] = {**result["mask"], **mask}
     result["moved"] = True
     write_json(path, result)
