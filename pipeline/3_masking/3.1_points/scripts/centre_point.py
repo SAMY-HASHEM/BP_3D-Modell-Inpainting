@@ -310,8 +310,9 @@ def write_json(path, data):
 
 
 # The Studio's two steps (Samy, Dec 7): 3 Centre point (the points alone, confirmed), then 4 Area cube (the cube around
-# each confirmed point, confirmed), then Make. points.json's "confirmed": {"points": bool, "cubes": bool}; a point moved,
-# added or removed takes both back, a cube or the mask's settings changed takes the cubes back. Kept by the mask judge
+# each confirmed point, confirmed), then Make. points.json's "confirmed": {"points": bool, "cubes": bool}; a point moved
+# alone, added or removed takes both back; a cube changed (its point moved with it: point and cube are one body, Samy,
+# Dec 7) or the mask's settings changed take only the cubes back. Kept by the mask judge
 # (it rewrites the whole file), so a Make that has to be redone starts from what was confirmed.
 STEPS = ("points", "cubes")
 
@@ -384,7 +385,8 @@ def remove(out, index):
 def move(out, index=0, centre=None, box=None, mask=None):
     """The user moved object `index`'s point and/or changed its cube, or changed the mask's settings. points.json keeps
     the AI's point and cube (ai_centre, ai_box). A moved point takes its cube along unless a cube is given. A point
-    that really moved takes back the confirmed points (and cubes); a cube or the mask changed, the confirmed cubes."""
+    moved alone takes back the confirmed points (and cubes); a cube changed (with its point: one body) or the mask
+    changed, only the confirmed cubes."""
     path = os.path.join(out, "points.json")
     result = read_json(path)
     if not 0 <= int(index) < len(result["points"]):
@@ -393,7 +395,7 @@ def move(out, index=0, centre=None, box=None, mask=None):
     if centre is not None:
         shift = np.asarray(centre, float) - np.asarray(one["centre"], float)
         if np.abs(shift).max() > 1e-6:
-            unconfirm(result, "points")
+            unconfirm(result, "points" if box is None else "cubes")
         one["centre"] = [float(c) for c in centre]
         if box is None:
             b = dict(one["box"])

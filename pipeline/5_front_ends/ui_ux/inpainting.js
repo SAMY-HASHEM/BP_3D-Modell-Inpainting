@@ -57,6 +57,7 @@ renderer.setAnimationLoop(now => {
   const moving = controls.update();
   if (!moving && now > busyUntil && now - lastDraw < 500 && !bonesOn) return;
   if (bonesOn) followBones();
+  if (typeof followEdit === "function") followEdit();
   renderer.render(scene, camera); lastDraw = now;
 });
 
@@ -554,11 +555,13 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
     box.userData.cube = i;
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pointMat);
     ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(o.centre);
-    g.add(box, ball);
+    const rig = new THREE.Group(); rig.matrixAutoUpdate = false;  // the body (point + cube) on its bone
+    rig.add(box, ball); g.add(rig);
     box.visible = PHASE.now === "cube" || PHASE.now === "done";  // the cubes from 4 on
-    return { box, ball, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || null } };
+    return { box, ball, rig, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || null } };
   });
   host.object.add(g);
+  cubes.forEach(c => { c.bind = bindAt(host, c.ball.position); });
   const handles = new THREE.Group(); handles.visible = false; g.add(handles);
   Object.assign(EDIT, { id: edit.id, key, group: g, cubes, host, handles, unit: 0.012 * height / (host.object.scale.x || 1),
                         active: Math.min(keepActive, cubes.length - 1) });
@@ -594,9 +597,18 @@ function cubeButtons() {  // with more than one: Point 1, Point 2 (3) or Cube 1,
     title: `Choose ${what.toLowerCase()} ${k + 1} (${k + 1})`, onclick: () => activate(k) }, `${what} ${k + 1}`)));
   row.hidden = EDIT.cubes.length < 2;
 }
-gizmo.addEventListener("objectChange", () => {  // 4: the cube moves alone; its point was confirmed in 3 and stays
-  if (EDIT.cubes.some(c => c.box === gizmo.object)) updateHandles(); });
-gizmo.addEventListener("dragging-changed", e => { if (!e.value && EDIT.cubes.some(c => c.box === gizmo.object)) saveCube(EDIT.active); });
+// 4: the point and its cube are one body (Samy, Dec 7): moved, turned or sized, the point goes with the cube as if it
+// were fixed inside it
+gizmo.addEventListener("objectChange", () => {
+  const c = EDIT.cubes.find(c => c.box === gizmo.object); if (!c) return;
+  if (c.inBox) { c.box.updateMatrix(); c.ball.position.copy(c.inBox).applyMatrix4(c.box.matrix); }
+  updateHandles(); });
+gizmo.addEventListener("dragging-changed", e => {
+  const c = EDIT.cubes.find(c => c.box === gizmo.object); if (!c) return;
+  if (e.value) { c.box.updateMatrix(); c.inBox = c.ball.position.clone().applyMatrix4(c.box.matrix.clone().invert()); return; }
+  c.inBox = null; c.offset = c.ball.position.clone().sub(c.box.position);
+  c.bind = bindAt(EDIT.host, c.ball.position) || c.bind;  // moved onto another part of the body: that part's bone
+  saveCube(EDIT.active); });
 // ---- the cube shaped by hand (the Blender add-on's arrows and dots, Dec 2): its 8 corners in cube_area's order
 const SIGNS = [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [1, -1, -1], [1, -1, 1], [1, 1, 1], [1, 1, -1]];
 const TRIS = [[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6], [0, 4, 5], [0, 5, 1], [3, 2, 6], [3, 6, 7], [0, 3, 7], [0, 7, 4], [1, 5, 6], [1, 6, 2]];
@@ -610,6 +622,46 @@ function cornersOf(c) {  // the cube's corners in the edited model's coordinates
   return c.shaped ? c.local.map(v => v.clone().applyMatrix4(c.box.matrix))
                   : SIGNS.map(s => new THREE.Vector3(...s).multiplyScalar(0.5).applyMatrix4(c.box.matrix));
 }
+// ---- the point and its cube rigged (Samy, Dec 7): one body, bound to the bone that moves the skin nearest to the
+// point most, so a pose (T, A, a joint turned by hand) takes it along as it takes the skin there. Its numbers stay
+// those of the model unposed (the mask is made on that): the rig is the bone's move from the unposed model (its bind
+// pose) to now, in the model's own space; whatever is edited inside the rig is still unposed. No skeleton: no move.
+const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v1 = new THREE.Vector3();
+function dominant(mesh, i) {  // the bone that moves vertex i most
+  const si = mesh.geometry.attributes.skinIndex, sw = mesh.geometry.attributes.skinWeight; if (!si || !sw) return null;
+  let k = 0, w = -1; for (let j = 0; j < 4; j++) { const wj = sw.getComponent(i, j); if (wj > w) { w = wj; k = si.getComponent(i, j); } }
+  return { mesh, bone: k };
+}
+function bindAt(host, p) {  // p: in the model's own space, unposed
+  host.object.updateMatrixWorld(true);
+  const toHost = host.object.matrixWorld.clone().invert();
+  let best = null, bd = Infinity;
+  host.object.traverse(m => {
+    if (!m.isSkinnedMesh || !m.skeleton) return;
+    const A = toHost.clone().multiply(m.matrixWorld), pos = m.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 200000));
+    for (let i = 0; i < pos.count; i += step) { const d = _v1.fromBufferAttribute(pos, i).applyMatrix4(A).distanceToSquared(p); if (d < bd) { bd = d; best = [m, i]; } }
+  });
+  return best ? dominant(...best) : null;
+}
+function rigMatrix(bind, out) {  // the bone's move, unposed -> now, in the host's own space
+  out.identity(); if (!bind || !EDIT.host) return out;
+  const m = bind.mesh, bone = m.skeleton.bones[bind.bone]; if (!bone) return out;
+  const A = _m1.copy(EDIT.host.object.matrixWorld).invert().multiply(m.matrixWorld);  // the mesh in the host's space
+  out.copy(m.bindMatrixInverse).multiply(bone.matrixWorld).multiply(m.skeleton.boneInverses[bind.bone]).multiply(m.bindMatrix);
+  return out.premultiply(A).multiply(_m2.copy(A).invert());
+}
+function followEdit() {
+  if (!EDIT.host || !EDIT.cubes.length) return;
+  EDIT.host.object.updateMatrixWorld(true);
+  for (const c of EDIT.cubes) { rigMatrix(c.bind, c.rig.matrix); c.rig.matrixWorldNeedsUpdate = true; }
+  if (EDIT.handles?.visible) updateHandles(true);
+}
+function unposed(worldPoint, bind) {  // a point seen on the posed model -> the model's own space, unposed (that bone)
+  EDIT.host.object.updateMatrixWorld(true);
+  const local = EDIT.host.object.worldToLocal(worldPoint.clone());
+  return local.applyMatrix4(rigMatrix(bind, new THREE.Matrix4()).invert());
+}
+const bindOfHit = hit => hit.object.isSkinnedMesh && hit.face ? dominant(hit.object, hit.face.a) : null;
 function setShape(c, corners) {  // the cube drawn from its 8 corners (any shape), its middle at its centre
   const mid = corners.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / 8);
   c.local = corners.map(v => v.clone().sub(mid));
@@ -624,10 +676,12 @@ function setShape(c, corners) {  // the cube drawn from its 8 corners (any shape
   c.offset = c.ball.position.clone().sub(c.box.position);
   c.shaped = true;
 }
-function updateHandles() {  // the active cube's arrows (sides) and dots (corners), only with the Shape tool
+function updateHandles(quiet) {  // the active cube's arrows (sides) and dots (corners), only with the Shape tool
   const H = EDIT.handles; if (!H) return;
   const c = EDIT.cubes[EDIT.active], on = !!(EDIT.shaping && c && PHASE.now === "cube" && !$("#epplace").hidden);
   H.visible = on; if (!on) return;
+  if (H.parent !== c.rig) c.rig.add(H);  // in the chosen body's rig: they follow the pose with it
+  if (quiet) return;
   if (!H.children.length) {
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), handleMat); m.userData.corner = i; m.renderOrder = 30; H.add(m); }
     for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2, 14), handleMat); m.userData.side = i; m.renderOrder = 30; H.add(m); }
@@ -653,7 +707,8 @@ view.addEventListener("pointerdown", e => {
   if (!EDIT.handles || !EDIT.handles.visible || e.button !== 0) return;
   const hit = rayAt(e).intersectObjects(EDIT.handles.children, false)[0]; if (!hit) return;
   e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
-  const c = EDIT.cubes[EDIT.active], start = cornersOf(c), toLocal = EDIT.host.object.matrixWorld.clone().invert();
+  const c = EDIT.cubes[EDIT.active], start = cornersOf(c); c.rig.updateMatrixWorld(true);
+  const toLocal = c.rig.matrixWorld.clone().invert();  // the rig's space: the model unposed
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), hit.point);
   let normal = null;
   if (hit.object.userData.side !== undefined) {
@@ -738,9 +793,11 @@ view.addEventListener("pointermove", e => {
 function dragNow() {  // the point under the pointer's last place, as deep as it was
   const ev = dragEvent; dragEvent = null; if (!pointDrag || !ev) return;
   const rc = rayAt(ev), hit = rc.intersectObjects(pointDrag.meshes, false)[0]; if (!hit) return;
-  const world = rc.ray.at(hit.distance + pointDrag.inset, new THREE.Vector3());
-  const p = EDIT.host.object.worldToLocal(world), c = pointDrag.c;
+  const world = rc.ray.at(hit.distance + pointDrag.inset, new THREE.Vector3()), c = pointDrag.c;
+  c.bind = bindOfHit(hit) || c.bind;  // on another part of the body: that part's bone
+  const p = unposed(world, c.bind);
   c.ball.position.copy(p); c.box.position.copy(p).sub(c.offset);
+  rigMatrix(c.bind, c.rig.matrix); c.rig.matrixWorldNeedsUpdate = true;
   pointDrag.moved = true; wake();
 }
 for (const ev of ["pointerup", "pointercancel"]) view.addEventListener(ev, e => {
@@ -827,7 +884,7 @@ renderer.domElement.addEventListener("pointerup", e => {
     return;
   }
   const hit = ray.intersectObjects(hostMeshes(), false)[0]; if (!hit) return;
-  const p = EDIT.host.object.worldToLocal(hit.point.clone());
+  const p = unposed(hit.point, bindOfHit(hit));
   adding(false);
   api("api/edit_point", { project: current, edit: EDIT.id, add: p.toArray() })
     .then(r => { EDIT.active = r.points.points.length - 1; EDIT.key = ""; refresh(); }).catch(e => alert(e.message));

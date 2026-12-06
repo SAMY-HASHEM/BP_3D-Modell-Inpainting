@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T00:32:40 from the folders and pipeline/scenario.json (commit 8dc5096 2026-12-02 Studio: the real full screen; node 3: its 3D view alone on the whole monitor).
+Built 2026-12-07T00:43:58 from the folders and pipeline/scenario.json (commit c02cff5 2026-12-07 Studio: 3 Centre point, then 4 Area cube, then 5 Make; a shaped cube saved at last).
 
 ```mermaid
 flowchart TD
@@ -114,7 +114,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-30 |
+| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-12-07 |
 | 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
 | 3.3 six faces | six_faces.py | — | — | yes | 2026-11-26 |
 | 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-30 |
@@ -133,7 +133,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-12-02 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-12-07 |
 
 ## Archive
 
