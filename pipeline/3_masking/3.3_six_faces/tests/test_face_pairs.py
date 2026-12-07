@@ -23,43 +23,25 @@ def gpu():
         return False
 
 
-class Instruction(unittest.TestCase):
-    def test_the_side_it_sees(self):
-        request = {"part": "left boot", "change": "a red sneaker"}
-        left = face_pairs.face_instruction(request, {}, "her left")
-        self.assertIn("from the figure's own left side", left)
-        self.assertIn("close-up", left)
-        top = face_pairs.face_instruction(request, {}, "top")
-        self.assertIn("from above and a little in front", top)  # tilted: the picture model fails straight down
+class Directions(unittest.TestCase):
+    def test_the_faces_look_along_the_cube(self):
+        box = {"centre": [0, 0, 0], "size": [1, 2, 3], "turn": [0, 0, 0]}
+        self.assertEqual(face_pairs.view_of(face_pairs.direction(box, "front")), (0, 0))
+        self.assertEqual(face_pairs.view_of(face_pairs.direction(box, "her left")), (90, 0))
+        self.assertEqual(face_pairs.view_of(face_pairs.direction(box, "top"))[1], 90)
 
-    def test_the_painted_patch_on_the_background_grey(self):  # the lighter square behind the part (Dec 7)
+    def test_inside_the_cube_only(self):  # the model cut at the cube's walls ("only around it", Samy, Dec 7)
         import numpy as np
-        from PIL import Image
-        before = np.full((40, 40, 3), 128, np.uint8)
-        before[10:30, 10:30] = (90, 90, 90)  # the part
-        after = np.full((40, 40, 3), 128, np.uint8)
-        after[5:35, 5:35] = (138, 138, 137)  # the patch: about grey
-        after[10:30, 10:30] = (170, 70, 40)  # the boot
-        after[30:33, 12:20] = (172, 72, 42)  # the boot reaching out over the background
-        out = np.asarray(face_pairs.flat_background(Image.fromarray(after), Image.fromarray(before)))
-        self.assertTrue((out[6, 6] == 128).all())
-        self.assertEqual(tuple(out[20, 20]), (170, 70, 40))
-        self.assertEqual(tuple(out[31, 15]), (172, 72, 42))
+        import trimesh
+        m = trimesh.creation.box((2, 2, 2))
+        box = {"centre": [1, 0, 0], "size": [1, 1, 1], "turn": [0, 0, 0]}
+        v, f, c, n = face_pairs.inside_only(m.vertices, m.faces, np.zeros((len(m.vertices), 3)), m.vertex_normals, box)
+        self.assertTrue(len(f))
+        self.assertTrue(np.all(v[:, 0] >= 0.5 - 1e-9) and np.all(np.abs(v[:, 1:]) <= 0.5 + 1e-9))
 
-    def test_the_outside_of_the_cube_kept(self):  # the shirt painted steel-blue outside the sword's cube (Dec 7)
-        import numpy as np
-        from PIL import Image
-        before = np.full((128, 128, 3), 128, np.uint8)
-        before[20:110, 30:100] = (230, 230, 230)  # the white shirt
-        after = before.copy()
-        after[20:110, 30:100] = (90, 110, 140)    # all steel-blue
-        after[100:125, 105:110] = (60, 60, 70)    # a blade out over the empty background
-        cube = np.zeros((128, 128), bool)
-        cube[60:100, 40:90] = True
-        out = np.asarray(face_pairs.keep_outside(Image.fromarray(before), Image.fromarray(after), cube))
-        self.assertEqual(tuple(out[25, 35]), (230, 230, 230))  # outside the cube: as before
-        self.assertEqual(tuple(out[80, 65]), (90, 110, 140))   # inside: as painted
-        self.assertEqual(tuple(out[120, 107]), (60, 60, 70))   # out over the background: kept
+    def test_from_above_said_first(self):
+        text = face_pairs.whole_instruction({"part": "left boot", "change": "a red sneaker"}, {}, (0, 90))
+        self.assertTrue(text.startswith("This is the figure seen straight from above"))
 
 
 @unittest.skipUnless(gpu(), "needs the GPU for the photos")
@@ -68,58 +50,54 @@ class Pairs(unittest.TestCase):
         import trimesh
         self.folder = tempfile.mkdtemp()
         model = os.path.join(self.folder, "model.glb")
-        box = trimesh.creation.box((1, 2, 1))
-        for _ in range(5):  # small triangles: the photos take only those near the cube (a plain box's 12 are not)
-            box = box.subdivide()
-        box.export(model)
+        trimesh.creation.box((1, 2, 1)).subdivide().export(model)
         with open(os.path.join(self.folder, "request.json"), "w") as f:
             json.dump({"part": "top", "change": "a hat", "model": model}, f)
-        cube = {"centre": [0, 0.8, 0], "size": [1.2, 0.6, 1.2], "turn": [0, 0, 0]}  # holds the box's top: seen from all six
+        cube = {"centre": [0, 0.8, 0], "size": [1.2, 0.6, 1.2], "turn": [0, 0, 0]}
         with open(os.path.join(self.folder, "points.json"), "w") as f:
             json.dump({"points": [{"centre": [0, 0.8, 0], "box": cube}], "mask": {"use": "space", "grow": 1, "room": 0}}, f)
-        self.calls = []
+        self.calls, self.seeds = [], []
 
     def paint(self, picture, text, seed, reference):
         from PIL import ImageOps
-        self.calls.append(text)
+        self.calls.append(text); self.seeds.append(seed)
         return ImageOps.invert(picture)
 
-    def test_six_pairs_once(self):
-        r = face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint)
+    def judge(self, verdict=True):
+        return lambda pairs, request: [{"pass": verdict, "score": 1, "say": "ok" if verdict else "off"} for _ in pairs]
+
+    def points(self, change):
+        path = os.path.join(self.folder, "points.json")
+        p = json.load(open(path)); change(p); json.dump(p, open(path, "w"))
+
+    def test_six_pairs_six_paintings_once(self):
+        r = face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint, judge=self.judge())
         self.assertEqual(len(r["cubes"][0]["faces"]), 6)
-        self.assertEqual(len(self.calls), 6)
+        self.assertEqual(len(self.calls), 6)  # one whole figure per direction
         self.assertTrue(face_pairs.fresh(self.folder))
         self.assertEqual(r["poor"], [])
         for f in r["cubes"][0]["faces"]:
-            self.assertTrue(f["fit"]["good"], f)
             for k in ("before", "after", "before_clean", "after_clean"):
                 self.assertTrue(os.path.isfile(os.path.join(self.folder, f[k])), f[k])
-        self.assertTrue(os.path.isfile(os.path.join(self.folder, r["cubes"][0]["sheet"])))
-        face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint)
+        face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint, judge=self.judge())
         self.assertEqual(len(self.calls), 6)  # nothing changed: nothing painted again
 
-    def test_a_painting_off_the_part_is_painted_again(self):  # a whole figure drawn in: another seed, the best kept
-        from PIL import Image
-        seeds = []
+    def test_two_cubes_share_the_paintings_and_a_moved_cube_costs_none(self):
+        self.points(lambda p: p["points"].append({"centre": [0, -0.8, 0], "box": {"centre": [0, -0.8, 0], "size": [1.2, 0.6, 1.2], "turn": [0, 0, 0]}}))
+        r = face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint, judge=self.judge())
+        self.assertEqual((len(r["cubes"]), len(self.calls)), (2, 6))
+        self.points(lambda p: p["points"][0]["box"].update(size=[1.3, 0.6, 1.2]))
+        self.assertFalse(face_pairs.fresh(self.folder))
+        face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint, judge=self.judge())
+        self.assertEqual(len(self.calls), 6)  # only cut again
+        self.assertTrue(face_pairs.fresh(self.folder))
 
-        def wild(picture, text, seed, reference):
-            seeds.append(seed)
-            return Image.new("RGB", picture.size, (200, 60, 40))  # all over the picture
-        r = face_pairs.make(self.folder, 1, lambda *a: None, paint=wild)
-        self.assertEqual(seeds[:3], [1, 101, 201])
+    def test_a_painting_the_judge_rejects_is_painted_again(self):
+        r = face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint, judge=self.judge(False))
+        self.assertEqual(sorted(set(self.seeds)), [1, 101, 201])
+        self.assertEqual(len(self.calls), 18)
         self.assertEqual(len(r["poor"]), 6)
         self.assertEqual(r["cubes"][0]["faces"][0]["fit"]["tries"], 3)
-
-    def test_a_changed_cube_is_painted_again(self):
-        face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint)
-        path = os.path.join(self.folder, "points.json")
-        points = json.load(open(path))
-        points["points"][0]["box"]["size"] = [1.3, 0.6, 1.2]
-        json.dump(points, open(path, "w"))
-        self.assertFalse(face_pairs.fresh(self.folder))
-        face_pairs.make(self.folder, 1, lambda *a: None, paint=self.paint)
-        self.assertEqual(len(self.calls), 12)
-        self.assertTrue(face_pairs.fresh(self.folder))
 
 
 if __name__ == "__main__":
