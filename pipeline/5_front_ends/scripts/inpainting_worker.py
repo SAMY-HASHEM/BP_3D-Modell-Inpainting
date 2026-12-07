@@ -871,10 +871,15 @@ def do_edit(name, edit):
             inpainting_says(name, text)
     if job.get("until") in ("faces", "mask"):  # the Studio's 5 Six faces and 6 Mask (Samy, Dec 7)
         try:
-            return step_faces(name, folder, job, report) if job["until"] == "faces" else step_mask(name, folder, report)
+            made = step_faces(name, folder, job, report) if job["until"] == "faces" else step_mask(name, folder, report, job.get("auto"))
         finally:
             if os.path.isfile(job_path):
                 os.remove(job_path)
+        if job.get("auto") and job["until"] == "mask" and made:  # the simple panel: the mask made, on to VoxHammer
+            import centre_point
+            centre_point.confirm(folder, "mask")
+            save_job(folder, {"until": None, "auto": True})
+        return made
     try:
         result = run(folder, job.get("until"), report)
     finally:
@@ -882,7 +887,18 @@ def do_edit(name, edit):
             os.remove(job_path)
     request = json.load(open(os.path.join(folder, "request.json")))
     say_findings = lambda judged: "; ".join(f["say"] for f in (judged or {}).get("findings", []))
-    if result.get("stopped") == "points" and result["points"].get("how") == "brush":  # 3 Paint (Dec 7)
+    if result.get("stopped") == "points" and result["points"].get("how") == "brush" and job.get("auto"):
+        # the simple panel (Dec 7): no stop at the cubes or the six faces; the cubes from the paint, then the mask
+        import centre_point
+        from inpainting_page import brush_cubes
+        brush_cubes(folder)
+        for step in ("points", "cubes", "faces"):
+            centre_point.confirm(folder, step)
+        pj = json.load(open(os.path.join(folder, "prompt_judge.json")))
+        chat_pictures(name, f"{pj['say'].capitalize()}.\nThe expected photo is ready; the cube is made around your paint, "
+                      "now the mask, then VoxHammer makes it.", [os.path.join(folder, "after_seed1.png")])
+        save_job(folder, {"until": "mask", "auto": True})
+    elif result.get("stopped") == "points" and result["points"].get("how") == "brush":  # 3 Paint (Dec 7)
         pj = json.load(open(os.path.join(folder, "prompt_judge.json")))
         chat_pictures(name, f"{pj['say'].capitalize()}.\nThe expected photo is ready. In **3 Paint** paint the area on "
                       "the model: **red** what goes, **yellow** what may change around it, **green** what must not be "
@@ -947,8 +963,14 @@ def step_faces(name, folder, job, report):
                   [os.path.join(folder, c["sheet"]) for c in faces["cubes"]])
 
 
-def step_mask(name, folder, report):
-    """6 Mask: the masking environment on from the cubes (the mask judge, the mask, the red mask file)."""
+def save_job(folder, job):
+    """The next job of this edit for the worker's loop (the simple panel's chain: mask, then Make)."""
+    from inpainting_page import save
+    save(os.path.join(folder, "run.json"), {**job, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+
+
+def step_mask(name, folder, report, auto=False):
+    """6 Mask: the masking environment on from the cubes (the mask judge, the mask, the red mask file). True: made."""
     import make_mask
     inpainting_says(name, "3.5 the mask: the mask judge checks every cube against the expected photo, then the mask "
                           "is made…")
@@ -956,16 +978,20 @@ def step_mask(name, folder, report):
     if masked.get("stopped"):
         judged = masked.get("judge") or {}
         inpainting_says(name, f"The mask judge wants the cubes changed: {judged.get('say') or 'see the log'}. Change "
-                              "them in **4 Area cube** and confirm again.")
-        return
+                              "them in **4 Area cube** and confirm again." if not auto else
+                              f"The mask judge stopped it: {judged.get('say') or 'see the log'}. Paint the area again "
+                              "(bigger, or from all sides) and press Make.")
+        return False
     mj = json.load(open(os.path.join(folder, "mask_judge.json"))) if os.path.isfile(os.path.join(folder, "mask_judge.json")) else {}
     grew = "; ".join(f"cube {c['cube']}: {c.get('why')}, grown {c.get('grew')}" for c in mj.get("corrections", [])
                      if c.get("grew") != "kept as it is")
     chat_pictures(name, f"The mask is made: {masked.get('voxels', 0):,} voxels. The mask judge: {mj.get('say', '')}"
                         f"{'. ' + grew if grew else ''}. "
-                        "It is shown red in **6 Mask**: what is red is made new, the rest stays exactly. "
-                        "Right: confirm it, then **Make it** (7).",
+                        + ("Now VoxHammer makes it." if auto else
+                           "It is shown red in **6 Mask**: what is red is made new, the rest stays exactly. "
+                           "Right: confirm it, then **Make it** (7)."),
                   [os.path.join(folder, "expected_place.jpg")])
+    return True
 
 
 def main():

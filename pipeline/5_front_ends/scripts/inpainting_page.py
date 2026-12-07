@@ -685,6 +685,7 @@ def edits_state(name):
                                            "say": (f.get("fit") or {}).get("say", "")}
                                           for f in c["faces"]]} for c in faces.get("cubes", [])]}
         out.append({"id": edit, "part": request.get("part"), "change": request.get("change"), "stage": stage,
+                    "draft": bool(request.get("draft")), "simple": bool(request.get("simple")), "from": request.get("from"),
                     "model": os.path.relpath(request.get("model", ""), os.path.join(ROOT, name)),
                     "points": points and {k: points.get(k) for k in ("points", "mask", "how", "found_in", "of", "region",
                                                                      "expected", "found_objects", "moved", "confirmed",
@@ -736,6 +737,104 @@ def new_edit(name, part, change, picture=None, kind=None, where=None):
     return os.path.basename(folder)
 
 
+# ---- The simple panel (Samy, Dec 7, as in the video): the model, painted at once, under it the prompt and a picture
+# or .glb, then Make: everything on to VoxHammer without a stop. A draft edit holds the paint until Make (no run.json:
+# the worker leaves it alone); every result is a step of the history, and a draft can start from any of them.
+def _is_draft(folder):
+    return bool((_json(os.path.join(folder, "request.json")) or {}).get("draft"))
+
+
+def edit_draft(name, base=None):
+    """A draft edit to paint on: from `base` (an earlier edit's id: its result; "base": the model as uploaded) or,
+    without, from the newest accepted result. Unused drafts (nothing made) are dropped first. Returns its id."""
+    import shutil
+    from edit_request import current_model, edits as list_edits, write_json as wj
+    project = os.path.dirname(plan_path(name))
+    if not os.path.isfile(os.path.join(project, "base_3d", "shape.glb")):
+        raise ValueError("no model yet: upload one first")
+    running = [e for e in edits_state(name) if e["job"] or e["stage"] in ("finding", "facing", "masking", "working")]
+    if running:
+        raise ValueError(f"wait: the edit of the {running[0]['part'] or 'painted area'} is still being made")
+    if base == "base":
+        model = os.path.join(project, "base_3d", "shape.glb")
+    elif base:
+        done = _json(os.path.join(edit_folder(name, base), "result.json")) or {}
+        if not done.get("model") or not os.path.isfile(done["model"]):
+            raise ValueError("that step has no finished model to start from")
+        model = done["model"]
+    else:
+        model = current_model(project)
+    edits_dir = os.path.join(project, "edits")
+    for e in list_edits(project):
+        here = os.path.join(edits_dir, e)
+        if _is_draft(here) and not os.path.isfile(os.path.join(here, "run.json")) and not os.path.isfile(os.path.join(here, "result.json")):
+            trash = os.path.join(project, "trash")  # an unused draft: kept a while, out of the way
+            os.makedirs(trash, exist_ok=True)
+            shutil.move(here, os.path.join(trash, f"{e}_{int(time.time())}"))
+    number = max([int(e[:2]) for e in list_edits(project)] + [0]) + 1
+    folder = os.path.join(edits_dir, f"{number:02d}_draft")
+    os.makedirs(folder, exist_ok=True)
+    wj(os.path.join(folder, "request.json"), {"part": "", "change": "", "picture": None, "model": model, "draft": True,
+                                              "from": base or "newest", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    save(os.path.join(folder, "points.json"), brush_start(""))
+    return os.path.basename(folder)
+
+
+def edit_start(name, edit, prompt, picture=None, kind=None):
+    """Make (the simple panel): the draft's prompt (one line: what the painted area becomes) and its picture or .glb
+    saved, then the whole chain without a stop (run.json auto): the prompt judge and the expected photo, the cubes from
+    the paint, the mask, VoxHammer."""
+    import base64 as b64
+    import tempfile
+    import brush
+    folder = edit_folder(name, edit)
+    request = _json(os.path.join(folder, "request.json")) or {}
+    if not (request.get("draft") or request.get("simple")):  # a simple one stopped on the way may be made again
+        raise ValueError("this edit was asked for in the nodes: go on there")
+    if os.path.isfile(os.path.join(folder, "run.json")) or os.path.isfile(os.path.join(folder, "result.json")):
+        raise ValueError("this edit is already being made")
+    prompt = (prompt or "").strip()
+    if not prompt:
+        raise ValueError("say what the painted area should become")
+    if not brush.painted(brush.read_paint(folder)):
+        raise ValueError("paint the area first: red (goes) or yellow (may change)")
+    if kind not in (None, "", "change", "add"):
+        raise ValueError("replace (change) or add")
+    if request.get("change") and request.get("change") != prompt:  # asked again: the judge and the photo made anew
+        import glob
+        for old in ["prompt_judge.json", "photos.json"] + glob.glob(os.path.join(folder, "after*_seed*.png")) + \
+                glob.glob(os.path.join(folder, "after_seed*.png")) + glob.glob(os.path.join(folder, "photo_check_seed*.json")):
+            old = os.path.join(folder, old)
+            if os.path.isfile(old):
+                os.remove(old)
+    request.update({"part": prompt, "change": prompt, "draft": False, "simple": True,
+                    "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    request.pop("kind", None)
+    if kind:
+        request["kind"] = kind
+    if picture:
+        data = b64.b64decode(str(picture.get("data", "")).split(",", 1)[-1])
+        if len(data) > 100e6:
+            raise ValueError("the picture or model is over 100 MB")
+        ext = os.path.splitext(str(picture.get("name", "")))[1].lower() or ".png"
+        if ext in (".glb", ".gltf", ".obj", ".ply", ".stl"):
+            with open(os.path.join(folder, "part_model" + ext), "wb") as f:
+                f.write(data)
+            request["part_model"], request["picture"] = "part_model" + ext, None
+        else:
+            from PIL import Image
+            path = os.path.join(tempfile.mkdtemp(), "part" + ext)
+            with open(path, "wb") as f:
+                f.write(data)
+            image = Image.open(path); image.load()
+            (image.convert("RGBA") if image.mode in ("RGBA", "LA", "P") else image.convert("RGB")).save(
+                os.path.join(folder, "part_picture.png"))
+            request["picture"] = "part_picture.png"
+    save(os.path.join(folder, "request.json"), request)
+    save(os.path.join(folder, "run.json"), {"until": "points", "auto": True, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    return edit
+
+
 # ---- 3 Paint (Samy, Dec 7): the area painted on the model, red (delete), yellow (may change), green (don't touch);
 # brush.py (3.0) makes the cubes and the mask from it. paint.json: {"strokes": [{"colour", "radius", "points"}]}
 PAINT_COLOURS = ("red", "yellow", "green", "erase")
@@ -751,7 +850,8 @@ def _paint_guard(folder):
     if os.path.isfile(os.path.join(folder, "result.json")):
         raise ValueError("this edit is done: ask for a new one")
     run = _json(os.path.join(folder, "run.json"))
-    if run and run.get("until") != "points":  # the worker on 5, 6 or 7: the paint they were made from stays
+    if run and (run.get("until") != "points" or run.get("auto")):  # the worker on 5, 6 or 7 (or the simple panel's
+        # whole chain): the paint they were made from stays
         raise ValueError("wait: the worker is still on this edit")
 
 
@@ -826,7 +926,11 @@ def brush_cubes(folder):
     points = _json(path) or brush_start("")
     points["points"] = [{"centre": c, "ai_centre": c, "box": b, "ai_box": b, "voxels": 0} for c, b in cubes]
     points["how"] = "brush"
-    points["mask"] = {"use": "brush", "grow": 0, "room": (points.get("mask") or {}).get("room", 0.0)}
+    room = (points.get("mask") or {}).get("room", 0.0)
+    top = float(vertices[:, 1].max())
+    if any(cube_area.corners_of(b)[:, 1].max() > top for _, b in cubes):  # a cube above the model (a helmet, a hat):
+        room = max(room, 0.15)  # room above in TRELLIS.2's cube, or that part is pinned to its wall (the mask judge)
+    points["mask"] = {"use": "brush", "grow": 0, "room": room}
     np.save(os.path.join(folder, "part_points.npy"), brush.part_points(vertices, faces, paint))
     save(path, points)
 
@@ -1114,6 +1218,11 @@ class Page(BaseHTTPRequestHandler):
             if urllib.parse.urlparse(self.path).path == "/api/edit":
                 return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"),
                                                      data.get("kind"), data.get("where"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_draft":
+                return self.answer({"edit": edit_draft(data.get("project", ""), data.get("from"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_start":
+                return self.answer({"edit": edit_start(data.get("project", ""), data.get("edit"), data.get("prompt"),
+                                                       data.get("picture"), data.get("kind"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_paint":
                 if data.get("ai"):
                     return self.answer({"points": edit_paint_ai(data.get("project", ""), data.get("edit"))})
