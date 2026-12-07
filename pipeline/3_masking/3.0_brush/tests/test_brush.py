@@ -77,5 +77,15 @@ class Brush(unittest.TestCase):
         self.assertEqual(brush.cubes_from_paint(self.v, self.f, {"strokes": []}), [])
 
 
+class LonelyYellow(unittest.TestCase):
+    def test_yellow_away_from_red_gets_no_cube(self):  # a few yellow dots an eraser missed (Samy's robot, Dec 7)
+        v, f = scene()
+        paint = {"strokes": [stroke("red", (0.4, 0.1, 0.08)), stroke("yellow", (0.32, 0.16, 0.06)),
+                             stroke("yellow", (-0.45, -0.5, 0.08))]}
+        self.assertEqual(len(brush.cubes_from_paint(v, f, paint)), 1)  # the far yellow: no second cube
+        alone = {"strokes": [stroke("yellow", (-0.45, -0.5, 0.08))]}
+        self.assertEqual(len(brush.cubes_from_paint(v, f, alone)), 1)  # yellow only (no red at all): still used
+
+
 if __name__ == "__main__":
     unittest.main()

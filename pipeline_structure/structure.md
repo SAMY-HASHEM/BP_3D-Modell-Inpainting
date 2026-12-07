@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T17:32:40 from the folders and pipeline/scenario.json (commit cb16568 2026-12-07 Simple panel: stop before VoxHammer to check the target (what the AI understood, the expected photos ).
+Built 2026-12-07T17:46:31 from the folders and pipeline/scenario.json (commit 8904223 2026-12-07 Simple panel: see the result: one not taken over is shown beside the model (side by side); each draft).
 
 ```mermaid
 flowchart TD
