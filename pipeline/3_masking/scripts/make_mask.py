@@ -291,7 +291,16 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         part = os.path.join(folder, "part_points.npy")
         part = np.load(part) if os.path.isfile(part) else None
         vertices, faces = cube_area.load(model)
-        mask, grow = cube_area.mask((vertices, faces), centre_point.boxes_of(points), part)
+        import brush
+        paint = brush.read_paint(folder)
+        if points.get("how") == "brush" and brush.painted(paint):  # painted by hand (Dec 7): red, yellow, green
+            mask, counts = brush.mask(vertices, faces, [o["box"] for o in points["points"]], paint,
+                                      points["mask"].get("room", 0.0))
+            grow = 0
+            report(f"3.0 the painted mask: {counts['painted']} painted voxels, {counts['space']} of empty space, "
+                   f"{counts['kept']} kept in the cubes, {counts['green']} green")
+        else:
+            mask, grow = cube_area.mask((vertices, faces), centre_point.boxes_of(points), part)
         np.save(os.path.join(folder, "mask_points.npy"), mask)
         cc = check((vertices, faces), centre_point.boxes_of(points), part, mask, grow)
         write_json(os.path.join(folder, "mask.json"), {"key": centre_point.mask_key(points),

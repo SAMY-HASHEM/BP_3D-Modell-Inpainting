@@ -611,7 +611,7 @@ def ask_plan(folder, note=""):
 MODEL_FILES = (".glb", ".gltf", ".obj", ".ply", ".stl", ".fbx")
 EDIT_FILES = ("points.jpg", "expected_place.jpg", "check.jpg", "before.png", "after_seed1.png", "before_side.png",
               "after_side_seed1.png", "part_picture.png", "model_seed1.glb", "model_seed2.glb", "mask_blender.glb",
-              "faces_1.jpg", "faces_2.jpg", "faces_3.jpg", "faces_4.jpg")
+              "faces_1.jpg", "faces_2.jpg", "faces_3.jpg", "faces_4.jpg", "paint.json")
 BASE_FILES = ("shape.glb", "rig_rigged.glb", "uploaded.glb", "rig.jpg")
 SERVABLE = set(FILES) | set(EDIT_FILES) | set(BASE_FILES)
 # 5 Six faces (Dec 7): an edit's faces/ pictures, before and after from every side of every cube
@@ -670,6 +670,7 @@ def edits_state(name):
         # a job asked for: "finding" the points, "facing" (5: the six faces painted), "masking" (6: the mask made),
         # "working" (7: Make, VoxHammer)
         stage = ("done" if result else "working" if run and run.get("until") is None else
+                 "placed" if run and run.get("until") == "points" and points and points.get("how") == "brush" else
                  {"faces": "facing", "mask": "masking"}.get(run.get("until"), "finding") if run else
                  "placed" if points else "asked")
         faces = _json(os.path.join(here, "faces.json"))
@@ -686,7 +687,9 @@ def edits_state(name):
         out.append({"id": edit, "part": request.get("part"), "change": request.get("change"), "stage": stage,
                     "model": os.path.relpath(request.get("model", ""), os.path.join(ROOT, name)),
                     "points": points and {k: points.get(k) for k in ("points", "mask", "how", "found_in", "of", "region",
-                                                                     "expected", "found_objects", "moved", "confirmed")},
+                                                                     "expected", "found_objects", "moved", "confirmed",
+                                                                     "paint_key")},
+                    "ai_part": os.path.isfile(os.path.join(here, "part_points.npy")) and (points or {}).get("how") != "brush",
                     "prompt_judge": _json(os.path.join(here, "prompt_judge.json")),
                     "mask_judge": _json(os.path.join(here, "mask_judge.json")),
                     "mask": _json(os.path.join(here, "mask.json")), "result": result, "files": files, "faces": faces,
@@ -708,7 +711,7 @@ def edit_folder(name, edit):
     return folder
 
 
-def new_edit(name, part, change, picture=None, kind=None):
+def new_edit(name, part, change, picture=None, kind=None, where=None):
     """2.1: a request (which part, what it should become, its picture), and the AI is asked for the centre point."""
     import tempfile
     from edit_request import new_request
@@ -727,8 +730,105 @@ def new_edit(name, part, change, picture=None, kind=None):
     if kind not in (None, "", "change", "add"):
         raise ValueError("replace (change) or add")
     folder = new_request(project, part, change, path, kind or None)
+    if where == "paint":  # 3 Paint (Dec 7): painted by hand at once; the worker still reads the request and paints
+        save(os.path.join(folder, "points.json"), brush_start(part))  # the expected photo, but finds no point
     save(os.path.join(folder, "run.json"), {"until": "points", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
     return os.path.basename(folder)
+
+
+# ---- 3 Paint (Samy, Dec 7): the area painted on the model, red (delete), yellow (may change), green (don't touch);
+# brush.py (3.0) makes the cubes and the mask from it. paint.json: {"strokes": [{"colour", "radius", "points"}]}
+PAINT_COLOURS = ("red", "yellow", "green", "erase")
+
+
+def brush_start(words):
+    """points.json for an area to paint: no points yet (they come from the paint when it is confirmed)."""
+    return {"words": words, "how": "brush", "points": [], "mask": {"use": "brush", "grow": 0, "room": 0.0},
+            "moved": False, "confirmed": {}, "made": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def _paint_guard(folder):
+    if os.path.isfile(os.path.join(folder, "result.json")):
+        raise ValueError("this edit is done: ask for a new one")
+    run = _json(os.path.join(folder, "run.json"))
+    if run and run.get("until") != "points":  # the worker on 5, 6 or 7: the paint they were made from stays
+        raise ValueError("wait: the worker is still on this edit")
+
+
+def edit_paint(name, edit, strokes):
+    """The paint as it is now (every stroke, in order). Changed: the points (3) and every step after are taken back."""
+    import hashlib
+    import centre_point
+    folder = edit_folder(name, edit)
+    _paint_guard(folder)
+    if not isinstance(strokes, list) or len(strokes) > 5000:
+        raise ValueError("the paint is a list of at most 5000 strokes")
+    clean, total = [], 0
+    for st in strokes:
+        if not isinstance(st, dict) or st.get("colour") not in PAINT_COLOURS:
+            raise ValueError(f"a stroke's colour is one of {', '.join(PAINT_COLOURS)}")
+        radius = st.get("radius")
+        pts = st.get("points") or []
+        if not isinstance(radius, (int, float)) or radius <= 0:
+            raise ValueError("a stroke needs a radius")
+        if not all(isinstance(q, list) and len(q) == 3 and all(isinstance(v, (int, float)) for v in q) for q in pts):
+            raise ValueError("a stroke's points are three numbers each")
+        total += len(pts)
+        if pts:
+            near_model(folder, pts[0], "stroke")
+            clean.append({"colour": st["colour"], "radius": round(float(radius), 6), "points": [[round(v, 5) for v in q] for q in pts]})
+    if total > 300000:
+        raise ValueError("too much paint at once (over 300,000 dabs)")
+    paint = {"strokes": clean, "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
+    with LOCK:
+        save(os.path.join(folder, "paint.json"), paint)
+        path = os.path.join(folder, "points.json")
+        points = _json(path) or brush_start(_json(os.path.join(folder, "request.json")).get("part"))
+        points["paint_key"] = hashlib.sha1(json.dumps(clean, sort_keys=True).encode()).hexdigest()[:16]
+        if points.get("how") != "brush":  # an AI-found edit painted by hand from now on
+            points["how"] = "brush"
+            points["mask"] = {"use": "brush", "grow": 0, "room": (points.get("mask") or {}).get("room", 0.0)}
+        centre_point.unconfirm(points, "points")
+        save(path, points)
+    return points
+
+
+def edit_paint_ai(name, edit):
+    """The AI's find (3.1: the part's points on the 12 photos) painted red, to correct by hand."""
+    import numpy as np
+    folder = edit_folder(name, edit)
+    _paint_guard(folder)
+    part = os.path.join(folder, "part_points.npy")
+    found = np.load(part) if os.path.isfile(part) else np.zeros((0, 3))
+    if not len(found):
+        raise ValueError("the AI found no part to paint: paint it by hand")
+    import cube_area
+    vertices = cube_area.load(_json(os.path.join(folder, "request.json"))["model"])[0]
+    cell = float(np.ptp(vertices, 0).max()) / cube_area.GRID
+    paint = _json(os.path.join(folder, "paint.json")) or {"strokes": []}
+    return edit_paint(name, edit, paint["strokes"] + [{"colour": "red", "radius": cell * 0.9,
+                                                        "points": found.round(5).tolist()}])
+
+
+def brush_cubes(folder):
+    """3 Paint confirmed: one cube around every painted piece (brush.cubes_from_paint), as points.json's points, and
+    the red as the part (part_points.npy), so 4 Area cube and the steps after go on as with the AI's points."""
+    import numpy as np
+    import brush
+    import cube_area
+    paint = brush.read_paint(folder)
+    if not brush.painted(paint):
+        raise ValueError("paint the area first: red (goes) or yellow (may change)")
+    model = _json(os.path.join(folder, "request.json"))["model"]
+    vertices, faces = cube_area.load(model)
+    cubes = brush.cubes_from_paint(vertices, faces, paint)
+    path = os.path.join(folder, "points.json")
+    points = _json(path) or brush_start("")
+    points["points"] = [{"centre": c, "ai_centre": c, "box": b, "ai_box": b, "voxels": 0} for c, b in cubes]
+    points["how"] = "brush"
+    points["mask"] = {"use": "brush", "grow": 0, "room": (points.get("mask") or {}).get("room", 0.0)}
+    np.save(os.path.join(folder, "part_points.npy"), brush.part_points(vertices, faces, paint))
+    save(path, points)
 
 
 _BOUNDS = {}
@@ -809,8 +909,11 @@ def edit_confirm(name, edit, step, on=True):
     import centre_point
     folder = edit_folder(name, edit)
     job = os.path.join(folder, "run.json")
-    if on and os.path.isfile(job):
-        raise ValueError("wait: the worker is still on this edit")
+    painting = (_json(os.path.join(folder, "points.json")) or {}).get("how") == "brush"
+    reading = (_json(job) or {}).get("until") == "points"  # the worker on the request and the expected photo
+    if on and os.path.isfile(job) and not (painting and reading and step == "points"):
+        raise ValueError("wait: the worker is still on this edit" + (" (the expected photo): the cubes can be "
+                         "confirmed once it is done" if painting and reading else ""))
     if os.path.isfile(job) and (_json(job) or {}).get("until") is None:  # 7 Make running: nothing taken back under it
         raise ValueError("wait: the edit is being made")
     if os.path.isfile(os.path.join(folder, "result.json")):
@@ -822,6 +925,8 @@ def edit_confirm(name, edit, step, on=True):
     if on and step == "mask" and not mask_fresh(folder):
         raise ValueError("the mask is not made for these cubes yet")
     with LOCK:
+        if on and step == "points" and painting:
+            brush_cubes(folder)
         result = centre_point.confirm(folder, step, bool(on))
     if on and step in ("cubes", "faces"):
         save(job, {"until": "faces" if step == "cubes" else "mask", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
@@ -1007,7 +1112,12 @@ class Page(BaseHTTPRequestHandler):
                     return self.answer({"name": new_model_project(data.get("name"), data.get("model"), data.get("rig"))})
                 return self.answer({"name": new_project(data.get("name"), data.get("files"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit":
-                return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"), data.get("kind"))})
+                return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"),
+                                                     data.get("kind"), data.get("where"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_paint":
+                if data.get("ai"):
+                    return self.answer({"points": edit_paint_ai(data.get("project", ""), data.get("edit"))})
+                return self.answer({"points": edit_paint(data.get("project", ""), data.get("edit"), data.get("strokes"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_box":
                 return self.answer({"points": edit_box(data.get("project", ""), data.get("edit"), data.get("index", 0),
                                                        data.get("centre"), data.get("box"), data.get("mask"))})

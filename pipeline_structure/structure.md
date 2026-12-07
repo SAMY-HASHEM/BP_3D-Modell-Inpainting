@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T14:33:05 from the folders and pipeline/scenario.json (commit ab149d9 2026-12-07 Node 2: the model and the change in one (the new part as a picture or a .glb, the prompt, replace or ).
+Built 2026-12-07T15:20:51 from the folders and pipeline/scenario.json (commit 2196386 2026-12-07 Upload: rigging is a choice (Rig it, unticked), not automatic; a skeleton in the file is always kept).
 
 ```mermaid
 flowchart TD
@@ -27,6 +27,7 @@ flowchart TD
     prompt_judge{"Prompt judge"}
   end
   subgraph 3_masking["3 Masking"]
+    3_0["3.0 brush"]
     3_1["3.1 points"]
     3_2["3.2 cubes"]
     3_3["3.3 six faces"]
@@ -62,7 +63,8 @@ flowchart TD
   2_1 --> prompt_judge
   prompt_judge -. "not clear: ask the user" .-> 2_1
   prompt_judge -- "clear: n objects" --> step_2_2
-  step_2_2 --> 3_1
+  step_2_2 --> 3_0
+  3_0 --> 3_1
   3_1 --> 3_2
   3_2 --> 3_3
   3_3 --> step_3_4
@@ -114,6 +116,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
+| 3.0 brush | brush.py | — | — | — | 2026-12-07 |
 | 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-12-07 |
 | 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
 | 3.3 six faces | face_pairs.py, six_faces.py | — | — | yes | 2026-12-07 |
