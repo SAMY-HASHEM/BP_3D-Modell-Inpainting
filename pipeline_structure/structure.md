@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T17:20:28 from the folders and pipeline/scenario.json (commit bd797ab 2026-12-07 3D view: the wheel zooms into the spot under the mouse; a double click turns the view around that spo).
+Built 2026-12-07T17:32:40 from the folders and pipeline/scenario.json (commit cb16568 2026-12-07 Simple panel: stop before VoxHammer to check the target (what the AI understood, the expected photos ).
 
 ```mermaid
 flowchart TD

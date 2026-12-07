@@ -456,7 +456,7 @@ body.simple #stage { display: none; }
 #sp-hist small { opacity: .7; }
 #sp-hist li.at button { outline: 2px solid var(--accent, #cbb98d); }
 #sp-hist li.bad small { color: #e07a5f; }
-body.simple #epcard, body.simple #epsettings { display: none !important; }
+body.simple #epcard, body.simple #epsettings, body.simple #epnone { display: none !important; }
 @media (max-width: 900px) { #simple { grid-template-columns: 1fr; } #sp-model, #sp-change, #sp-history { grid-column: 1; grid-row: auto; } }
 #view > #paintbar .eprow label { flex: none; }  /* .eprow label grows to 200px: in a column that was a gap */
 #sp-target { display: flex; flex-direction: column; gap: 8px; }
