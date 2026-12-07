@@ -46,6 +46,21 @@ class Instruction(unittest.TestCase):
         self.assertEqual(tuple(out[20, 20]), (170, 70, 40))
         self.assertEqual(tuple(out[31, 15]), (172, 72, 42))
 
+    def test_the_outside_of_the_cube_kept(self):  # the shirt painted steel-blue outside the sword's cube (Dec 7)
+        import numpy as np
+        from PIL import Image
+        before = np.full((128, 128, 3), 128, np.uint8)
+        before[20:110, 30:100] = (230, 230, 230)  # the white shirt
+        after = before.copy()
+        after[20:110, 30:100] = (90, 110, 140)    # all steel-blue
+        after[100:125, 105:110] = (60, 60, 70)    # a blade out over the empty background
+        cube = np.zeros((128, 128), bool)
+        cube[60:100, 40:90] = True
+        out = np.asarray(face_pairs.keep_outside(Image.fromarray(before), Image.fromarray(after), cube))
+        self.assertEqual(tuple(out[25, 35]), (230, 230, 230))  # outside the cube: as before
+        self.assertEqual(tuple(out[80, 65]), (90, 110, 140))   # inside: as painted
+        self.assertEqual(tuple(out[120, 107]), (60, 60, 70))   # out over the background: kept
+
 
 @unittest.skipUnless(gpu(), "needs the GPU for the photos")
 class Pairs(unittest.TestCase):
