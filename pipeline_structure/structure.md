@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T16:53:29 from the folders and pipeline/scenario.json (commit f4b0e2c 2026-12-07 Qwen4-35B-A3B is the one vision AI: every judge and prompt writer asks it).
+Built 2026-12-07T17:20:28 from the folders and pipeline/scenario.json (commit bd797ab 2026-12-07 3D view: the wheel zooms into the spot under the mouse; a double click turns the view around that spo).
 
 ```mermaid
 flowchart TD
