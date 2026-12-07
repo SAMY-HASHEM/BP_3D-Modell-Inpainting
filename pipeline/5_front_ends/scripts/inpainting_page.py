@@ -572,7 +572,7 @@ EDIT_FILES = ("points.jpg", "expected_place.jpg", "check.jpg", "before.png", "af
 BASE_FILES = ("shape.glb", "rig_rigged.glb", "uploaded.glb", "rig.jpg")
 SERVABLE = set(FILES) | set(EDIT_FILES) | set(BASE_FILES)
 # 5 Six faces (Dec 7): an edit's faces/ pictures, before and after from every side of every cube
-FACE_FILE = re.compile(r"^(pair_\d{1,2}_(front|back|left|right|top|bottom)_(before|after)(_clean)?\.(jpg|png)|pairs_\d{1,2}\.jpg)$")
+FACE_FILE = re.compile(r"^(pair_\d{1,2}_(front|back|left|right|top|bottom)_(before|after)(_clean|_raw)?\.(jpg|png)|pairs_\d{1,2}\.jpg)$")
 EDIT_ID = re.compile(r"^\d\d_[a-z0-9_]{1,30}$")
 
 
