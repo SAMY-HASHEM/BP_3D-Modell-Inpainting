@@ -1160,8 +1160,21 @@ function setSimple(on) {
 }
 $("#modeswitch").onclick = () => setSimple(!SIMPLE);
 $("#sp-ref").onclick = () => $("#sp-reffile").click();
-$("#sp-reffile").onchange = () => { spRef = $("#sp-reffile").files[0] || null; $("#sp-refname").textContent = spRef ? spRef.name : ""; $("#sp-refx").hidden = !spRef; };
-$("#sp-refx").onclick = () => { spRef = null; $("#sp-reffile").value = ""; $("#sp-refname").textContent = ""; $("#sp-refx").hidden = true; };
+const SP_MAX_REF = 5;  // as in the video (Reference 0/5); one of them may be a 3D model
+function spRefShow() {
+  const list = spRef || [];
+  $("#sp-ref").textContent = `Reference ${list.length}/${SP_MAX_REF}: ` + (list.length < SP_MAX_REF ? "add picture or .glb…" : "full");
+  $("#sp-ref").disabled = list.length >= SP_MAX_REF;
+  $("#sp-refname").textContent = list.map(f => f.name).join(", ");
+  $("#sp-refx").hidden = !list.length;
+}
+$("#sp-reffile").onchange = () => {
+  const have = spRef || [], add = [...$("#sp-reffile").files], room = SP_MAX_REF - have.length;
+  spRef = have.concat(add.slice(0, room)); $("#sp-reffile").value = "";
+  if (add.length > room) $("#sp-say").textContent = `At most ${SP_MAX_REF} references: ${add.length - room} left out.`;
+  spRefShow();
+};
+$("#sp-refx").onclick = () => { spRef = null; $("#sp-reffile").value = ""; spRefShow(); };
 $("#sp-prompt").addEventListener("input", () => lastState && drawSimple(lastState));
 const spPainted = () => PAINT.strokes.some(st => st.colour === "red" || st.colour === "yellow");
 async function spDraft(from) {  // a draft to paint on: from an earlier step (its id, or "base"), else the newest result
@@ -1174,7 +1187,7 @@ $("#sp-make").onclick = async () => {
   const last = (lastState?.edits || []).at(-1); if (!last || !(last.draft || last.simple)) return;
   $("#sp-make").disabled = true; document.body.classList.add("sending");
   try {
-    const picture = spRef ? { name: spRef.name, data: await readAs(spRef) } : null;
+    const picture = spRef?.length ? await Promise.all(spRef.map(async f => ({ name: f.name, data: await readAs(f) }))) : null;
     const kind = ($("#sp-kind").querySelector("input[name=spkind]:checked") || {}).value || null;
     await api("api/edit_start", { project: current, edit: last.id, prompt: $("#sp-prompt").value, picture, kind });
     await refresh();
@@ -1245,7 +1258,7 @@ function drawSimple(st) {
   $("#sp-target").hidden = !target;
   if (target) {
     const pj = open.prompt_judge || {}, f = open.files || {};
-    $("#sp-understood").replaceChildren("The AI understood: ", h("b", {}, `${pj.find || "the painted area"} → ${pj.new || open.change}`),
+    $("#sp-understood").replaceChildren("The AI understood: ", h("b", {}, `${pj.find || "the painted area"} → ${open.simple ? open.change : pj.new || open.change}`),
       ` (${pj.kind === "add" ? "added onto it" : "replaced"}). Is this what you want?`);
     const key = [f.before_png, f.after_seed1_png, f.before_side_png, f.after_side_seed1_png].join();
     if ($("#sp-pics").dataset.key !== key) {

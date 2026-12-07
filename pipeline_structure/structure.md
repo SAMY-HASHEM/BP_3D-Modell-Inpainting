@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T17:46:31 from the folders and pipeline/scenario.json (commit 8904223 2026-12-07 Simple panel: see the result: one not taken over is shown beside the model (side by side); each draft).
+Built 2026-12-07T18:02:22 from the folders and pipeline/scenario.json (commit d8c1029 2026-12-07 Brush: yellow that touches no red gets no cube and no mask (a stray second cube on the robot's should).
 
 ```mermaid
 flowchart TD

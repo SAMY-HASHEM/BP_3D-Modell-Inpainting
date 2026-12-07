@@ -814,6 +814,9 @@ def edit_draft(name, base=None):
     return os.path.basename(folder)
 
 
+MAX_REFERENCES = 5  # as in the video Samy showed (Meshy: Reference 0/5)
+
+
 def edit_start(name, edit, prompt, picture=None, kind=None):
     """Make (the simple panel): the draft's prompt (one line: what the painted area becomes) and its picture or .glb
     saved, then the whole chain without a stop (run.json auto): the prompt judge and the expected photo, the cubes from
@@ -834,7 +837,7 @@ def edit_start(name, edit, prompt, picture=None, kind=None):
         raise ValueError("paint the area first: red (goes) or yellow (may change)")
     if kind not in (None, "", "change", "add"):
         raise ValueError("replace (change) or add")
-    if request.get("change") and request.get("change") != prompt:  # asked again: the judge and the photo made anew
+    if request.get("change") and (request.get("change") != prompt or picture):  # asked again: judge and photo anew
         import glob
         for old in ["prompt_judge.json", "photos.json"] + glob.glob(os.path.join(folder, "after*_seed*.png")) + \
                 glob.glob(os.path.join(folder, "after_seed*.png")) + glob.glob(os.path.join(folder, "photo_check_seed*.json")):
@@ -846,24 +849,39 @@ def edit_start(name, edit, prompt, picture=None, kind=None):
     request.pop("kind", None)
     if kind:
         request["kind"] = kind
-    if picture:
-        data = b64.b64decode(str(picture.get("data", "")).split(",", 1)[-1])
+    given = picture if isinstance(picture, list) else [picture] if picture else []
+    if len(given) > MAX_REFERENCES:
+        raise ValueError(f"at most {MAX_REFERENCES} references")
+    if given:  # new references replace the old ones
+        import glob
+        for old in glob.glob(os.path.join(folder, "part_picture*.png")) + glob.glob(os.path.join(folder, "part_model*")):
+            os.remove(old)
+        for key in ("picture", "pictures", "part_model", "part_model_drawn"):
+            request.pop(key, None)
+    names = []
+    for k, one in enumerate(given):
+        data = b64.b64decode(str(one.get("data", "")).split(",", 1)[-1])
         if len(data) > 100e6:
-            raise ValueError("the picture or model is over 100 MB")
-        ext = os.path.splitext(str(picture.get("name", "")))[1].lower() or ".png"
+            raise ValueError("a picture or model is over 100 MB")
+        ext = os.path.splitext(str(one.get("name", "")))[1].lower() or ".png"
         if ext in (".glb", ".gltf", ".obj", ".ply", ".stl"):
+            if request.get("part_model"):
+                raise ValueError("one 3D model as a reference (with pictures beside it)")
             with open(os.path.join(folder, "part_model" + ext), "wb") as f:
                 f.write(data)
-            request["part_model"], request["picture"] = "part_model" + ext, None
+            request["part_model"] = "part_model" + ext  # drawn from two sides by the worker (picture_of_part)
         else:
             from PIL import Image
             path = os.path.join(tempfile.mkdtemp(), "part" + ext)
             with open(path, "wb") as f:
                 f.write(data)
             image = Image.open(path); image.load()
+            name = "part_picture.png" if not names else f"part_picture{len(names) + 1}.png"
             (image.convert("RGBA") if image.mode in ("RGBA", "LA", "P") else image.convert("RGB")).save(
-                os.path.join(folder, "part_picture.png"))
-            request["picture"] = "part_picture.png"
+                os.path.join(folder, name))
+            names.append(name)
+    if names:
+        request["pictures"], request["picture"] = names, names[0]
     save(os.path.join(folder, "request.json"), request)
     save(os.path.join(folder, "run.json"), {"until": "points", "auto": True, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
     return edit
