@@ -8,7 +8,8 @@
      (the sketch, design/main- panal.png). Every feature of the old pages moves in here (FEATURES.txt).
      The flow (Samy, Dec 1): Start (a 3D model or a picture) -> the assets, each its own window (the 3D model, the part)
      -> 3 Centre point: the AI's points on the 3D model, dragged by hand, confirmed -> 4 Area cube: a cube around each
-     confirmed point, shaped by hand, confirmed (Samy, Dec 7) -> 5 Make.
+     confirmed point, shaped by hand, confirmed (Samy, Dec 7) -> 5 Six faces: every cube from its six faces, before
+     and after (the change painted), confirmed -> 6 Mask: the mask made, shown red in 3D, confirmed -> 7 Make.
      base: the server's addresses (api/, files/, source/, structure) are relative to its root; this page is at studio/ -->
 <base href="../">
 <link rel="stylesheet" href="studio/studio.css">
@@ -212,8 +213,8 @@
               <div class="eprow" id="epconfirmrow">
                 <button type="button" class="run" id="epconfirm" data-key="C" title="The centre points are right: on to 4 Area cube (C)"><span id="epconfirmtext">Confirm the points</span> &#10003; <kbd>C</kbd></button>
               </div>
-              <p id="epconfirmed" class="confirmed" hidden>&#10003; Confirmed: on to <b>5 Make</b>.
-                <button type="button" id="epunlock" title="Change the cubes again (then confirm again)">Change it</button></p>
+              <p id="epconfirmed" class="confirmed" hidden>&#10003; Confirmed: on to <b>7 Make</b>.
+                <button type="button" id="epunlock" title="Take the mask back (then confirm it again)">Change it</button></p>
             </div>
           </div>
         </section>
@@ -230,15 +231,53 @@
       <div class="port in"></div>
       <div class="port out"></div>
       <p id="cubewait" class="muted">First confirm the centre points (3): then a cube is made around each of them, here.</p>
+      <p id="cubedone" class="confirmed" hidden></p>
       <div class="viewslot" id="slot-cube"></div>
     </section>
 
-    <!-- 5 MAKE: the goal (the expected photos, front and side), the confirmed mask, Make it; then how it went -->
-    <section class="node" id="node-make" data-col="4" data-x="2500" data-y="40">
-      <h2><span class="num">5</span> Make</h2>
+    <!-- 5 SIX FACES: every cube from its six faces (front, back, her left, her right, top, bottom), each twice: before
+         (the model now) and after (painted the way it should look after the inpainting), so it is clear what exactly
+         is masked; confirmed (Samy, Dec 7) -->
+    <section class="node wide" id="node-faces" data-col="4" data-x="2500" data-y="40">
+      <h2><span class="num">5</span> Six faces
+        <button class="nodefull" data-full="node-faces" title="This node on the whole screen (again: back)">&#9974;</button>
+      </h2>
       <div class="port in"></div>
       <div class="port out"></div>
-      <p id="makewait" class="muted">First confirm the centre points (3) and the area cubes (4).</p>
+      <p id="faceswait" class="muted">First confirm the area cubes (4): then every cube is photographed from its six faces,
+        and each photo is painted the way the model should look after the inpainting.</p>
+      <p id="faceswork" hidden></p>
+      <div id="facesbody" hidden>
+        <p class="muted">Before and after, from every side of every cube (its outline blue): what the after pictures
+          change is what the mask is for.</p>
+        <div id="facesgrid"></div>
+        <div class="row facesrow">
+          <button type="button" class="run" id="facesconfirm" title="The after pictures are right: the mask is made (6)">Confirm the six faces &#10003;</button>
+          <button type="button" id="facesagain" title="Paint every after picture again, with another seed">Paint again</button>
+          <button type="button" id="facesback" title="Back to 4 Area cube: change the cubes (then the faces are made again)">Change the cubes</button>
+        </div>
+      </div>
+      <p id="facesdone" class="confirmed" hidden></p>
+    </section>
+
+    <!-- 6 MASK: the mask made from the confirmed cubes (the mask judge, the mask), shown in 3D: red is made new, the rest
+         stays exactly; confirmed (Samy, Dec 7). The 3D view comes here from 4. -->
+    <section class="node" id="node-mask" data-col="5" data-x="3040" data-y="40">
+      <h2><span class="num">6</span> Mask
+        <button class="nodefull" data-full="node-mask" title="This node on the whole screen (again: back)">&#9974;</button>
+      </h2>
+      <div class="port in"></div>
+      <div class="port out"></div>
+      <p id="maskwait" class="muted">First confirm the six faces (5): then the mask is made and shown here, in 3D, in red.</p>
+      <div class="viewslot" id="slot-mask"></div>
+    </section>
+
+    <!-- 7 MAKE: the goal (the expected photos, front and side), the confirmed mask, Make it (VoxHammer); then how it went -->
+    <section class="node" id="node-make" data-col="6" data-x="3580" data-y="40">
+      <h2><span class="num">7</span> Make</h2>
+      <div class="port in"></div>
+      <div class="port out"></div>
+      <p id="makewait" class="muted">First confirm the centre points (3), the area cubes (4), the six faces (5) and the mask (6).</p>
       <div id="makebody" hidden>
         <p class="muted">The goal: the expected photos (front and side).</p>
         <div id="goal" class="pics row3"></div>
@@ -250,7 +289,7 @@
     </section>
 
     <!-- the chat: every step said, the AI's questions; write to it (the picture way runs here) -->
-    <section class="node" id="node-chat" data-col="5" data-x="3040" data-y="40">
+    <section class="node" id="node-chat" data-col="7" data-x="4120" data-y="40">
       <h2><span class="num">&#8594;</span> Chat
         <span class="badge" id="chatbadge" hidden></span>
         <button class="nodefull" data-full="node-chat" title="This node on the whole screen (again: back)">&#9974;</button>
@@ -295,7 +334,11 @@
       chosen one (X), then Confirm the points.</li>
     <li><b>4 Area cube</b>: a cube (blue) around each of your points. Move, size, turn or shape it until it holds the
       part (a mask may be bigger, never smaller), set what in it is made new, then Confirm the cubes.</li>
-    <li><b>5 Make</b>: the goal (the expected photos from the front and the side) and the confirmed mask; Make it builds
+    <li><b>5 Six faces</b>: every cube from its six faces, each twice: before, and after (painted the way the model
+      should look after the inpainting), so it is clear what exactly is masked. Right: Confirm the six faces.</li>
+    <li><b>6 Mask</b>: the mask judge checks the cubes, the mask is made and shown in 3D: red is made new, the rest
+      stays exactly. Right: Confirm the mask.</li>
+    <li><b>7 Make</b>: the goal (the expected photos from the front and the side) and the confirmed mask; Make it builds
       the new part (about 20 minutes), then the judges say how it went.</li>
     <li><b>Chat</b>: every step is said there, and the AI asks there when it needs you.</li>
   </ol>

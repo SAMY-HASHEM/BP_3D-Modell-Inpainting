@@ -1,6 +1,6 @@
 // Inpainting Studio: the window itself. One floor, the pipeline as nodes flowing one way, left to right (the sketch,
 // design/main- panal.png): Start -> the assets (the 3D model or the picture; the part) -> 3 Centre point -> 4 Area
-// cube -> 5 Make -> Chat. This file: the
+// cube -> 5 Six faces -> 6 Mask -> 7 Make -> Chat. This file: the
 // floor (pan, zoom), the nodes in their columns (moved by their title, never into another column), the wires (they may
 // join: the model and the part both go into Place), the way chosen (3D model or picture), full screen for a node, the
 // menu, and the drawing board.
@@ -26,7 +26,8 @@ const view = { x: 0, y: 0, k: 1 };
 // the wires: from -> to (always out on the right of one, in on the left of the other: one direction)
 const EDGES = [["node-start", "node-model"], ["node-start", "node-picture"], ["node-start", "node-part"],
                ["node-model", "node-place"], ["node-picture", "node-place"], ["node-part", "node-place"],
-               ["node-place", "node-cube"], ["node-cube", "node-make"], ["node-make", "node-chat"]];
+               ["node-place", "node-cube"], ["node-cube", "node-faces"], ["node-faces", "node-mask"],
+               ["node-mask", "node-make"], ["node-make", "node-chat"]];
 const shown = node => node && !node.hidden && !node.classList.contains("full");
 
 function place() {

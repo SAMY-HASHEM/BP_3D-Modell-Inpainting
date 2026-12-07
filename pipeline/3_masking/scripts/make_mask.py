@@ -275,7 +275,12 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
     if until == "points":
         return {"stopped": "points", "points": read_json(points_path)}
     judge_path = os.path.join(folder, "mask_judge.json")
-    if newer(points_path, judge_path) or not os.path.isfile(os.path.join(folder, "mask_points.npy")):
+    # made again only when the cubes or the mask's settings changed since (their key, Dec 7: not points.json's time,
+    # which every confirmation in the Studio touches); a mask from before the key: by the time, as it was
+    old = read_json(os.path.join(folder, "mask.json")) if os.path.isfile(os.path.join(folder, "mask.json")) else {}
+    now = centre_point.mask_key(read_json(points_path))
+    stale = old.get("key") != now if old.get("key") else newer(points_path, judge_path)
+    if stale or not os.path.isfile(os.path.join(folder, "mask_points.npy")):
         from mask_judge import judge
         mj = judge(model, folder, request["part"], request["change"], judged.get("objects"), judged.get("new"), ai, report)
         if mj["verdict"] == "redo":
@@ -289,7 +294,8 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         mask, grow = cube_area.mask((vertices, faces), centre_point.boxes_of(points), part)
         np.save(os.path.join(folder, "mask_points.npy"), mask)
         cc = check((vertices, faces), centre_point.boxes_of(points), part, mask, grow)
-        write_json(os.path.join(folder, "mask.json"), {"grow": grow, "room": points["mask"].get("room", 0.0),
+        write_json(os.path.join(folder, "mask.json"), {"key": centre_point.mask_key(points),
+                                                       "grow": grow, "room": points["mask"].get("room", 0.0),
                                                        "use": points["mask"].get("use"), "voxels": cc["voxels"],
                                                        "verdict": mj["verdict"], "say": mj["say"], "cube_check": cc})
         report(f"3.2 the mask: {len(points['points'])} cube(s), {cc['voxels']:,} voxels, use {points['mask'].get('use')}")
