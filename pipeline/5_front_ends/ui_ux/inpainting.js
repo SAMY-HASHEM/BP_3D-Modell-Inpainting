@@ -34,6 +34,7 @@ const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
 camera.position.set(0, 1, 4);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
+controls.zoomToCursor = true;  // the wheel zooms into the spot under the mouse, not the middle of the view (Samy, Dec 7)
 scene.add(new THREE.HemisphereLight(0xfff4e0, 0x2a2015, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(2, 4, 3); scene.add(sun);
 const grid = new THREE.GridHelper(10, 40, 0x3d434b, 0x272b31); scene.add(grid);
@@ -883,6 +884,18 @@ for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
 // as it was (the AI's point is in the middle of the part, not on its skin), and its cube (not shown yet) goes with it.
 // A click on a point chooses it. P, then a click on the model: a point added there; X: the chosen one removed.
 let pointDrag = null, dragEvent = null;
+// a double click on the model: the view turns around that spot from now on (and zooms a step towards it), as Blender's
+// "frame selected" on a point; on the empty floor: back to the whole model
+view.addEventListener("dblclick", e => {
+  if (e.target.closest?.("button, input, .vcard, #paintbar")) return;
+  if (!$("#paintbar").hidden && !e.altKey) return;  // while painting a double click paints: Alt + double click there
+  const meshes = []; parts.traverse(m => { if (m.isMesh && m.visible && !m.userData.paintOverlay) meshes.push(m); });
+  const hit = rayAt(e).intersectObjects(meshes, false)[0];
+  if (!hit) { fit(); wake(); return; }
+  const shift = hit.point.clone().sub(controls.target);
+  controls.target.add(shift); camera.position.add(shift);
+  camera.position.lerp(controls.target, 0.35); controls.update(); wake();
+});
 function hostMeshes() { const out = []; EDIT.host.object.traverse(m => { if (m.isMesh && !m.userData.paintOverlay && !EDIT.group.getObjectById(m.id)) out.push(m); }); return out; }
 function ballAt(e) { const hit = rayAt(e).intersectObjects(EDIT.cubes.map(c => c.ball), false)[0];
   return hit ? EDIT.cubes.findIndex(c => c.ball === hit.object) : -1; }
