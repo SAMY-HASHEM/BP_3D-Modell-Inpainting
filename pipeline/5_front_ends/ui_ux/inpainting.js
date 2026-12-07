@@ -527,7 +527,7 @@ const pointMatOn = new THREE.MeshBasicMaterial({ color: 0xff9d3b, depthTest: fal
 // "mask"   6 Mask: the mask made (the mask judge), shown red in the 3D view (now in node 6); then confirmed
 // "done"   all confirmed: on to 7 Make;  "none": no placement to work on
 const PHASE = { now: "none" };
-const PLACED = ["placed", "facing", "masking"];  // the points are there (and the worker may be on 5 or 6)
+const PLACED = ["placed", "facing", "masking", "working"];  // the points are there (the worker may be on 5, 6 or 7)
 const phaseOf = edit => { if (!edit || !PLACED.includes(edit.stage) || !edit.points) return "none";
   const c = edit.points.confirmed || {};
   return !c.points ? "point" : !c.cubes ? "cube" : !c.faces ? "faces" : !c.mask ? "mask" : "done"; };
@@ -995,6 +995,7 @@ function drawEditPanel(st) {
     last.files && last.files.part_picture_png ? h("div", { class: "pics" }, pic(last.files.part_picture_png, "your picture")) : "");
   $("#epnone").hidden = stage !== "ask" && stage !== "done";
   PHASE.now = phaseOf(PLACED.includes(stage) ? last : null); homeView();
+  document.body.classList.toggle("making", stage === "working");  // 7 Make running: what was confirmed stays, unchangeable
   if (PLACED.includes(stage) && last && opened !== last.id) { opened = last.id; window.studio?.focus(view.closest(".node").id); }
   $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
   for (const el of $("#epask").querySelectorAll("input,button")) el.disabled = stage === "importing";
@@ -1005,7 +1006,7 @@ function drawEditPanel(st) {
   if (stage === "importing") $("#epwork").textContent = "Importing your model: its meshes, its colours and its skeleton (rigged first when it has none)…";
   if (stage === "asked" || stage === "finding") $("#epwork").textContent = pj
     ? `The prompt judge: ${pj.say}. Now the expected photo and the points…` : `Reading the request: how many objects, points and cubes…`;
-  if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: the mask judge fits every cube to the expected photo, then VoxHammer and the result judge (about 20 minutes; the chat says each step).`;
+  if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: VoxHammer on the confirmed mask, then the change check and the result judge (about 20 minutes; the chat says each step).`;
   if (PLACED.includes(stage)) {
     const P = last.points, n = P.points.length;
     const how = { found: `Found in ${P.found_in} of ${P.of} photos.`, skeleton: `Not on the model yet: the skeleton's ${P.region} says where.`,

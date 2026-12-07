@@ -365,4 +365,6 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 .facesrow { margin-top: 12px; gap: 10px; flex-wrap: wrap; }
 #faceswork, #facesdone, #cubedone { margin: 0 0 8px; }
 #node-mask:not(.full) { width: 460px; }
+/* 7 Make running: steps 3 to 6 show what was confirmed, without their Change buttons */
+body.making #pointdone button, body.making #cubedone button, body.making #facesdone button, body.making #epunlock { display: none; }
 .facerow figure { margin: 0; } .facerow figcaption { font-size: 12px; color: var(--muted); }

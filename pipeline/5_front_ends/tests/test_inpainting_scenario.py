@@ -135,6 +135,8 @@ class Scenario(unittest.TestCase):
             json.dump({"key": mask_key(points), "voxels": 1, "use": "space"}, f)
         page.edit_go(name, edit)
         self.assertEqual(page.edits_state(name)[0]["stage"], "working")
+        with self.assertRaises(ValueError):  # nothing taken back while it is made
+            page.edit_confirm(name, edit, "cubes", on=False)
         with self.assertRaises(ValueError):
             page.edit_folder(name, "../../etc")
 

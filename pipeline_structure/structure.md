@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T02:23:27 from the folders and pipeline/scenario.json (commit e2fc982 2026-12-07 Studio: 5 Six faces (before and after from every side of every cube) and 6 Mask (red, in 3D), each co).
+Built 2026-12-07T02:27:30 from the folders and pipeline/scenario.json (commit 4b09591 2026-12-07 Six faces: top and bottom tilted, every painting checked; the mask drawn as a see-through skin).
 
 ```mermaid
 flowchart TD
