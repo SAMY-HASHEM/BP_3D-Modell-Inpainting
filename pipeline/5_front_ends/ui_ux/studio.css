@@ -395,3 +395,10 @@ button.pending::after { content: ""; position: absolute; left: 50%; top: 50%; wi
 @keyframes wspin { to { transform: rotate(360deg); } }
 body.sending, body.sending * { cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .workbar .wfill, .workbar.unknown .wfill, #worker.busy::before, button.pending::after { animation: none; transition: none; } }
+
+/* node 2: the model and the change in one (Dec 7) */
+#partblock h3 { margin-top: 18px; }
+fieldset.kind { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px 8px; margin: 0 0 12px; display: flex; gap: 16px; flex-wrap: wrap; }
+fieldset.kind legend { color: var(--muted); font-size: 13px; padding: 0 4px; }
+fieldset.kind label { flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--text, inherit); }
+#epimprove:disabled { opacity: .55; cursor: not-allowed; }

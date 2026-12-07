@@ -14,10 +14,10 @@ import prompt_judge as pj  # noqa: E402
 
 
 class Words(unittest.TestCase):
-    def judged(self, part, change):
+    def judged(self, part, change, kind=None):
         folder = tempfile.mkdtemp()
         with open(os.path.join(folder, "request.json"), "w") as f:
-            json.dump({"part": part, "change": change, "model": "x.glb"}, f)
+            json.dump({"part": part, "change": change, "model": "x.glb", **({"kind": kind} if kind else {})}, f)
         return pj.judge(folder, ai=False, report=lambda *_: None)
 
     def test_counts(self):
@@ -30,6 +30,14 @@ class Words(unittest.TestCase):
         self.assertEqual(self.judged("head", "a straw hat")["kind"], "add")
         self.assertEqual(self.judged("feet", "boots")["kind"], "add")
         self.assertEqual(self.judged("boots", "red sneakers")["kind"], "change")  # a thing becomes another thing
+        self.assertEqual(self.judged("left hand", "a glove")["kind"], "add")
+
+    def test_a_thing_held_in_a_hand_is_changed(self):  # the toaster's toast became "put a knife ON the toast" (Dec 7)
+        self.assertEqual(self.judged("toast in his left hand", "knife")["kind"], "change")
+
+    def test_the_users_choice_wins(self):  # node 2: replace or add, as the user says
+        judged = self.judged("toast in his left hand", "knife", kind="add")
+        self.assertEqual((judged["kind"], judged["kind_by"]), ("add", "you"))
 
 
 if __name__ == "__main__":

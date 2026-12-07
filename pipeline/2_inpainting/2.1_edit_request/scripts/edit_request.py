@@ -63,8 +63,10 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:30] or "part"
 
 
-def new_request(project, part, change, picture=None):
-    """A new edit's folder with request.json (and the part's picture). Returns the folder."""
+def new_request(project, part, change, picture=None, kind=None):
+    """A new edit's folder with request.json (and the part's picture, or its 3D model: a .glb is drawn into a picture
+    by the worker before the AI looks, picture_of_part). kind: "change" (replace the part) or "add" (put the new thing
+    on it), as the user said in the Studio's node 2; None: the prompt judge decides. Returns the folder."""
     part, change = (part or "").strip(), (change or "").strip()
     if not part:
         raise ValueError("say which part to edit")
@@ -76,7 +78,14 @@ def new_request(project, part, change, picture=None):
     os.makedirs(folder, exist_ok=True)
     request = {"part": part, "change": change, "picture": None, "model": model,
                "asked": time.strftime("%Y-%m-%d %H:%M:%S")}
-    if picture:
+    if kind in ("change", "add"):
+        request["kind"] = kind
+    if picture and os.path.splitext(picture)[1].lower() in (".glb", ".gltf", ".obj", ".ply", ".stl"):
+        import shutil
+        name = "part_model" + os.path.splitext(picture)[1].lower()
+        shutil.copy(picture, os.path.join(folder, name))
+        request["part_model"] = name
+    elif picture:
         from PIL import Image
         image = Image.open(picture)
         image.load()
@@ -85,6 +94,20 @@ def new_request(project, part, change, picture=None):
         request["picture"] = "part_picture.png"
     write_json(os.path.join(folder, "request.json"), request)
     return folder
+
+
+def picture_of_part(folder, size=768):
+    """The part given as a 3D model (part_model.glb): drawn from the front, in its own colours, on #808080, into
+    part_picture.png, the picture every step copies the design from. Needs the GPU (views12). Returns its name."""
+    request = read_json(os.path.join(folder, "request.json"))
+    if not request.get("part_model") or request.get("picture"):
+        return request.get("picture")
+    from views12 import photograph
+    pictures, _ = photograph(os.path.join(folder, request["part_model"]), [(0, 0)], size, colours=True)
+    pictures[0].save(os.path.join(folder, "part_picture.png"))
+    request["picture"] = "part_picture.png"
+    write_json(os.path.join(folder, "request.json"), request)
+    return request["picture"]
 
 
 def main():

@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T12:13:17 from the folders and pipeline/scenario.json (commit 9875bcd 2026-12-07 Studio: loading bars (what the worker is on, how far, how long; waiting in line; a model downloading)).
+Built 2026-12-07T12:17:24 from the folders and pipeline/scenario.json (commit ce0ebf1 2026-12-07 Six faces: before only what is inside the cube (cut at its walls, straight through each face); after ).
 
 ```mermaid
 flowchart TD

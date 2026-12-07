@@ -517,7 +517,7 @@ $("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shift
 // for this project shows in the node it is for, with what it is on, a bar, the time so far and about how long is
 // left; work waiting behind another project says so; a model downloading shows in the 3D view; the top bar always
 // says what the worker is doing.
-const JOB_NODES = { import: ["node-model", "node-place"], find: ["node-part", "node-place"], faces: ["node-faces"],
+const JOB_NODES = { import: ["node-model", "node-picture", "node-place"], find: ["node-model", "node-picture", "node-place"], faces: ["node-faces"],
   mask: ["node-mask"], make: ["node-make"], plan: ["node-picture", "node-chat"], reply: ["node-chat"],
   picture: ["node-picture", "node-chat"], part: ["node-picture", "node-chat"] };
 const STAGE_NODES = { facing: ["node-faces"], masking: ["node-mask"], working: ["node-make"] };
@@ -1029,11 +1029,17 @@ $("#epask").addEventListener("submit", async e => {
   e.preventDefault(); $("#epfind").disabled = true;
   try {
     const picture = epPicture ? { name: epPicture.name, data: await readAs(epPicture) } : null;
-    await api("api/edit", { project: current, part: $("#eppart").value, change: $("#epchange").value, picture });
+    const kind = ($("#epask").querySelector("input[name=epkind]:checked") || {}).value || null;
+    await api("api/edit", { project: current, part: $("#eppart").value, change: $("#epchange").value, picture, kind });
     $("#epask").reset(); epPicture = null; $("#eppicname").textContent = ""; EDIT.other = null; refresh();
   } catch (err) { alert(err.message); }
   $("#epfind").disabled = false;
 });
+function pjKind(edit) {  // how the prompt judge (or you) took the request: replace the part, or add onto it
+  const pj = edit && edit.prompt_judge; if (!pj || !pj.kind) return "";
+  return (pj.kind === "add" ? `add ${pj.new || "it"} onto the ${pj.find || "part"}` : `replace the ${pj.find || "part"} with ${pj.new || "it"}`)
+    + (pj.kind_by === "you" ? ", as you said" : ", as the AI understood it");
+}
 // ---- each step confirmed (Samy, Dec 2; two steps since Dec 7): 3 the points, then 4 the cubes. Kept by the server
 // (points.json), so every browser sees the same; a point moved takes both back, a cube changed only the cubes
 async function confirmStep(step, on = true) {
@@ -1094,13 +1100,17 @@ function drawEditPanel(st) {
   edits = st.edits || [];
   const show = !!(st.ready || st.importing);
   panel.hidden = !show; $("#epaskwrap").hidden = !show; $("#partwait").hidden = show; assets(st);
+  // node 2 is the model and the change in one (Dec 7): the change sits in whichever way in is shown
+  const home = $("#node-picture").hidden ? $("#node-model") : $("#node-picture");
+  if ($("#partblock").parentElement !== home) home.append($("#partblock"));
   if (!show) { dropEdit(); return; }
   const last = edits[edits.length - 1];
   const stage = st.importing ? "importing" : !last || last.id === EDIT.other ? "ask" : last.stage;
   $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = !PLACED.includes(stage);
   const asking = last && !["ask", "done", "importing"].includes(stage);  // the part asked for, while it is worked on
   $("#partnow").hidden = !asking;
-  if (asking) $("#partnow").replaceChildren(h("b", {}, last.part), " → ", last.change,
+  const how = pjKind(last);
+  if (asking) $("#partnow").replaceChildren(h("b", {}, last.part), " → ", last.change, how ? h("span", { class: "muted" }, ` (${how})`) : "",
     last.files && last.files.part_picture_png ? h("div", { class: "pics" }, pic(last.files.part_picture_png, "your picture")) : "");
   $("#epnone").hidden = stage !== "ask" && stage !== "done";
   PHASE.now = phaseOf(PLACED.includes(stage) ? last : null); homeView();
