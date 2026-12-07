@@ -36,6 +36,9 @@ class Scenario(unittest.TestCase):
         self.assertTrue(st["importing"])
         self.assertIsNone(st["ready"])
         self.assertIn("own 3D model", st["messages"][0]["text"])
+        self.assertFalse(json.load(open(os.path.join(page.ROOT, name, "import_request.json")))["rig"])  # not rigged unless asked
+        rigged = page.new_model_project("rigged_knight", self.glb(), rig=True)
+        self.assertTrue(json.load(open(os.path.join(page.ROOT, rigged, "import_request.json")))["rig"])
         with self.assertRaises(ValueError):
             page.new_model_project("my_knight", self.glb())  # there already
         with self.assertRaises(ValueError):

@@ -1122,7 +1122,7 @@ function drawEditPanel(st) {
   $("#epstate").textContent = st.importing ? "your model is being imported" :
     `${ready.source === "uploaded" ? "your model" : "the model you made"}${ready.rigged ? ", rigged" : ""}` + (edits.length ? ` · ${edits.length} edit${edits.length > 1 ? "s" : ""}` : "");
   const pj = last && last.prompt_judge;
-  if (stage === "importing") $("#epwork").textContent = "Importing your model: its meshes, its colours and its skeleton (rigged first when it has none)…";
+  if (stage === "importing") $("#epwork").textContent = "Importing your model: its meshes, its colours and its skeleton (rigged only if you chose it)…";
   if (stage === "asked" || stage === "finding") $("#epwork").textContent = pj
     ? `The prompt judge: ${pj.say}. Now the expected photo and the points…` : `Reading the request: how many objects, points and cubes…`;
   if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: VoxHammer on the confirmed mask, then the change check and the result judge (about 20 minutes; the chat says each step).`;
@@ -1313,7 +1313,8 @@ $("#modelform").addEventListener("submit", async e => {
   e.preventDefault(); const f = $("#modelfile").files[0]; if (!f) return;
   $("#modelgo").disabled = true; $("#modelerror").textContent = `Uploading ${(f.size / 1e6).toFixed(1)} MB…`;
   try {
-    const r = await api("api/new", { name: $("#modelname").value, model: { name: f.name, data: await readAs(f) } });
+    const r = await api("api/new", { name: $("#modelname").value, model: { name: f.name, data: await readAs(f) },
+                                     rig: $("#modelrig").checked });
     store.set("inpainting.project", r.name); wantOther = false; await start(true); window.studio?.focus("node-place");
   } catch (err) { $("#modelerror").textContent = err.message; }
   $("#modelgo").disabled = false;
