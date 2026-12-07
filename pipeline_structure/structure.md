@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T03:29:18 from the folders and pipeline/scenario.json (commit ac17169 2026-12-07 Make: VoxHammer made again for another mask; steps 3 to 6 shown and locked while it runs).
+Built 2026-12-07T07:32:46 from the folders and pipeline/scenario.json (commit 14a8a41 2026-12-07 Six faces: a test for the outside of the cube kept).
 
 ```mermaid
 flowchart TD

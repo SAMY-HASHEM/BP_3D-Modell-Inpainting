@@ -149,6 +149,7 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     // bounds are those of the raw pose, not of the pose drawn)
     opacity(loaded[part.id], loaded[part.id].opacity);
     g.scene.traverse(m => { if (m.isSkinnedMesh) m.frustumCulled = false; });
+    restOf(g.scene);
     setTimeout(poseTab, 0);
     parts.add(g.scene);
     if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; layoutIs(); }
@@ -638,23 +639,38 @@ function dominant(mesh, i) {  // the bone that moves vertex i most
   let k = 0, w = -1; for (let j = 0; j < 4; j++) { const wj = sw.getComponent(i, j); if (wj > w) { w = wj; k = si.getComponent(i, j); } }
   return { mesh, bone: k };
 }
-function bindAt(host, p) {  // p: in the model's own space, unposed
+// "Unposed" is the pose the model loads in (what the mask is made on), NOT the skeleton's raw bind pose: in a
+// Sketchfab file the two differ (Cyberpunk Robot: its mesh x18 inside its nodes), and measured from the bind pose the
+// point and its cube flew 100 units off the model the moment they were drawn (Samy, Dec 7 morning). So each bone's
+// place in the model's own space is kept as it loads (restOf), and the rig is its move from there to now.
+function restOf(scene) {  // every skinned mesh: its bones' places in the model's own space, as loaded
+  scene.updateMatrixWorld(true);
+  const inv = scene.matrixWorld.clone().invert();
+  scene.traverse(m => { if (m.isSkinnedMesh && m.skeleton) m.userData.rest = m.skeleton.bones.map(b => inv.clone().multiply(b.matrixWorld)); });
+}
+function bindAt(host, p) {  // p: in the model's own space, unposed: the vertex nearest to it, as the model loads
   host.object.updateMatrixWorld(true);
-  const toHost = host.object.matrixWorld.clone().invert();
   let best = null, bd = Infinity;
   host.object.traverse(m => {
-    if (!m.isSkinnedMesh || !m.skeleton) return;
-    const A = toHost.clone().multiply(m.matrixWorld), pos = m.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 200000));
-    for (let i = 0; i < pos.count; i += step) { const d = _v1.fromBufferAttribute(pos, i).applyMatrix4(A).distanceToSquared(p); if (d < bd) { bd = d; best = [m, i]; } }
+    if (!m.isSkinnedMesh || !m.skeleton || !m.userData.rest) return;
+    const pos = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight;
+    if (!si || !sw) return;
+    const C = m.skeleton.bones.map((b, j) => m.userData.rest[j].clone().multiply(m.skeleton.boneInverses[j]).multiply(m.bindMatrix));
+    const step = Math.max(1, Math.floor(pos.count / 200000)), v = new THREE.Vector3(), t = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i += step) {  // skinned with the bones as loaded (the raw positions are the bind pose)
+      _v1.set(0, 0, 0);
+      for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w) _v1.addScaledVector(t.fromBufferAttribute(pos, i).applyMatrix4(C[si.getComponent(i, k)]), w); }
+      const d = _v1.distanceToSquared(p); if (d < bd) { bd = d; best = [m, i]; }
+    }
   });
   return best ? dominant(...best) : null;
 }
-function rigMatrix(bind, out) {  // the bone's move, unposed -> now, in the host's own space
+function rigMatrix(bind, out) {  // the bone's move, as loaded -> now, in the host's own space
   out.identity(); if (!bind || !EDIT.host) return out;
-  const m = bind.mesh, bone = m.skeleton.bones[bind.bone]; if (!bone) return out;
-  const A = _m1.copy(EDIT.host.object.matrixWorld).invert().multiply(m.matrixWorld);  // the mesh in the host's space
-  out.copy(m.bindMatrixInverse).multiply(bone.matrixWorld).multiply(m.skeleton.boneInverses[bind.bone]).multiply(m.bindMatrix);
-  return out.premultiply(A).multiply(_m2.copy(A).invert());
+  const m = bind.mesh, bone = m.skeleton.bones[bind.bone], rest = m.userData.rest && m.userData.rest[bind.bone];
+  if (!bone || !rest) return out;
+  out.copy(EDIT.host.object.matrixWorld).invert().multiply(bone.matrixWorld);
+  return out.multiply(_m2.copy(rest).invert());
 }
 function followEdit() {
   if (!EDIT.host || !EDIT.cubes.length) return;

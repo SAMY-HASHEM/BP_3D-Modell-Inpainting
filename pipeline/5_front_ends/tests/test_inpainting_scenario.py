@@ -67,6 +67,13 @@ class Scenario(unittest.TestCase):
         for box, mask in (({"size": [0, 1, 1]}, None), ({"centre": [1, 2]}, None), (None, {"use": "everything"})):
             with self.assertRaises(ValueError):
                 page.edit_box(name, edit, 0, None, box, mask)
+        import trimesh  # a point or cube far off the model is refused (the robot's flew 100 units off, Dec 7)
+        trimesh.creation.box((1, 2, 1)).export(os.path.join(base, "shape.glb"))
+        for far in ((lambda: page.edit_box(name, edit, 0, [64, 127, 6])),
+                    (lambda: page.edit_box(name, edit, 0, None, {"centre": [64, 127, 6]})),
+                    (lambda: page.edit_point(name, edit, add=[0, 40, 0]))):
+            with self.assertRaises(ValueError):
+                far()
         # 3 Centre point: a point added and removed, then confirmed; 4 Area cube: a shaped cube kept, then confirmed
         added = page.edit_point(name, edit, add=[0, 2, 0])
         self.assertEqual(len(added["points"]), 3)

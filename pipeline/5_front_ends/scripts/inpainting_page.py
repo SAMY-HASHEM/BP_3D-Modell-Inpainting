@@ -685,6 +685,32 @@ def new_edit(name, part, change, picture=None):
     return os.path.basename(folder)
 
 
+_BOUNDS = {}
+
+
+def near_model(folder, p, what):
+    """A point or cube far off the model is refused: the page once sent the robot's point 100 units off a 2-unit model
+    (the rig measured from the skeleton's raw pose, Dec 7), and the six faces were painted of nothing for 30 minutes.
+    Near: inside the model's box grown by half its size on every side."""
+    try:
+        model = json.load(open(os.path.join(folder, "request.json"))).get("model")
+        key = (model, os.path.getmtime(model))
+    except (OSError, ValueError, TypeError):
+        return
+    if key not in _BOUNDS:
+        try:
+            import trimesh
+            _BOUNDS[key] = trimesh.load(model, force="scene").bounds
+        except Exception:  # noqa: BLE001  (no model to measure: nothing to check against)
+            _BOUNDS[key] = None
+    if _BOUNDS[key] is None:
+        return
+    lo, hi = _BOUNDS[key]
+    room = max(hi - lo) * 0.5
+    if any(v < a - room or v > b + room for v, a, b in zip(p, lo, hi)):
+        raise ValueError(f"the {what} is far off the model ({', '.join(f'{v:.2f}' for v in p)}): not saved")
+
+
 def edit_box(name, edit, index=0, centre=None, box=None, mask=None):
     """3.1/3.2: the user moved a point and/or changed its cube (place, size, turn), or the mask's settings (use, grow,
     room)."""
@@ -707,6 +733,10 @@ def edit_box(name, edit, index=0, centre=None, box=None, mask=None):
         from cube_area import USES
         if "use" in mask and mask["use"] not in USES:
             raise ValueError(f"the mask's use is one of {', '.join(USES)}")
+    if centre is not None:
+        near_model(folder, centre, "point")
+    if box is not None and "centre" in box:
+        near_model(folder, box["centre"], "cube")
     with LOCK:
         return move(folder, int(index or 0), centre, box, mask)
 
@@ -719,6 +749,7 @@ def edit_point(name, edit, add=None, remove=None):
         if add is not None:
             if len(add) != 3 or not all(isinstance(v, (int, float)) for v in add):
                 raise ValueError("a point is three numbers")
+            near_model(folder, add, "point")
             return centre_point.add(folder, add)
         if remove is not None:
             return centre_point.remove(folder, int(remove))
