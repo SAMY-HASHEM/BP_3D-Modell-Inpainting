@@ -8,6 +8,12 @@ The photos are six_faces.py's (only the model around the cube, in its own colour
 picture model and instruction as the expected photos (2.2c expected_photo.py), told which side of the figure it sees.
 The cube's outline (blue) is drawn on both for the eye; the clean photos are kept too.
 
+Top and bottom are photographed tilted (TILT degrees: from above-front, from below-front), not straight down and up:
+tried on the two boots (Dec 7), the picture model never painted a straight top or bottom view (a cut-off leg seen end
+on): it drew a boot from the front, or a whole figure, wherever in the picture; tilted, it keeps the leg's shape and
+puts the boot on it. And every painted face is checked (fit): the painting must stay on the part and still cover it;
+else it is painted again with another seed (TRIES in all), the best one kept.
+
     python pipeline/3_masking/3.3_six_faces/scripts/face_pairs.py <edit folder> [--seed 1]
 
 Writes into the edit folder: faces.json (every cube, every face: its pictures, the camera's right and up in the model,
@@ -35,7 +41,14 @@ SIZE = 512
 FILE_NAME = {"front": "front", "back": "back", "her left": "left", "her right": "right", "top": "top", "bottom": "bottom"}
 AZIMUTH = {"front": 0, "her left": 90, "back": 180, "her right": 270}  # as expected_photo's views (her left: 90)
 SEEN = {"front": "from the front", "back": "from behind", "her left": "from the figure's own left side",
-        "her right": "from the figure's own right side", "top": "from straight above", "bottom": "from straight below"}
+        "her right": "from the figure's own right side", "top": "from above and a little in front (looking down at it)",
+        "bottom": "from below and a little in front (looking up at it)"}
+TILT = 50  # degrees: top and bottom seen from above-front and below-front (straight on, the picture model fails)
+_t = np.radians(TILT)
+CAMERAS = dict(six_faces.FACES, top=((1, 0, 0), (0, np.cos(_t), -np.sin(_t)), (0, np.sin(_t), np.cos(_t))),
+               bottom=((1, 0, 0), (0, np.cos(_t), np.sin(_t)), (0, -np.sin(_t), np.cos(_t))))
+TRIES = 3     # paintings at most for one face, when the fit is bad
+INSIDE, COVERED = 0.97, 0.6  # a good painting: this much of it on or near the part, this much of the part covered
 
 
 def read_json(path):
@@ -61,10 +74,7 @@ def face_instruction(request, judged, face):
     of the picture), a plain one from above and below (left and right mean nothing there), and what the picture is: a
     close-up of the figure's part, so the model does not draw a whole figure into it."""
     from expected_photo import instruction
-    if face in AZIMUTH:
-        text = instruction(request, judged, (AZIMUTH[face], 0))
-    else:
-        text = instruction(dict(request, part=no_side(request["part"])), judged, (0, 0))
+    text = instruction(request, judged, (AZIMUTH.get(face, 0), 0))  # top and bottom: tilted from the front
     return (f"This is a close-up photo of one part of a 3D figure, seen {SEEN[face]}; only the figure's surface "
             f"near that part is shown, on a plain grey background. {text} Keep the close-up framing: do not draw a "
             "whole figure, do not move or zoom the camera.")
@@ -101,9 +111,23 @@ def flat_background(after, before, near=16):
     return Image.fromarray(a.astype(np.uint8))
 
 
+def fit(before, after):
+    """How well a painting keeps to the part: (inside, covered). inside: the share of what is painted that lies on or
+    near (12 of 256 pixels) the part in the before photo; covered: the share of the part still painted over. A whole
+    figure drawn into the picture, or a boot somewhere else, has little inside or covers little."""
+    from scipy import ndimage
+
+    def shape(img):
+        a = np.asarray(img.convert("RGB").resize((256, 256))).astype(int)
+        return ~((np.abs(a - GREY) <= 12).all(2))
+    b, a = shape(before), shape(after)
+    near = ndimage.binary_dilation(b, iterations=12)
+    return round(float(1 - (a & ~near).sum() / max(1, a.sum())), 3), round(float((b & a).sum() / max(1, b.sum())), 3)
+
+
 def clean_photos(mesh, colours, box, size=SIZE):
-    """six_faces' photos of one cube without the outline: [(face, picture, right, up, toward)]."""
-    photos = six_faces.photograph_cube(mesh, colours, box, size, outline=False)
+    """six_faces' photos of one cube without the outline (top and bottom tilted): [(face, picture, right, up, toward)]."""
+    photos = six_faces.photograph_cube(mesh, colours, box, size, outline=False, faces=CAMERAS)
     return [(name, picture, right, up, np.cross(right, up)) for name, picture, right, up in photos]
 
 
@@ -126,6 +150,8 @@ def pair_sheet(rows, path, label, cell=256):
     for k, (face, before, after) in enumerate(rows):
         y = head + k * cell
         d.text((8, y + cell // 2 - 10), face, fill=(220, 224, 230), font=font(16))
+        if face in ("top", "bottom"):
+            d.text((8, y + cell // 2 + 12), f"tilted {TILT}°", fill=(150, 156, 165), font=font(13))
         s.paste(before.resize((cell, cell)), (120, y))
         s.paste(after.resize((cell, cell)), (120 + cell, y))
     s.save(path, quality=90)
@@ -165,18 +191,31 @@ def make(folder, seed=1, report=print, paint=None):
             name = f"pair_{k + 1}_{FILE_NAME[face]}"
             text = face_instruction(request, judged, face)
             fid = f"{k}:{face}"
-            key = hashlib.sha1(json.dumps([boxes_key([box]), text, seed]).encode()).hexdigest()[:16]
+            key = hashlib.sha1(json.dumps([boxes_key([box]), text, seed, TILT, TRIES]).encode()).hexdigest()[:16]
             files = {w: f"faces/{name}_{w}.jpg" for w in ("before", "after")}
             files.update({w + "_clean": f"faces/{name}_{w}_clean.png" for w in ("before", "after")})
             was = done_before.get(fid)
+            how = (was or {}).get("fit")
             if not (was and was.get("key") == key and all(os.path.isfile(os.path.join(folder, f)) for f in files.values())):
                 picture.save(os.path.join(folder, files["before_clean"]))
                 report(f"3.3 cube {k + 1}, {face}: painting the after ({len(cube['faces']) + 1 + 6 * k} of {total})")
                 if paint is None:
                     import picture_tools as pt
                     paint = pt.edit
-                after = paint(picture, text, seed, reference)
-                after = flat_background(after.convert("RGB").resize(picture.size, Image.LANCZOS), picture)
+                best = None
+                for t in range(TRIES):  # another seed while the painting does not keep to the part
+                    s_ = seed + 100 * t
+                    after = paint(picture, text, s_, reference)
+                    after = flat_background(after.convert("RGB").resize(picture.size, Image.LANCZOS), picture)
+                    inside, covered = fit(picture, after)
+                    good = inside >= INSIDE and covered >= COVERED
+                    if best is None or (good, inside * covered) > (best[1]["good"], best[1]["inside"] * best[1]["covered"]):
+                        best = (after, {"inside": inside, "covered": covered, "good": good, "seed": s_, "tries": t + 1})
+                    best[1]["tries"] = t + 1
+                    if good:
+                        break
+                    report(f"   {face}: the painting does not keep to the part (inside {inside}, covered {covered}): again")
+                after, how = best
                 after.save(os.path.join(folder, files["after_clean"]))
                 outline(picture, box, right, up, toward).save(os.path.join(folder, files["before"]), quality=92)
                 outline(after, box, right, up, toward).save(os.path.join(folder, files["after"]), quality=92)
@@ -184,7 +223,7 @@ def make(folder, seed=1, report=print, paint=None):
             before_img = Image.open(os.path.join(folder, files["before"])).convert("RGB")
             after_img = Image.open(os.path.join(folder, files["after"])).convert("RGB")
             rows.append((face, before_img, after_img))
-            cube["faces"].append({"id": fid, "face": face, "key": key, "instruction": text, **files,
+            cube["faces"].append({"id": fid, "face": face, "key": key, "instruction": text, "fit": how, **files,
                                   "right": [float(v) for v in right], "up": [float(v) for v in up]})
             result["made"] = None
             write_json(path, result)  # face by face: the Studio shows them as they come
@@ -195,6 +234,8 @@ def make(folder, seed=1, report=print, paint=None):
         pt.stop()  # the GPU free again for the mask judge and VoxHammer
     result["made"] = time.strftime("%Y-%m-%d %H:%M:%S")
     result["painted"] = painted
+    result["tilt"] = TILT
+    result["poor"] = [f["id"] for c in result["cubes"] for f in c["faces"] if f.get("fit") and not f["fit"]["good"]]
     result["seconds"] = round(time.time() - start)
     write_json(path, result)
     report(f"3.3 six faces: {len(boxes)} cube(s), {painted} painted, {result['seconds']} s")

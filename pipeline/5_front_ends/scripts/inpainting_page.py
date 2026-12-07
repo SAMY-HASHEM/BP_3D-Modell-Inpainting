@@ -636,7 +636,8 @@ def edits_state(name):
             faces = {"made": faces.get("made"), "key": faces.get("key"), "seed": faces.get("seed"),
                      "fresh": bool(points) and faces.get("made") is not None and faces.get("key") == _boxes_key(points),
                      "cubes": [{"index": c["index"], "sheet": stamp(c["sheet"]) if c.get("sheet") else None,
-                                "faces": [{"face": f["face"], "before": stamp(f["before"]), "after": stamp(f["after"])}
+                                "faces": [{"face": f["face"], "before": stamp(f["before"]), "after": stamp(f["after"]),
+                                           "good": (f.get("fit") or {}).get("good", True)}
                                           for f in c["faces"]]} for c in faces.get("cubes", [])]}
         out.append({"id": edit, "part": request.get("part"), "change": request.get("change"), "stage": stage,
                     "model": os.path.relpath(request.get("model", ""), os.path.join(ROOT, name)),

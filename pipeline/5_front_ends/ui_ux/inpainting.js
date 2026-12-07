@@ -1059,7 +1059,8 @@ let facesKey = "";
 function drawFaces(last, stage) {
   const p = PHASE.now, F = last && last.faces, painting = stage === "facing";
   const coming = painting && !!F && F.made === null;  // being painted now: faces.json grows face by face
-  const shown = !!F && ["faces", "mask", "done"].includes(p) && (F.fresh || coming);
+  const later = p === "mask" || p === "done";  // confirmed: shown also when the mask judge grew the cubes since
+  const shown = !!F && ["faces", "mask", "done"].includes(p) && (F.fresh || coming || later);
   $("#faceswait").hidden = shown || painting || p === "faces";
   $("#faceswork").hidden = !(p === "faces" && (painting || !F || !F.fresh));
   if (p === "faces") {
@@ -1075,6 +1076,7 @@ function drawFaces(last, stage) {
   const done = p === "mask" || p === "done";
   $("#facesdone").hidden = !done;
   if (done) $("#facesdone").replaceChildren("✓ The six faces confirmed: the mask in ", h("b", {}, "6 Mask"), ".",
+    F && !F.fresh && stage !== "facing" ? h("span", { class: "find" }, " The mask judge grew the cubes after: these pictures show them as you confirmed them.") : "",
     h("button", { type: "button", title: "Look at the six faces again (the mask is then made again after they are confirmed)",
                   onclick: () => confirmStep("faces", false) }, "Change it"));
   if (!shown) { if (facesKey) { $("#facesgrid").replaceChildren(); facesKey = ""; } return; }
@@ -1083,8 +1085,9 @@ function drawFaces(last, stage) {
   facesKey = key;
   $("#facesgrid").replaceChildren(...F.cubes.map(c => h("div", { class: "facecube" },
     h("h4", {}, F.cubes.length > 1 ? `Cube ${c.index + 1}` : "The cube", h("span", { class: "muted" }, "  before · after")),
-    ...c.faces.map(f => h("div", { class: "facerow" }, h("span", { class: "facename" }, f.face),
-      pic(f.before, "before"), pic(f.after, "after"))))));
+    ...c.faces.map(f => h("div", { class: "facerow" }, h("span", { class: "facename" }, f.face,
+      ["top", "bottom"].includes(f.face) ? h("small", { title: "Seen from above-front / below-front: straight down or up, the picture model cannot paint it" }, h("br"), "tilted 50°") : ""),
+      pic(f.before, "before"), pic(f.after, f.good === false ? "after ⚠ the picture model did not keep to the part (best of 3)" : "after"))))));
 }
 async function paintFaces(seed) {
   if (!EDIT.id) return;
@@ -1108,15 +1111,21 @@ function drawMask3d(last) {
   dropMask3d(); MASK3D.url = url; MASK3D.host = EDIT.host;
   loader.load(url, g => {
     if (MASK3D.url !== url) return;
-    const red = new THREE.MeshBasicMaterial({ color: 0xd8423a, transparent: true, opacity: 0.85, polygonOffset: true,
-                                              polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    // the remade surface red; the mask's voxels (the space made new too: "the part and the space around it") faint
-    const space = new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.16, depthWrite: false });
+    const red = new THREE.MeshLambertMaterial({ color: 0xd8423a, emissive: 0x501010, polygonOffset: true,
+                                                polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    // the remade surface red; the mask's voxels (the space made new too: "the part and the space around it") as one
+    // see-through skin: their depth first (no colour), then their colour only where they are the nearest, so the many
+    // voxels behind each other do not add up to a solid block (found in the test, Dec 7) and the red part shows through
+    const depth = new THREE.MeshBasicMaterial({ colorWrite: false });
+    const skin = new THREE.MeshBasicMaterial({ color: 0xff6a5a, transparent: true, opacity: 0.22, depthWrite: false,
+                                               depthFunc: THREE.EqualDepth });
+    const skins = [];
     g.scene.traverse(m => { if (!m.isMesh) return;
       const name = (m.name + " " + (m.parent?.name || "")).toLowerCase();
       if (name.includes("remade")) { m.material = red; m.renderOrder = 15; }
-      else if (name.includes("voxels")) { m.material = space; m.renderOrder = 16; }
+      else if (name.includes("voxels")) { m.material = depth; m.renderOrder = 16; skins.push(m); }
       else m.visible = false; });
+    for (const m of skins) { const k = new THREE.Mesh(m.geometry, skin); k.renderOrder = 17; m.add(k); }
     MASK3D.object = g.scene; g.scene.visible = !POSE.moved.size; MASK3D.host.object.add(g.scene); wake(1000);
   }, undefined, e => console.warn("could not load the mask", e));
 }

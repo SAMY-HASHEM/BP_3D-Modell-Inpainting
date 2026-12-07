@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T01:30:55 from the folders and pipeline/scenario.json (commit fa242f2 2026-12-07 Studio: the centre point and its cube one body, rigged to the skeleton).
+Built 2026-12-07T02:23:27 from the folders and pipeline/scenario.json (commit e2fc982 2026-12-07 Studio: 5 Six faces (before and after from every side of every cube) and 6 Mask (red, in 3D), each co).
 
 ```mermaid
 flowchart TD
@@ -116,7 +116,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-12-07 |
 | 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
-| 3.3 six faces | face_pairs.py, six_faces.py | — | — | yes | 2026-11-26 |
+| 3.3 six faces | face_pairs.py, six_faces.py | — | — | yes | 2026-12-07 |
 | 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-30 |
 | 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-29 |
 | 3.4c protected mask | — | — | — | yes | 2026-11-26 |
