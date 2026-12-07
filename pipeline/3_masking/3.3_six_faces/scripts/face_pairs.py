@@ -11,7 +11,7 @@ The AFTER is painted on the WHOLE figure, not on the close-up. Tried on sad_toas
 model could not read a close-up of a cube: the toast there is a pale blue slab, and it drew a new hand with real toast,
 or pasted a small figure in. A whole figure it understands. So for each face's direction the whole figure is drawn
 (orthographic, along the cube's own axes), painted the way it should look (2.2c expected_photo's instruction), checked
-by the photo judge (Qwen3-VL: changed where asked, into what was asked, on the right side of the picture), painted
+by the photo judge (Qwen4: changed where asked, into what was asked, on the right side of the picture), painted
 again with another seed when not (TRIES in all, the best kept), and cut to the cube face's square. Cubes that are not
 turned share the six directions: six paintings per edit however many cubes, and a cube moved or resized costs no
 painting at all (only the cut). What stands in front of the cube from a side (the head over a hand, seen from above)
@@ -228,7 +228,7 @@ def whole_instruction(request, judged, view):
 
 
 def ai_judge(pairs, request):
-    """The photo judge (2.2c photo_check's question to Qwen3-VL) on [(before, after, view)]: per pair
+    """The photo judge (2.2c photo_check's question to Qwen4) on [(before, after, view)]: per pair
     {"pass", "score", "say"}. Loaded once for all of them, let go after."""
     import organise_pictures as vision
     from photo_check import QUESTION, measured_side, picture_side
@@ -366,9 +366,6 @@ def make(folder, seed=1, report=print, paint=None, judge=None):
                 paint = pt.edit
             d["try"] = paint(d["before"], d["text"], seed + 100 * t, reference).convert("RGB").resize((WHOLE, WHOLE), Image.LANCZOS)
             painted += 1
-        if getattr(paint, "__module__", "") == "picture_tools":
-            import picture_tools as pt
-            pt.stop()  # the GPU free for the photo judge
         report(f"3.3 the photo judge checks {len(now)} painting(s)")
         verdicts = (judge or ai_judge)([(d["before"], d["try"], d["view"]) for d in now], request)
         for d, v in zip(now, verdicts):

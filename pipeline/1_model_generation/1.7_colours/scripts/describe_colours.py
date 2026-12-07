@@ -1,5 +1,5 @@
 """A short description of an object's colours, part by part, from its pictures, by a local vision-language model
-(Qwen3-VL-8B): the text MV-Adapter paints by (texture_mvadapter.py --text). Without it MV-Adapter guessed what it
+(Qwen4): the text MV-Adapter paints by (texture_mvadapter.py --text). Without it MV-Adapter guessed what it
 could not see (the motorcycle girl's bike came out green, Nov 23); a hand-written description fixed most of it.
 
     python pipeline/1_model_generation/1.7_colours/scripts/describe_colours.py front.png side.png back.png [--out colours.txt]
@@ -44,8 +44,8 @@ DETAIL = {"skin": ("noise", 0.35, 0.012), "cotton": ("cotton_jersey", 0.6, 0.03)
           "rubber": ("rubberized_track", 0.5, 0.03)}
 
 
-def parts_for_detail(pictures, model_name="Qwen/Qwen3-VL-8B-Instruct", cpu=False):
-    """detail_normals.py's --parts from the pictures: Qwen3-VL names the parts and their materials, DETAIL gives
+def parts_for_detail(pictures, model_name="qwen4", cpu=False):
+    """detail_normals.py's --parts from the pictures: Qwen4 names the parts and their materials, DETAIL gives
     each material's map (hair: none)."""
     model, processor = load(model_name, cpu)
     answer, raw = ask(model, processor, [shrink(on_grey(Image.open(p)), 768) for p in pictures], PARTS_QUESTION,
@@ -67,7 +67,7 @@ def on_grey(im):
     return im.convert("RGB")
 
 
-def describe(pictures, model_name="Qwen/Qwen3-VL-8B-Instruct", cpu=False):
+def describe(pictures, model_name="qwen4", cpu=False):
     model, processor = load(model_name, cpu)
     images = [shrink(on_grey(Image.open(path)), 768) for path in pictures]
     answer, raw = ask(model, processor, images, QUESTION, max_tokens=300)
@@ -80,7 +80,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("pictures", nargs="+")
     p.add_argument("--out")
-    p.add_argument("--model", default="Qwen/Qwen3-VL-8B-Instruct")
+    p.add_argument("--model", default="qwen4")
     p.add_argument("--cpu", action="store_true")
     p.add_argument("--parts", action="store_true", help="instead: the parts and their detail maps for detail_normals.py")
     a = p.parse_args()

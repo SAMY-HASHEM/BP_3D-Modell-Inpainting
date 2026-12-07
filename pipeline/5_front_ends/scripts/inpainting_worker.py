@@ -1,14 +1,15 @@
 """The Inpainting page's worker: does what the page asks for, one job at a time on one GPU.
 
 Every second it looks into playground/outputs/inpainting/*/:
-- a plan_request.json: Qwen3-VL looks at the pictures and the parts are planned (inpainting_plan.py);
-- a message you typed that has no answer yet: Qwen3-VL answers it in the chat. It sees your pictures, the plan, the
+- a plan_request.json: Qwen4 looks at the pictures and the parts are planned (inpainting_plan.py);
+- a message you typed that has no answer yet: Qwen4 answers it in the chat. It sees your pictures, the plan, the
   step you are on and the chat so far, and it can change the current step's prompt when you ask for that.
 - a picture asked for in the chat, or a step's Make it (parts/<id>/request.json): Qwen-Image-2.1 makes it and
-  BiRefNet cuts it out (picture_tools.py); Qwen3-VL leaves the GPU meanwhile. The 3D models come next.
+  BiRefNet cuts it out (picture_tools.py); Qwen4 leaves the GPU meanwhile. The 3D models come next.
 
-One model on the GPU at a time: Qwen3-VL (about 17 GB) for the chat, or ComfyUI's Qwen-Image-2.1 (about 32 GB)
-for a picture; each one is stopped before the other loads. Whatever is loaded is let go after 10 quiet minutes.
+The vision AI is Qwen4-35B-A3B (~/qwen4/start_qwen4.sh, llama-server on 127.0.0.1:8191): its experts in RAM, only
+about 6.5 GB on the GPU, so it stays loaded next to ComfyUI's Qwen-Image-2.1 (about 32 GB) and nothing is swapped
+for a question. The picture model is let go after 10 quiet minutes.
 
     python pipeline/5_front_ends/scripts/inpainting_worker.py          # keeps running; Ctrl+C stops it
 """
@@ -32,7 +33,7 @@ import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
 from inpainting_page import add_made, answer, chat_state, inpainting_says, unanswered  # noqa: E402
 import inpainting_plan  # noqa: E402  (sets the model folder, offline)
 
-IDLE = 600  # seconds without work before Qwen3-VL leaves the GPU
+IDLE = 600  # seconds without work before Qwen4 leaves the GPU
 _model = None
 _last = 0.0
 
@@ -131,19 +132,16 @@ Answer with JSON only: {{"reply": "...", "new_prompt": "", "picture": {{"from": 
 
 
 def model():
-    """Qwen3-VL on the GPU. Only one model at a time: the picture model (ComfyUI, about 32 GB once it has made a
-    picture: it keeps its weights) is stopped first, or both together overflow the GPU (45 of 44 GB, Nov 24)."""
+    """Qwen4 (its client: the server keeps it loaded, next to the picture model; started if it isn't running)."""
     global _model
     if _model is None:
-        if "picture_tools" in sys.modules:
-            sys.modules["picture_tools"].stop()
         from organise_pictures import load
-        _model = load("Qwen/Qwen3-VL-8B-Instruct", False)
+        _model = load("qwen4", False)
     return _model
 
 
 def let_go(quiet=True):
-    """Qwen3-VL off the GPU; when quiet (no work for a while) also ComfyUI and BiRefNet."""
+    """Qwen4 off the GPU; when quiet (no work for a while) also ComfyUI and BiRefNet."""
     global _model
     if quiet and "picture_tools" in sys.modules:
         sys.modules["picture_tools"].stop()
@@ -152,7 +150,7 @@ def let_go(quiet=True):
         _model = None
         gc.collect()
         torch.cuda.empty_cache()
-        print(time.strftime("%H:%M:%S"), "Qwen3-VL let go", "(quiet)" if quiet else "(for a picture)", flush=True)
+        print(time.strftime("%H:%M:%S"), "Qwen4 let go", "(quiet)" if quiet else "(for a picture)", flush=True)
 
 
 def plan(name):
@@ -225,7 +223,7 @@ def reply(name, upto):
         if new or start < 0:  # something new from words alone (the user, Nov 26: "it can't make a picture out of a prompt")
             start = None
         views = [v for v in (wish.get("views") or []) if v in SIDES] if isinstance(wish.get("views"), list) else []
-        return start, instruction, str(wish.get("only") or "").strip(), views  # made by the caller, once Qwen3-VL is let go
+        return start, instruction, str(wish.get("only") or "").strip(), views  # made by the caller, once Qwen4 is let go
     return None
 
 
@@ -240,7 +238,7 @@ def new_pictures(name, instruction, views):
     t = time.time()
     made, first = [], None
     try:
-        let_go(quiet=False)  # Qwen3-VL leaves the GPU while the pictures are made
+        let_go(quiet=False)  # Qwen4 leaves the GPU while the pictures are made
         for k, view in enumerate(views):
             if first is None:
                 blank = Image.new("RGB", (1024, 1024), picture_tools.GREY)
@@ -272,7 +270,7 @@ tips)? Answer with JSON only: {"nipples": true or false}."""
 
 def doll_ok(picture):
     """Is the base body a smooth mannequin (no nipples)? The edit model doesn't always obey ("no nipples" gave nipples
-    on ryan's skin, Nov 24). Qwen3-VL looks at a close-up of the chest (asked about the whole body it said "nipples" to
+    on ryan's skin, Nov 24). Qwen4 looks at a close-up of the chest (asked about the whole body it said "nipples" to
     every body with a chest shape, smooth or not), and a failed picture is never shown."""
     import numpy as np
     from organise_pictures import ask
@@ -341,7 +339,7 @@ def make_picture(name, start, instruction, only="", views=()):
     running(name, True)
     t = time.time()
     try:
-        let_go(quiet=False)  # Qwen3-VL leaves the GPU while the picture is made: room on a 24 GB card too
+        let_go(quiet=False)  # Qwen4 leaves the GPU while the picture is made: room on a 24 GB card too
         source = Image.open(os.path.join(PROJECT, raw["sources"][start]))
         square = source.width == source.height  # made pictures are square: the result keeps their frame
         note = ""
@@ -472,7 +470,7 @@ BOXES = ('Find {what} in this picture. Answer with JSON only: {{"boxes": [[x0, y
 
 
 def boxes_for(picture, words):
-    """Qwen3-VL's boxes (pixels of `picture`) around each of `words` (several words: the union)."""
+    """Qwen4's boxes (pixels of `picture`) around each of `words` (several words: the union)."""
     from organise_pictures import ask
     def to_pixels(b, width, height, shown):  # organise_pictures.to_pixels drops boxes under 5 %: a glass, a ring
         try:
@@ -501,7 +499,7 @@ def boxes_for(picture, words):
 
 
 def piece_boxes(name):
-    """Every piece's boxes on the A-pose picture, found once for all (parts[*]["boxes"] in inpainting.json). Qwen3-VL
+    """Every piece's boxes on the A-pose picture, found once for all (parts[*]["boxes"] in inpainting.json). Qwen4
     sometimes adds another piece's boxes to a piece (demon's boot boxes came with the corset, the cape and the head):
     a box found for several pieces stays with the one whose boxes it makes up the largest share of."""
     from PIL import Image

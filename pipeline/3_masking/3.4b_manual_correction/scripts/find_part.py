@@ -179,7 +179,7 @@ def main():
     pictures, masks, found = [], [], {}
     for i, view in enumerate(job["views"]):
         picture = load_picture(os.path.join(args.folder, view["picture"]))
-        if view.get("boxes"):  # boxes given (e.g. by Qwen3-VL, which places things better than the word alone)
+        if view.get("boxes"):  # boxes given (e.g. by Qwen4, which places things better than the word alone)
             mask, note = part_finder.cut_out(picture, boxes=view["boxes"]), f"{len(view['boxes'])} given box(es)"
         else:
             mask, note = part_finder.find(picture, word, view.get("clicks") or [])

@@ -1,7 +1,7 @@
 """Node 01: the vision AI looks at every picture of one character and the rules turn its answers into
 picture lists for the other nodes (which picture goes into which stage of which node).
 
-The AI (Qwen3-VL, as in organise_pictures.py) answers; nothing here knows what the pictures show.
+The AI (Qwen4, as in organise_pictures.py) answers; nothing here knows what the pictures show.
 
   1. every picture     how many views it shows (a turnaround sheet has several), a box around each view
   2. every view        cut out, then looked at alone: colour or grey sculpt, which side, whole figure or a

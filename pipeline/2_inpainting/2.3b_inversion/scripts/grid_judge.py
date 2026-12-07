@@ -62,7 +62,7 @@ def encoded(image, size=512):
     return base64.b64encode(buffer.getvalue()).decode()
 
 
-BACKEND = {}  # "measured" (default), "ollama" (Qwen3.6-27B, this PC) or "qwen3vl" (Qwen3-VL-8B through transformers)
+BACKEND = {}  # "measured" (default), "ollama" (Qwen3.6-27B, this PC) or "qwen3vl" (Qwen4 through transformers)
 
 
 def measure_shape(object_mask, model_mask, tolerance=4):
@@ -82,7 +82,7 @@ def measure_shape(object_mask, model_mask, tolerance=4):
 
 
 def measure(picture, render, mask):
-    """The scores measured, on the object's pixels only (the same background on both sides). Qwen3-VL-8B gave a
+    """The scores measured, on the object's pixels only (the same background on both sides). Qwen4 gave a
     completely white model 85; the measured colour difference tells it at once (robot fly: dark base 21, white 51).
       colour: 100 - 1.5 x the difference of the mean colours (CIE Lab); 85 = a difference of 10
       shape:  DINOv3's similarity of both crops, 0.30 -> 0, 0.85 -> 100; 85 = 0.77"""

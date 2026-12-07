@@ -6,7 +6,7 @@
 3. BiRefNet (RMBG-2.0) cuts the figure out for real: a transparent PNG, and the same on flat #808080;
 4. both brought to 2048 x 2048 (the locked size) by Real-ESRGAN x4 (upscale).
 
-The instruction is written by Qwen3-VL from what you typed (inpainting_worker.py): the edit model follows long, exact
+The instruction is written by Qwen4 from what you typed (inpainting_worker.py): the edit model follows long, exact
 sentences much better than a short wish (Lou, Nov 24: "make only the character in pose A with no background" kept her
 pose and the gun and painted a checkerboard; the exact instruction gave her standing, without the gun, on grey).
 """
@@ -299,7 +299,7 @@ def _alpha_rgba(image):
 
 
 def cut(apose, boxes):
-    """What is in the boxes (from Qwen3-VL), cut out of the A-pose picture by SAM: the real pixels at their place
+    """What is in the boxes (from Qwen4), cut out of the A-pose picture by SAM: the real pixels at their place
     (RGBA, SIZE x SIZE), or None."""
     apose = apose.convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)
     grey = Image.new("RGB", apose.size, GREY)

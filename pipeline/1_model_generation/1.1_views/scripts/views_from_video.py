@@ -83,7 +83,7 @@ def turn_length(widths, step):
 def find_frames(video, remover, turn, step=5):
     """The frames of one turn that show front, back and the two sides, found by the outline's width (narrowest:
     front / back, widest: the sides; a turn is not always even, so evenly spaced frames miss them), then a ¾ view
-    between each: [front, back, side, side, ¾, ¾]. Which of the two narrow ones is the front: Qwen3-VL decides."""
+    between each: [front, back, side, side, ¾, ¾]. Which of the two narrow ones is the front: Qwen4 decides."""
     widths = []
     for i in range(0, turn, step):
         cut, _ = clean_cutout(remover, read_frame(video, i))
@@ -109,7 +109,7 @@ def find_frames(video, remover, turn, step=5):
     try:  # which narrow one shows the front
         from organise_pictures import ask, load
         import torch
-        model, processor = load("Qwen/Qwen3-VL-8B-Instruct", False)
+        model, processor = load("qwen4", False)
         pics = [read_frame(video, front * step), read_frame(video, back * step)]
         answer, _ = ask(model, processor, [p.resize((512, 512 * p.height // p.width)) for p in pics],
                         'Two pictures of the same object from opposite sides. Which one shows its FRONT (a face, '
@@ -120,7 +120,7 @@ def find_frames(video, remover, turn, step=5):
         del model
         torch.cuda.empty_cache()
     except Exception as e:  # no Qwen: the first narrow one
-        print(f"    (front by order, Qwen3-VL not asked: {e})", flush=True)
+        print(f"    (front by order, Qwen4 not asked: {e})", flush=True)
     mid = lambda a, b: int(round((a + b) / 2)) if abs(a - b) < n / 2 else int(round((a + b + n) / 2)) % n
     frames = [front, back, wide1, wide2, mid(front, wide1), mid(back, wide2)]
     print("    outline widths: front %d, back %d, sides %d %d" % tuple(f * step for f in frames[:4]), flush=True)

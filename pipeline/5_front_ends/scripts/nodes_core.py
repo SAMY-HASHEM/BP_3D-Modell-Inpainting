@@ -22,7 +22,7 @@ PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
 VIDEO_TYPES = (".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v")
 # the same parts as pipeline/1_model_generation/1.1_views/scripts/sort_pictures.py (PARTS)
 PARTS = ["head", "hair", "bust", "belly", "back", "butt", "thighs", "lower_legs", "feet"]
-VISION_MODELS = ["Qwen/Qwen3-VL-8B-Instruct", "Qwen/Qwen3-VL-2B-Instruct", "Qwen/Qwen2.5-VL-7B-Instruct"]
+VISION_MODELS = ["qwen4"]
 
 
 def project_path(path):

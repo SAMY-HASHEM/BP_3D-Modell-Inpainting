@@ -3,7 +3,7 @@
 TRELLIS.2 sees every picture at 1024 x 1024 and builds every model into one cube of the same grid, so a small
 region of a big object (a face on a full figure) gets few pixels and few voxels. Here the region gets both:
 
-  1. find      the vision AI (Qwen3-VL, as in organise_pictures.py) puts a box around the part in the picture
+  1. find      the vision AI (Qwen4, as in organise_pictures.py) puts a box around the part in the picture
                (or --picture-box gives it)
   2. 3D region the model's camera in the picture (fit_camera, as in project_texture.py) turns the box into the
                part of the model it covers, through the whole depth: the inner box. Around it a margin (e.g.

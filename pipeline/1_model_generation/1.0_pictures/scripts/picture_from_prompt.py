@@ -178,7 +178,7 @@ TURBO_SIGMAS = "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0
 
 
 def qwen21_edit_workflow(image_name, prompt, seed, reference_name=None, resolution=1024, lora=True):
-    """The Qwen-Image-2.1 edit chain in ComfyUI's API format: the picture (and a reference) seen by its Qwen3-VL-8B
+    """The Qwen-Image-2.1 edit chain in ComfyUI's API format: the picture (and a reference) seen by its Qwen4
     text encoder and spliced in as latents; the result on the picture's own size (the empty latent the encoder gives).
     lora: the turbo LoRA on the turbo's 8-step schedule (not the turbo model file: it asks for an int8 attention kernel
     built for CUDA 13, which the uni server's driver (12.9) can't run, Nov 29); else the full 25 steps."""

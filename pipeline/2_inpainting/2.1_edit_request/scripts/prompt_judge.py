@@ -1,7 +1,7 @@
 """Node 2.1's judge after the prompt: how many objects does the edit concern, so how many points and how many cubes?
 
 The user, Nov 26: "the one after prompt to see how many objects, how many points, how many area boxes". Boots are two
-objects (two legs): two points, two cubes. A hat is one. The vision AI (Qwen3-VL) sees a photo of the model and the
+objects (two legs): two points, two cubes. A hat is one. The vision AI (Qwen4) sees a photo of the model and the
 request and answers; without it a word list decides (boots, gloves, earrings ... are pairs).
 
     python pipeline/2_inpainting/2.1_edit_request/scripts/prompt_judge.py <edit folder> [--no-ai]

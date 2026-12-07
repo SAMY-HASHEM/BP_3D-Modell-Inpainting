@@ -262,7 +262,7 @@ def step_judge(task):
 
 def which_ai(wanted):
     """The vision AI that judges: "ollama" (Qwen3.6-27B, the strong one) if it answers here, else "qwen3vl"
-    (Qwen3-VL-8B through transformers: what the uni server has without Ollama). "" = none."""
+    (Qwen4 through transformers: what the uni server has without Ollama). "" = none."""
     if wanted in ("none", "ollama", "qwen3vl"):
         return "" if wanted == "none" else wanted
     import urllib.request
@@ -436,7 +436,7 @@ def main():
     parser.add_argument("--threshold", type=float, default=80)
     parser.add_argument("--max-parts", type=int, default=4, help="parts corrected per round, the worst first")
     parser.add_argument("--ai", choices=["auto", "ollama", "qwen3vl", "none"], default="auto",
-                        help="the vision AI that judges: ollama (Qwen3.6-27B), qwen3vl (Qwen3-VL-8B, no Ollama needed), "
+                        help="the vision AI that judges: ollama (Qwen3.6-27B), qwen3vl (Qwen4, no Ollama needed), "
                              "none (only measured); auto (default): ollama if it answers here, else qwen3vl")
     parser.add_argument("--zip", action="store_true", help="also a small zip of the results (for the cloud worker)")
     parser.add_argument("--live", help="the cloud job's name: send every in-between result at once")
