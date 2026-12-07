@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T07:32:46 from the folders and pipeline/scenario.json (commit 14a8a41 2026-12-07 Six faces: a test for the outside of the cube kept).
+Built 2026-12-07T07:51:04 from the folders and pipeline/scenario.json (commit 7483beb 2026-12-07 Studio: the rig measured from the pose the model loads in (the robot's point flew 100 units off); a p).
 
 ```mermaid
 flowchart TD

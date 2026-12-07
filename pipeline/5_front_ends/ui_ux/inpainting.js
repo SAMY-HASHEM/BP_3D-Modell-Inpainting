@@ -39,6 +39,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(2, 4, 3)
 const grid = new THREE.GridHelper(10, 40, 0x3d434b, 0x272b31); scene.add(grid);
 const parts = new THREE.Group(); scene.add(parts);
 const loader = new GLTFLoader();
+const LOADS = new Map();  // the models downloading now: url -> {name, got, total, error} (loading())
 const loaded = {};  // part id -> {url, object, home: its own position, on}
 let sideBySide = true, chosenLayout = false;  // with a base body the parts start assembled on it
 
@@ -122,7 +123,7 @@ $("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; la
 
 let shown = 0;  // which project the 3D view shows: goes up at every switch, so a load still under way for the old project is thrown away
 function clear3d() {  // the 3D view empty: every model, the skeleton, the move tool, one by one
-  shown++;
+  shown++; LOADS.clear(); loading("", undefined);  // another project: its downloads' bars go
   if (typeof dropEdit === "function" && typeof EDIT !== "undefined") dropEdit();
   if (typeof gizmo !== "undefined") gizmo.detach(); selected = null; $("#modes").classList.remove("show");
   for (const id in loaded) { const o = loaded[id].object; parts.remove(o);
@@ -138,7 +139,9 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
   const url = part.files.model, have = loaded[part.id];
   if (!url) { if (have) { parts.remove(have.object); delete loaded[part.id]; arrange(); } return; }
   if (have && have.url === url) { if (JSON.stringify(have.place) !== JSON.stringify(part.place)) { have.place = part.place; arrange(); } return; }
+  loading(url, part.name || part.id, 0, 0);
   loader.load(url, g => {
+    loading(url);
     if (epoch !== shown || loaded[part.id] !== have) return;  // another project by now, or a newer file came first
     if (have) parts.remove(have.object);
     loaded[part.id] = { url, object: g.scene, home: g.scene.position.clone(), on: have ? have.on : true, name: part.name,
@@ -157,7 +160,8 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     let faces = 0;
     for (const id in loaded) loaded[id].object.traverse(m => { if (m.isMesh && m.geometry) faces += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
     renderer.setPixelRatio(faces > 400000 ? 1 : Math.min(devicePixelRatio, 2)); resize(); wake(1000);
-  }, undefined, e => console.warn("could not load", url, e));
+  }, xhr => loading(url, part.name || part.id, xhr.loaded, xhr.total),
+  e => { console.warn("could not load", url, e); loading(url, part.name || part.id, -1, 0, String(e && e.message || e)); });
 }
 function opacity(p, v) {  // see-through: 1 = solid
   p.opacity = v;
@@ -394,8 +398,18 @@ function syncChecks() {}
 let current = null, seen = -1, lastKey = "";
 const LABEL = { make_pictures: "Make it", remake_pictures: "Make it again", make_3d: "Good, make it 3D", skip: "Skip this part", replan: "Plan the parts again", restart: "Start again from step 1" };
 async function api(path, body) {
-  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-  const data = await r.json(); if (!r.ok) throw new Error(data.error || r.statusText); return data;
+  // a button that sends something shows it at once (a spinner, not pressed twice) until the server has answered:
+  // nothing in the Studio may look dead after a click (Samy, Dec 7: the golden rules, informative feedback)
+  const b = body ? document.activeElement?.closest?.("button") : null, was = b ? b.disabled : false;
+  if (b) { b.classList.add("pending"); b.disabled = true; }
+  if (body) document.body.classList.add("sending");
+  try {
+    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+    const data = await r.json(); if (!r.ok) throw new Error(data.error || r.statusText); return data;
+  } finally {
+    if (b) { b.classList.remove("pending"); b.disabled = was; }
+    if (body) document.body.classList.remove("sending");
+  }
 }
 function rich(text) {  // **bold** and line breaks, nothing else
   const out = h("div"); text.split(/(\*\*[^*]+\*\*)/).forEach(t => out.append(t.startsWith("**") && t.endsWith("**") ? h("b", {}, t.slice(2, -2)) : t));
@@ -498,6 +512,84 @@ $("#composer").addEventListener("submit", async e => {
   $("#send").disabled = false;
 });
 $("#input").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#composer").requestSubmit(); } });
+// ---- loading bars (Samy, Dec 7: "the node is not responsive: if it is loading something, say it with a loading bar"):
+// the Studio keeps the golden rules of interface design; the first here: never silent. Whatever the worker is doing
+// for this project shows in the node it is for, with what it is on, a bar, the time so far and about how long is
+// left; work waiting behind another project says so; a model downloading shows in the 3D view; the top bar always
+// says what the worker is doing.
+const JOB_NODES = { import: ["node-model", "node-place"], find: ["node-part", "node-place"], faces: ["node-faces"],
+  mask: ["node-mask"], make: ["node-make"], plan: ["node-picture", "node-chat"], reply: ["node-chat"],
+  picture: ["node-picture", "node-chat"], part: ["node-picture", "node-chat"] };
+const STAGE_NODES = { facing: ["node-faces"], masking: ["node-mask"], working: ["node-make"] };
+let workSt = null, clockOff = 0;
+const mins = s => s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`;
+function workNow(st) {  // {nodes, text, frac (null: no count, the bar moves to and fro), sub, error} or null
+  const w = st.worker || {}, now = Date.now() / 1000 - clockOff, q = st.queued || [];
+  const lastEdit = (st.edits || [])[(st.edits || []).length - 1];
+  const queuedNodes = () => q.includes("import") ? JOB_NODES.import : q.includes("plan") || q.includes("part") ? JOB_NODES.part
+    : STAGE_NODES[lastEdit?.stage] || JOB_NODES.find;
+  if (!w.alive) return q.length ? { nodes: queuedNodes(), text: "The worker is not running: nothing is being made.", frac: null,
+    sub: "It has to be started again on the server (inpainting_worker.py). Your request is kept and starts then.", error: true } : null;
+  if (w.unknown) return q.length ? { nodes: queuedNodes(), text: "Working on it…", frac: null,
+    sub: "The worker is on it (how far it is shows from its next start on)." } : null;
+  if (!w.idle && w.project === current) {
+    const took = now - w.started, of = w.of, per = w.expect && of ? w.expect / of : null;
+    let frac = null, sub = `${mins(took)} so far`;
+    if (of) frac = (w.done + Math.min(per ? (now - w.step_started) / per : 0, 0.95)) / of;
+    else if (w.expect) frac = Math.min(took / w.expect, 0.97);
+    if (w.expect) sub += took < w.expect * 1.1 ? ` · about ${mins(Math.max(w.expect - took, 5))} left` : " · taking longer than usual, still working";
+    if (of) sub = `${w.done} of ${of} done · ` + sub;
+    const said = String(w.text || "Working…").replace(/^\d\.\d\w?\s+/, "");  // "2.2c the expected photo…": no step codes
+    return { nodes: JOB_NODES[w.job] || ["node-chat"], text: said.charAt(0).toUpperCase() + said.slice(1), frac, sub };
+  }
+  if (q.length) return w.idle ? { nodes: queuedNodes(), text: "Starting…", frac: null, sub: "The worker is free: it takes your request now." }
+    : { nodes: queuedNodes(), text: "Waiting in line", frac: null,
+        sub: `The worker is busy with ${w.project}: ${w.text || w.job}. Yours starts right after it.` };
+  return null;
+}
+function workBar(node) {
+  let el = node.querySelector(":scope > .workbar");
+  if (!el) { el = h("div", { class: "workbar", role: "progressbar", "aria-live": "polite" },
+      h("div", { class: "wtext" }), h("div", { class: "wtrack" }, h("div", { class: "wfill" })), h("div", { class: "wsub" }));
+    node.querySelector(":scope > h2").after(el); }
+  return el;
+}
+function drawWork(st) {
+  if (st) { workSt = st; if (st.worker && st.worker.now) clockOff = Date.now() / 1000 - st.worker.now; }
+  st = workSt; if (!st) return;
+  const w = workNow(st);
+  for (const node of document.querySelectorAll(".node")) {
+    const on = !!(w && w.nodes.includes(node.id)), el = on ? workBar(node) : node.querySelector(":scope > .workbar");
+    if (!el) continue;
+    el.hidden = !on; if (!on) continue;
+    el.classList.toggle("error", !!w.error); el.classList.toggle("unknown", w.frac === null);
+    el.querySelector(".wtext").textContent = w.text;
+    el.querySelector(".wsub").textContent = w.sub || "";
+    el.querySelector(".wfill").style.width = w.frac === null ? "" : `${Math.round(w.frac * 100)}%`;
+    if (w.frac === null) el.removeAttribute("aria-valuenow"); else el.setAttribute("aria-valuenow", Math.round(w.frac * 100));
+  }
+  const wk = st.worker || {}, top = $("#worker");  // the top bar: what the worker does, for any project
+  top.className = !wk.alive ? "down" : wk.idle ? "free" : "busy";
+  top.textContent = !wk.alive ? "Worker stopped" : wk.unknown ? "Worker running" : wk.idle ? "Worker free"
+    : wk.project === current ? `Working: ${w && w.frac !== null ? Math.round(w.frac * 100) + "% · " : ""}${w ? w.text : wk.text || wk.job}`
+    : `Worker busy with ${wk.project}`;
+  top.title = !wk.alive ? "The worker that makes the pictures, models and masks is not running" : wk.idle ? "The worker is free"
+    : `${wk.project}: ${wk.text || wk.job}`;
+}
+setInterval(() => drawWork(), 1000);  // the bars move every second, between the server's answers
+function loading(url, name, got, total, error) {  // a model downloading: a bar in the 3D view (got -1: it failed)
+  if (name === undefined) LOADS.delete(url); else LOADS.set(url, { name, got, total, error });
+  let el = $("#loadbar");
+  if (!el) { el = h("div", { id: "loadbar", class: "workbar", role: "progressbar" }, h("div", { class: "wtext" }),
+      h("div", { class: "wtrack" }, h("div", { class: "wfill" })), h("div", { class: "wsub" })); $("#view").append(el); }
+  const all = [...LOADS.values()]; el.hidden = !all.length; if (!all.length) return;
+  const bad = all.find(l => l.got < 0), sum = all.reduce((a, l) => a + Math.max(l.got, 0), 0), size = all.reduce((a, l) => a + l.total, 0);
+  el.classList.toggle("error", !!bad); el.classList.toggle("unknown", !bad && !size);
+  el.querySelector(".wtext").textContent = bad ? `${bad.name}: the 3D model could not be loaded` : `Loading ${all.map(l => l.name).join(", ")} in 3D…`;
+  el.querySelector(".wsub").textContent = bad ? (bad.error || "") + " · reload the page (Ctrl+F5)"
+    : size ? `${(sum / 1e6).toFixed(1)} of ${(size / 1e6).toFixed(1)} MB` : sum ? `${(sum / 1e6).toFixed(1)} MB` : "starting…";
+  el.querySelector(".wfill").style.width = size ? `${Math.round(sum / size * 100)}%` : "";
+}
 async function refresh() {
   if (!current) return;
   try {
@@ -509,6 +601,7 @@ async function refresh() {
     if (key !== lastKey && !typing) { drawChat(st); lastKey = key; }
     for (const part of Object.values(st.parts)) show3d(part, epoch);
     drawEditPanel(st);
+    drawWork(st);
     const made = Object.values(st.parts).filter(p => p.status === "made").length;
     $("#status").textContent = `${made} of ${Object.keys(st.parts).length} parts in 3D`; $("#status").className = "muted";
   } catch (e) { $("#status").textContent = e.message; $("#status").className = "error"; }
