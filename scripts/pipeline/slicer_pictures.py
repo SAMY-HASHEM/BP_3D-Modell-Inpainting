@@ -166,8 +166,32 @@ SKIN = ("Give this smooth figure realistic human skin: natural subtle skin textu
         "genitals, no hair, no clothes, nothing sexual. Plain flat #808080 grey background.")
 
 
+def content_box(canvas, margin=0.06):
+    """The box around what is on a plain grey canvas (+ margin), or None for a photo (its border is not grey) or when
+    the content fills it anyway."""
+    a = np.asarray(canvas.convert("RGB")).astype(np.int16)
+    h, w = a.shape[:2]
+    on = np.abs(a - GREY[0]).max(-1) > 14
+    edge = max(2, int(0.01 * min(h, w)))
+    border = np.concatenate([on[:edge].ravel(), on[-edge:].ravel(), on[:, :edge].ravel(), on[:, -edge:].ravel()])
+    if border.mean() > 0.2 or not on.any():
+        return None
+    ys, xs = np.nonzero(on)
+    x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+    m = int(margin * max(x1 - x0, y1 - y0))
+    box = (max(0, x0 - m), max(0, y0 - m), min(w, x1 + m + 1), min(h, y1 + m + 1))
+    if (box[2] - box[0]) * (box[3] - box[1]) > 0.9 * w * h:
+        return None
+    return box
+
+
 def edit(image, instruction, seed=1):
-    """Qwen-Image-Edit on a square grey canvas; returns its picture (about 1024 x 1024)."""
+    """Qwen-Image-Edit on a grey canvas; returns a SIZE x SIZE picture of the same canvas.
+
+    The model paints about one megapixel in the shape of its input: on a square canvas a standing figure used a third
+    of the width (about 900 pixels tall), and Real-ESRGAN can sharpen but not add what wasn't painted (the user, Nov
+    24: "pictures are low quality"). So the canvas is cut down to its content's box in the content's own shape (a
+    figure: tall), the model paints that (about 750 x 1400), Real-ESRGAN, and it goes back to its place on the canvas."""
     global _comfy
     from picture_from_prompt import comfy_edit, start_comfyui
     if _comfy is None or _comfy.poll() is not None:
@@ -175,8 +199,11 @@ def edit(image, instruction, seed=1):
     text = instruction.strip()
     if "background" not in text.lower():
         text += ALWAYS
+    canvas = square_on_grey(image)
+    box = content_box(canvas)
+    work = canvas.crop(box) if box else canvas
     try:
-        return upscale(comfy_edit(square_on_grey(image), text, seed, report=lambda *a: None, template="{prompt}"))
+        raw = comfy_edit(work, text, seed, report=lambda *a: None, template="{prompt}")
     except RuntimeError as e:  # mostly out of memory right after another model left the GPU: once more, fresh
         if "execution_error" not in str(e) and "OutOfMemory" not in str(e):
             raise
@@ -184,7 +211,15 @@ def edit(image, instruction, seed=1):
         stop()
         time.sleep(10)
         _comfy = start_comfyui(lambda *a: None)
-        return upscale(comfy_edit(square_on_grey(image), text, seed, report=lambda *a: None, template="{prompt}"))
+        raw = comfy_edit(work, text, seed, report=lambda *a: None, template="{prompt}")
+    if not box:
+        return upscale(raw)
+    f = SIZE / canvas.width
+    target = (max(1, round((box[2] - box[0]) * f)), max(1, round((box[3] - box[1]) * f)))
+    painted = upscale(raw, max(target)).resize(target, Image.LANCZOS)
+    out = Image.new("RGB", (SIZE, SIZE), GREY)
+    out.paste(painted, (round(box[0] * f), round(box[1] * f)))
+    return out
 
 
 def stop():
