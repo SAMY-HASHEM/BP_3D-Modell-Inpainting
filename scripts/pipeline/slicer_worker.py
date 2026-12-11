@@ -451,6 +451,46 @@ def make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_pa
     grey_back_clear.save(os.path.join(out, "grey_back_clear.png"))
 
 
+def make_eyes(name, part, out):
+    """The eyes: found on the A-pose, the iris colour measured, two eyeballs made with a painted iris
+    (slicer_eyes.py): their pictures (the iris texture; the eyeball in grey) and the model at once, with its place."""
+    import numpy as np
+    import slicer_eyes
+    from PIL import Image
+    folder = os.path.join(ROOT, name)
+    apose = Image.open(os.path.join(folder, "parts", "00_apose", "colour_clear.png"))
+    on_grey = Image.new("RGB", apose.size, (128, 128, 128))
+    on_grey.paste(apose, (0, 0), apose)
+    boxes = boxes_for(on_grey, ["the left eye", "the right eye"])
+    let_go(quiet=False)
+    boxes = sorted({tuple(b) for b in boxes}, key=lambda b: b[0])[:2]
+    if len(boxes) < 2:
+        slicer_says(name, "I couldn't find both eyes on the A-pose picture: try Make it again.", part_id=part["id"])
+        return
+    colour = np.mean([slicer_eyes.iris_colour(on_grey, b) for b in boxes], 0)
+    texture = slicer_eyes.iris_texture(colour)
+    alpha = np.asarray(apose.getchannel("A")) > 128
+    ys, xs = np.nonzero(alpha)
+    fh, fcx, fcy = ys.max() - ys.min(), (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
+    centres = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for b in boxes]
+    width = np.mean([(b[2] - b[0]) for b in boxes]) / 1.12  # the boxes are padded
+    radius = 0.5 * width * 0.95  # an eyeball is about as wide as the open eye
+    # the model in figure heights (y up), centred between the eyes; place.json: where that sits on the A-pose
+    mid = np.mean(centres, 0)
+    model_centres = [((cx - mid[0]) / fh, -(cy - mid[1]) / fh) for cx, cy in centres]
+    slicer_eyes.eyeballs(texture, model_centres, radius / fh, os.path.join(out, "model.glb.tmp"))
+    os.replace(os.path.join(out, "model.glb.tmp"), os.path.join(out, "model.glb"))
+    json.dump({"cx": float((mid[0] - fcx) / fh), "cy": float((mid[1] - fcy) / fh), "h": float(2 * radius / fh),
+               "w": float((centres[1][0] - centres[0][0] + 2 * radius) / fh), "iris": [float(v) for v in colour]},
+              open(os.path.join(out, "place.json"), "w"))
+    texture_rgba = texture.convert("RGBA")
+    grey = Image.fromarray(np.full((slicer_eyes.SIZE, slicer_eyes.SIZE, 3), 200, np.uint8))
+    texture_rgba.save(os.path.join(out, "colour_clear.png"))
+    grey.save(os.path.join(out, "grey.png"))
+    texture.save(os.path.join(out, "colour.png"))
+    print(time.strftime("%H:%M:%S"), "eyes made", name, "iris", np.round(colour), flush=True)
+
+
 def make_step(name, part_id):
     """The Make it / Make it again button, by the part's kind:
     apose  the whole character in an A-pose from the uploaded picture (the reference; no 3D)
@@ -560,6 +600,8 @@ def make_step(name, part_id):
                 os.remove(os.path.join(out, "own_frame.json"))
             colour_clear, colour, the_cut = made
             the_cut.save(os.path.join(out, "cut.png"))
+        elif kind == "eyes":
+            return make_eyes(name, part, out)
         elif kind == "head":
             let_go(quiet=False)
             bald_raw = sp.edit(Image.open(apose_path), request["prompt"], seed)
