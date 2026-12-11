@@ -70,6 +70,44 @@ def compose(project, part_id, margin=0.03):
     return out
 
 
+DRESS = ("Dress the body in image 1 in the {piece} shown in image 2: exactly that {piece}, the same colours, pattern, "
+         "cut and details, worn tightly and fitted to this body. Keep the body, its pose, size and position in image 1 "
+         "exactly as they are; only the {piece} is added. Plain flat #808080 grey background.")
+
+
+def dress(project, part_id, description, seed=1, margin=0.03):
+    """The worn pictures painted instead of composed: the base body's part (in the piece's filled frame) dressed by
+    the edit model in the piece, the piece's picture as the reference: the garment fits this body exactly (composed,
+    the separately painted legs and leggings were a few pixels apart: skin showed beside them)."""
+    import slicer_pictures as sp
+    from scipy import ndimage
+    folder = os.path.join(ROOT, project, "parts")
+    pdir, bdir = os.path.join(folder, part_id), os.path.join(folder, BASE)
+    piece_box, base_box = frame_box(pdir), frame_box(bdir)
+    figure_h = base_box[3] - base_box[1]
+    out = {}
+    for side in ("", "_back"):
+        piece = Image.open(os.path.join(pdir, f"colour{side}_clear.png")).convert("RGBA")
+        body = to_piece_frame(Image.open(os.path.join(bdir, f"colour{side}_clear.png")).convert("RGBA"), base_box, piece_box)
+        outline = ndimage.binary_fill_holes(np.asarray(piece.getchannel("A")) > 128)
+        grow = max(2, int(margin * 3 * figure_h * SIZE / (piece_box[2] - piece_box[0])))  # room for the fit
+        region = ndimage.binary_dilation(outline, iterations=grow)
+        a = np.asarray(body).copy()
+        a[..., 3] = np.where(region, a[..., 3], 0)
+        body_part = Image.fromarray(a, "RGBA")
+        ref = Image.new("RGB", piece.size, sp.GREY); ref.paste(piece, (0, 0), piece)
+        on_grey = Image.new("RGB", body_part.size, sp.GREY); on_grey.paste(body_part, (0, 0), body_part)
+        raw = sp.edit(on_grey, DRESS.format(piece=description), seed, reference=ref)
+        worn, _ = sp.cut_out(raw, keep_frame=True)
+        worn.save(os.path.join(pdir, f"worn_colour{side}_clear.png"))
+        grey_clear, _ = sp.redo(worn, sp.GREY_CLAY, seed, match="shape", room=1.2)
+        from PIL import ImageOps
+        g = ImageOps.grayscale(grey_clear.convert("RGB")).convert("RGBA"); g.putalpha(grey_clear.getchannel("A"))
+        g.save(os.path.join(pdir, f"worn_grey{side}_clear.png"))
+        out[side or "front"] = os.path.join(pdir, f"worn_colour{side}_clear.png")
+    return out
+
+
 def load_mesh(path):
     import trimesh
     scene = trimesh.load(path, force="scene")
@@ -154,4 +192,7 @@ def extract(project, part_id, report=print):
 
 if __name__ == "__main__":
     what, project, part = sys.argv[1:4]
-    print(compose(project, part) if what == "compose" else extract(project, part))
+    if what == "dress":
+        print(dress(project, part, sys.argv[4]))
+    else:
+        print(compose(project, part) if what == "compose" else extract(project, part))

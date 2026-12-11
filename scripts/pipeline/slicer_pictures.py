@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.join(PROJECT, "TRELLIS.2"))
 
 SIZE = 2048
 GREY = (128, 128, 128)  # #808080
+GREY_CLAY = ("The same picture as an unpainted grey clay sculpt: every shape, fold and detail kept exactly, one even "
+             "grey material, no colours, no patterns.")
 ALWAYS = (" Plain flat medium grey background (#808080), even soft studio light, no shadows on the floor, no text, "
           "no checkerboard.")
 
@@ -190,7 +192,7 @@ def content_box(canvas, margin=0.06):
     return box
 
 
-def edit(image, instruction, seed=1):
+def edit(image, instruction, seed=1, reference=None):
     """Qwen-Image-Edit on a grey canvas; returns a SIZE x SIZE picture of the same canvas.
 
     The model paints about one megapixel in the shape of its input: on a square canvas a standing figure used a third
@@ -208,7 +210,7 @@ def edit(image, instruction, seed=1):
     box = content_box(canvas)
     work = canvas.crop(box) if box else canvas
     try:
-        raw = comfy_edit(work, text, seed, report=lambda *a: None, template="{prompt}")
+        raw = comfy_edit(work, text, seed, reference=reference, report=lambda *a: None, template="{prompt}")
     except RuntimeError as e:  # mostly out of memory right after another model left the GPU: once more, fresh
         if "execution_error" not in str(e) and "OutOfMemory" not in str(e):
             raise
@@ -216,7 +218,7 @@ def edit(image, instruction, seed=1):
         stop()
         time.sleep(10)
         _comfy = start_comfyui(lambda *a: None)
-        raw = comfy_edit(work, text, seed, report=lambda *a: None, template="{prompt}")
+        raw = comfy_edit(work, text, seed, reference=reference, report=lambda *a: None, template="{prompt}")
     if not box:
         return upscale(raw)
     f = SIZE / canvas.width

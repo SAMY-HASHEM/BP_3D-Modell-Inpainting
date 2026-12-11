@@ -60,6 +60,28 @@ pictures / video ─► 1 views ─► 2 cut-out ─► 3 de-light ─► 4 shap
   redone with all of it: 37 k quads, the rig carried over, the axe grip PASS (Sciebo knight_axe v16).
 - A finer skin (voxel 2 instead of 3) split the motorcycle girl's hair into more strands but tore it: 3 stays.
 
+## The Slicer: a character in layers, from the inside to the outside (Nov 24)
+
+One picture of a character becomes its layers, each made alone and lined up with the others: the page
+`scripts/pipeline/slicer_page.py` (a chat on the left, the 3D on the right), the worker `slicer_worker.py` (one
+model on the GPU at a time), the plan `slicer_plan.py`, the pictures `slicer_pictures.py`, the eyes `slicer_eyes.py`,
+pieces worn on the body `slicer_worn.py`. How to use it: HOW-TO, "The Slicer".
+
+| Step | How | Why (what went wrong before) |
+|---|---|---|
+| 00 A-pose | Qwen-Image-Edit 2511 from the upload: a wide A-pose (feet 1.5 shoulder widths apart), then a detail pass in the figure's own shape | the reference everything is cut from (no 3D). Close legs merged the thighs and the bottom in 3D; from a photo the model paints a square, the figure only 900 px tall |
+| 01 base body | the A-pose's own body as a matte grey shop mannequin (grey picture), then her skin colour (measured on the face) with realistic skin painted on top, front and back the same tone | on skin the edit model drew nipples whatever the words said (6 of 6); a mannequin has no anatomy (checked by Qwen3-VL on a close-up of the chest; asked about the whole body it said yes to all) |
+| pieces | Qwen3-VL boxes the piece on the A-pose, SAM 2.1 cuts its real pixels, the edit model only completes what was hidden, a size/offset search puts it back; visible pixels stay the A-pose's, cut-outs stay open | "keep only the hair" kept the whole outfit; the completion drew a red heart over the corset's cut-out |
+| bald head, hair | the A-pose made bald, the head cut out and its neck completed; the hair with what is worn on the head as one piece | |
+| eyes | found on the A-pose, the iris colour measured, two round eyeballs with a painted iris | a generated mesh is never round |
+| every step | two pictures (coloured for the colours, grey clay for the shape), front and back, filling their picture at 2048 (Real-ESRGAN x4), their place on the A-pose in frame.json | one picture: TRELLIS.2 guessed the back (the base body's back flat, its bottom glued; the corset a front shell) |
+| 3D | make_model.py with front + back; the base body without MV-Adapter, its skin matched to its pictures | the MV-Adapter merge made the even skin blotchy, the de-lit skin came out darker and redder |
+
+Pieces worn on the body (the user's idea): a hollow piece alone leaves TRELLIS.2 to guess its inside; worn on the
+base body's part under it, the shape is clear and the body part snaps it onto the base body in 3D (ICP), then the
+body is cut away. Composed from the two pictures the legs and the leggings were a few pixels apart (skin beside
+them): the base body is dressed by the edit model with the piece's picture as the reference instead.
+
 ## The numbers (`scripts/tools/score_model.py`)
 
 The motorcycle girl's models against her de-lit front, side and back (outline: intersection over union; colour: median
