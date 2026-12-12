@@ -29,6 +29,8 @@ PAIRS = ("boots", "boot", "shoes", "shoe", "sneakers", "sandals", "socks", "glov
          "horns", "wings", "legs", "arms")
 BODY = ("head", "face", "neck", "hands", "hand", "feet", "foot", "arms", "arm", "legs", "leg", "torso", "chest",
         "shoulders", "shoulder", "ears", "ear", "back", "waist", "hips", "knees", "wrists", "ankles", "body")
+FILLER = {"the", "a", "an", "his", "her", "its", "their", "my", "in", "on", "of", "at", "left", "right", "both", "two",
+          "and", "with", "from"}
 QUESTION = """The photo shows a 3D figure. The user wants to edit it:
   the part: "{part}"
   it should become: "{change}"
@@ -96,9 +98,13 @@ def judge(folder, ai=True, report=print):
     if good and answer["objects"] != words["objects"]:
         result["words_said"] = words["objects"]
     words_of = lambda s: set(re.sub(r"[^a-z ]", " ", str(s).lower()).split())
-    if words_of(result["find"]) & set(BODY) and not words_of(result["new"]) & set(BODY):
+    found = words_of(result["find"]) - FILLER
+    if found and found <= set(BODY) and not words_of(result["new"]) & set(BODY):
         result["kind"] = "add"  # something worn onto the body (a hat on the head, boots on the feet): the body stays
-        # (the AI called the hat a change that "replaces the head", Nov 26)
+        # (the AI called the hat a change that "replaces the head", Nov 26). Only when the part IS a body part: "toast
+        # in his left hand" -> knife is a change (it was made "put a knife on the toast", Dec 7)
+    if request.get("kind") in ("change", "add"):  # the user said it in the Studio's node 2: that wins
+        result["kind"], result["kind_by"] = request["kind"], "you"
     if (words_of(result["find"]) | words_of(result["new"])) & {"back", "backpack", "cape", "cloak", "quiver", "wings"}:
         result["side"] = "back"  # seen from the back (the AI said front for a backpack: it was painted on the chest, Nov 26)
     if result.get("new_pose") is True and result.get("clear", True):  # masking can't move an arm: ask first, with

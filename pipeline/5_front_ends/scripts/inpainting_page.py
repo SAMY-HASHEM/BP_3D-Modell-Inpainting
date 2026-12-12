@@ -708,7 +708,7 @@ def edit_folder(name, edit):
     return folder
 
 
-def new_edit(name, part, change, picture=None):
+def new_edit(name, part, change, picture=None, kind=None):
     """2.1: a request (which part, what it should become, its picture), and the AI is asked for the centre point."""
     import tempfile
     from edit_request import new_request
@@ -719,12 +719,14 @@ def new_edit(name, part, change, picture=None):
     path = None
     if picture:
         data = base64.b64decode(str(picture.get("data", "")).split(",", 1)[-1])
-        if len(data) > 30e6:
-            raise ValueError("the part's picture is over 30 MB")
+        if len(data) > 100e6:
+            raise ValueError("the part's picture or model is over 100 MB")
         path = os.path.join(tempfile.mkdtemp(), "part" + (os.path.splitext(str(picture.get("name", "")))[1].lower() or ".png"))
         with open(path, "wb") as f:
             f.write(data)
-    folder = new_request(project, part, change, path)
+    if kind not in (None, "", "change", "add"):
+        raise ValueError("replace (change) or add")
+    folder = new_request(project, part, change, path, kind or None)
     save(os.path.join(folder, "run.json"), {"until": "points", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
     return os.path.basename(folder)
 
@@ -1005,7 +1007,7 @@ class Page(BaseHTTPRequestHandler):
                     return self.answer({"name": new_model_project(data.get("name"), data.get("model"))})
                 return self.answer({"name": new_project(data.get("name"), data.get("files"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit":
-                return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"))})
+                return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"), data.get("kind"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_box":
                 return self.answer({"points": edit_box(data.get("project", ""), data.get("edit"), data.get("index", 0),
                                                        data.get("centre"), data.get("box"), data.get("mask"))})

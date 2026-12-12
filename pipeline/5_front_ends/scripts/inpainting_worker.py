@@ -851,6 +851,8 @@ def do_edit(name, edit):
     job = json.load(open(job_path))
     let_go()
     print(time.strftime("%H:%M:%S"), "edit", name, edit, job.get("until") or "to the end", flush=True)
+    from edit_request import picture_of_part
+    picture_of_part(folder)  # the part given as a .glb: drawn into its picture first (node 2, Dec 7)
 
     until = job.get("until")
     points_path = os.path.join(folder, "points.json")

@@ -63,7 +63,7 @@
 
     <!-- 2a ASSET: the 3D model, alone -->
     <section class="node" id="node-model" data-col="1" data-x="480" data-y="40" data-path="model">
-      <h2><span class="num">2</span> 3D model</h2>
+      <h2><span class="num">2</span> The model and the change</h2>
       <div class="port in"></div>
       <div class="port out"></div>
       <div id="modelnow" hidden>
@@ -81,6 +81,35 @@
         <p class="muted error" id="modelerror"></p>
         <button type="submit" class="run" id="modelgo">Upload &#9654;</button>
       </form>
+      <!-- the change (Samy, Dec 7: node 2 in one: the base model, then the changing part, then the prompt) -->
+      <div id="partblock">
+        <h3>The change</h3>
+        <p id="partwait" class="muted">First the 3D model: once it is ready, say here what changes.</p>
+        <p id="partnow" hidden></p>
+        <div id="epaskwrap" hidden>
+          <form id="epask">
+            <div class="row">
+              <button type="button" id="eppic" title="A picture or a 3D model (.glb) of the new part, as it should look (optional): its design is copied">The new part: picture or .glb…</button>
+              <span id="eppicname" class="muted grow"></span>
+              <input type="file" id="eppicfile" accept=".png,.jpg,.jpeg,.webp,.glb,.gltf,.obj,.ply,.stl" hidden>
+            </div>
+            <label>Which part changes?<input type="text" id="eppart" placeholder="e.g. the toast in his left hand, boots, the hat" required autocomplete="off"></label>
+            <label>What should it become?<input type="text" id="epchange" placeholder="e.g. a knife, short red sneakers" required autocomplete="off"></label>
+            <fieldset id="epkind" class="kind">
+              <legend>How</legend>
+              <label><input type="radio" name="epkind" value="" checked> Let the AI decide</label>
+              <label><input type="radio" name="epkind" value="change"> Replace the part</label>
+              <label><input type="radio" name="epkind" value="add"> Add onto it</label>
+            </fieldset>
+            <div class="row">
+              <button type="button" id="epimprove" disabled title="Comes once Qwen4 runs on the server: it looks at your model and the new part and writes the prompt clearer">Improve my prompt (Qwen4)</button>
+              <span class="muted grow">comes with Qwen4</span>
+            </div>
+            <button type="submit" class="run" id="epfind">Find it &#9654;</button>
+          </form>
+          <p id="epwork" hidden></p>
+        </div>
+      </div>
     </section>
 
     <!-- 2a' ASSET: the picture(s), alone (the other way in: a 3D model is made from them) -->
@@ -115,28 +144,6 @@
         </div>
         <p class="muted">Not sent yet: the marks stay on this page for now.</p>
       </details>
-    </section>
-
-    <!-- 2b ASSET: the part to change, alone -->
-    <section class="node" id="node-part" data-col="1" data-x="480" data-y="420">
-      <h2><span class="num">2</span> The part</h2>
-      <div class="port in"></div>
-      <div class="port out"></div>
-      <p id="partwait" class="muted">First the 3D model: once it is ready, say here which part to change.</p>
-      <p id="partnow" hidden></p>
-      <div id="epaskwrap" hidden>
-        <form id="epask">
-          <label>Which part would you like to change?<input type="text" id="eppart" placeholder="e.g. boots, the hat, left hand" required autocomplete="off"></label>
-          <label>What should it become?<input type="text" id="epchange" placeholder="e.g. short red sneakers" required autocomplete="off"></label>
-          <div class="row">
-            <button type="button" id="eppic" title="A picture of the part as it should look (optional): its design is copied">Picture of the part…</button>
-            <span id="eppicname" class="muted grow"></span>
-            <input type="file" id="eppicfile" accept=".png,.jpg,.jpeg,.webp" hidden>
-          </div>
-          <button type="submit" class="run" id="epfind">Find it &#9654;</button>
-        </form>
-        <p id="epwork" hidden></p>
-      </div>
     </section>
 
     <!-- 3 CENTRE POINT: the 3D model and the AI's centre point(s); dragged on the model by hand, added, removed, then

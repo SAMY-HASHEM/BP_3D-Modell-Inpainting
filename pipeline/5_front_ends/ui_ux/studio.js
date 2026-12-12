@@ -24,8 +24,8 @@ addEventListener("unhandledrejection", e => fault(String(e.reason && e.reason.me
 const stage = $("#stage"), world = $("#world"), wires = $("#wires");
 const view = { x: 0, y: 0, k: 1 };
 // the wires: from -> to (always out on the right of one, in on the left of the other: one direction)
-const EDGES = [["node-start", "node-model"], ["node-start", "node-picture"], ["node-start", "node-part"],
-               ["node-model", "node-place"], ["node-picture", "node-place"], ["node-part", "node-place"],
+const EDGES = [["node-start", "node-model"], ["node-start", "node-picture"],
+               ["node-model", "node-place"], ["node-picture", "node-place"],
                ["node-place", "node-cube"], ["node-cube", "node-faces"], ["node-faces", "node-mask"],
                ["node-mask", "node-make"], ["node-make", "node-chat"]];
 const shown = node => node && !node.hidden && !node.classList.contains("full");
@@ -191,7 +191,7 @@ function full(node, button) {
     const was = lifted; lifted = null;
     was.marker.replaceWith(was.node);
     was.node.classList.remove("full");
-    was.button.innerHTML = "&#9974;"; was.button.title = "This node on the whole screen (again: back)";
+    if (was.button) { was.button.innerHTML = "&#9974;"; was.button.title = "This node on the whole screen (again: back)"; }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (was.node === node) { layout(); return; }
   }
@@ -199,7 +199,7 @@ function full(node, button) {
   node.replaceWith(marker);
   document.body.append(node);
   node.classList.add("full");
-  button.innerHTML = "&#10529;"; button.title = "Back to the floor (Esc)";
+  if (button) { button.innerHTML = "&#10529;"; button.title = "Back to the floor (Esc)"; }
   lifted = { node, button, marker };
   // the real full screen (Samy, Dec 2): the browser's own, no top bar and no tabs; Esc (the browser's) puts it back.
   // Without a click or a key (a #full= link) the browser says no: then the whole page window, as before.
