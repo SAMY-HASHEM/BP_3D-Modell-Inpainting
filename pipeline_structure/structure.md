@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-11T16:30:12 from the folders and pipeline/scenario.json (commit 3c92a0d 2026-12-11 Studio: the SH logo (S and H woven, Samy's sketch); compact sizes as claude.ai (14px, 32px controls, ).
+Built 2026-12-12T12:49:32 from the folders and pipeline/scenario.json (commit e399a84 2026-12-11 Simple panel: no 'another part instead' (N): it dropped the edit and the brushes with it, with no way).
 
 ```mermaid
 flowchart TD
@@ -130,7 +130,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 24.4 GB | yes | 2026-12-07 |
+| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, light_glb.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 24.4 GB | yes | 2026-12-07 |
 
 ## Front ends
 

@@ -630,6 +630,44 @@ EDIT_FILES = ("points.jpg", "expected_place.jpg", "check.jpg", "before.png", "af
 BASE_FILES = ("shape.glb", "rig_rigged.glb", "uploaded.glb", "rig.jpg")
 SERVABLE = set(FILES) | set(EDIT_FILES) | set(BASE_FILES)
 # 5 Six faces (Dec 7): an edit's faces/ pictures, before and after from every side of every cube
+LIGHT_MAKING = {}  # model path -> its thread: the light copy being made
+LIGHT_LOCK = threading.Lock()
+
+
+def light_copy(path, wait=25):
+    """The light copy of a model for the 3D view (Samy, Dec 12: "the viewer so lagging"): <model>.light.glb beside it,
+    about 150 000 faces and 2048 px textures (pipeline/0_common/scripts/light_glb.py), made the first time it is asked
+    for. The path of what to send: the light copy, or the model itself while it is not ready after wait seconds (or a
+    skeleton, or small already: then light_glb leaves a .light.none beside it)."""
+    light, none = path[:-4] + ".light.glb", path[:-4] + ".light.none"
+    fresh = lambda p: os.path.isfile(p) and os.path.getmtime(p) >= os.path.getmtime(path)
+    if fresh(light):
+        return light
+    if fresh(none):
+        return path
+
+    def make():
+        sys.path.insert(0, os.path.join(PROJECT, "pipeline", "0_common", "scripts"))
+        import light_glb
+        try:
+            if not light_glb.make(path, light):
+                open(none, "w").close()
+        except Exception as e:  # the model itself is shown: never worse than before
+            print("light copy failed:", path, e, file=sys.stderr)
+            open(none, "w").close()
+        finally:
+            with LIGHT_LOCK:
+                LIGHT_MAKING.pop(path, None)
+
+    with LIGHT_LOCK:
+        t = LIGHT_MAKING.get(path)
+        if t is None:
+            t = LIGHT_MAKING[path] = threading.Thread(target=make, daemon=True)
+            t.start()
+    t.join(wait)
+    return light if fresh(light) else path
+
+
 FACE_FILE = re.compile(r"^(pair_\d{1,2}_(front|back|left|right|top|bottom)_(before|after)(_clean|_raw)?\.(jpg|png)|pairs_\d{1,2}\.jpg)$")
 EDIT_ID = re.compile(r"^\d\d_[a-z0-9_]{1,30}$")
 
@@ -1211,11 +1249,11 @@ class Page(BaseHTTPRequestHandler):
     def answer(self, data, code=200):
         self.send(json.dumps(data).encode(), "application/json", code, [("Cache-Control", "no-store")])
 
-    def file(self, path):
+    def file(self, path, keep=True):
         if not os.path.isfile(path):
             return self.answer({"error": "not there"}, 404)
         kind = "model/gltf-binary" if path.endswith(".glb") else mimetypes.guess_type(path)[0] or "application/octet-stream"
-        self.send(open(path, "rb").read(), kind, extra=[("Cache-Control", "max-age=31536000, immutable")])
+        self.send(open(path, "rb").read(), kind, extra=[("Cache-Control", "max-age=31536000, immutable" if keep else "no-store")])
 
     def do_GET(self):
         if not self.logged_in():
@@ -1285,6 +1323,9 @@ class Page(BaseHTTPRequestHandler):
                 if not path.startswith(folder + os.sep) or (os.path.basename(path) not in SERVABLE
                                                             and not FACE_FILE.match(os.path.basename(path))):
                     return self.answer({"error": "not allowed"}, 403)
+                if query.get("light") == ["1"] and path.endswith(".glb") and os.path.isfile(path):
+                    sent = light_copy(path)  # the model itself while its light copy is being made: not kept in the cache
+                    return self.file(sent, keep=sent != path or os.path.isfile(path[:-4] + ".light.none"))
                 return self.file(path)
             return self.answer({"error": "no such page"}, 404)
         except ValueError as e:

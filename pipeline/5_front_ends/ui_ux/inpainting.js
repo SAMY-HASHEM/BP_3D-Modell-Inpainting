@@ -148,9 +148,11 @@ function clear3d() {  // the 3D view empty: every model, the skeleton, the move 
   oneAt = null; $("#onebyone").classList.remove("show"); $("#one").classList.remove("on");
   legend(); arrange(); seen = -1; lastKey = "";
 }
+let FULL = store.get("studio.full") === "1";  // Full detail: the models themselves, not their light copies (D)
+const viewUrl = url => url && !FULL ? url + (url.includes("?") ? "&" : "?") + "light=1" : url;
 function show3d(part, epoch = shown) {  // a part's model: loaded once per new file (its address has the file's time)
   if (epoch !== shown) return;
-  const url = part.files.model, have = loaded[part.id];
+  const url = viewUrl(part.files.model), have = loaded[part.id];  // a light copy (~150 000 faces): the view stays smooth
   if (!url) { if (have) { parts.remove(have.object); delete loaded[part.id]; arrange(); } return; }
   if (have && have.url === url) { if (JSON.stringify(have.place) !== JSON.stringify(part.place)) { have.place = part.place; arrange(); } return; }
   loading(url, part.name || part.id, 0, 0);
@@ -1176,6 +1178,7 @@ toolwin.querySelector(".tw-body").append($("#paintbar"), document.querySelector(
     h("p", {}, h("b", {}, "Look"), ": drag beside the model (or Alt + drag) to turn · wheel zooms to the mouse · double click a spot to turn around it · ",
       h("kbd", {}, "."), " fit · ", h("kbd", {}, "F"), " full screen."),
     h("p", {}, h("b", {}, "Walk"), ": ", h("kbd", {}, "V"), ", then W A S D, Q / E down and up, Shift faster; the arrows always walk."),
+    h("p", {}, h("b", {}, "Light"), ": the view shows light copies, so it stays smooth; ", h("kbd", {}, "D"), " full detail (slower)."),
     h("p", {}, h("kbd", {}, "?"), " lists every key · ", h("kbd", {}, "T"), " folds this window · drag its title to move it.")));
 function toolwinPlace(x, y) {  // inside the view, whatever its size
   const v = view.getBoundingClientRect(), w = toolwin.offsetWidth, ht = toolwin.querySelector(".tw-head").offsetHeight;
@@ -1395,7 +1398,7 @@ const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmo
                r: "[data-boxmode=rotate], #pt-red", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
                y: "#pt-yellow", u: "#ptundo", b: "#ptswitch", ",": "#epgear",
                n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
-               f: "#viewfull", "?": "#keyshelp", m: "#sp-make", v: "#walk", t: "#twfold" };
+               f: "#viewfull", "?": "#keyshelp", m: "#sp-make", v: "#walk", t: "#twfold", d: "#detail" };
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   const home = view.closest(".node");
@@ -1908,6 +1911,14 @@ async function start(again) {
 }
 resize(); start();
 setSimple(SIMPLE);  // the simple panel or the nodes, as last time (the simple panel the first time)
+function detailIs() { const b = $("#detail"); if (b) { b.classList.toggle("on", FULL); b.setAttribute("aria-pressed", String(FULL)); } }
+$("#detail").onclick = () => {  // the light copies or the models themselves: every shown part loads again
+  FULL = !FULL; store.set("studio.full", FULL ? "1" : "0"); detailIs();
+  if (lastState) for (const p of Object.values(lastState.parts || {})) if (loaded[p.id] && p.files) show3d(p);
+  toast(FULL ? "Full detail: the models themselves load now (slower to load and to turn)."
+             : "Light: the view shows light copies again (about 150 000 faces each; the edits use the full models).");
+};
+detailIs();
 const USAGE = {
   "sp-change": ["Paint the area in the 3D view (the Tools window: red goes, yellow may change, green stays).",
                 "Say how it should change, e.g. \"a knight helmet with a visor\". Up to 5 reference pictures (or a .glb) show the design.",
@@ -1934,4 +1945,4 @@ for (const [id, lines] of Object.entries(USAGE)) {
   const head = home.querySelector(":scope > h2, :scope > h3");
   if (head && home.classList.contains("node")) head.after(box); else home.append(box);
 }
-window.__studio = { fit, parts, camera, controls, loaded };  // for the browser tests: the 3D view's state
+window.__studio = { fit, parts, camera, controls, loaded, wake };  // for the browser tests: the 3D view's state
