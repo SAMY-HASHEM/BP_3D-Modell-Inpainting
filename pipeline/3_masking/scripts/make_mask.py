@@ -43,7 +43,8 @@ def newer(a, b):
 TOP = 0.2  # what is put on the head (a hat) masks only this top share of the head, and the space above it (0.35 still cut Furia's eyes, Nov 29)
 
 REACH = 0.7       # at most this share of the head in the mask, however far down the new thing reaches on the photo
-ROOM_UP_TO = 0.35  # HEAD_ROOM only when at most this share of the head is masked
+ROOM_UP_TO = 0.0   # HEAD_ROOM only when at most this share of the head is masked: off (it gave Furia's top hat its brim
+# once, but emptied the mushroom's head three times, the last with only its top 20 % masked: Nov 30, Dec 1)
 HEAD_ROOM = 0.15  # share of TRELLIS.2's cube kept free above the model for a hat: with none Furia's top hat came out a flat
                   # block 0.03 above the head; with 0.15 it had its brim and crown (Nov 30; on Nov 26, with the whole head
                   # in the mask, room emptied the head: now only its top is masked)

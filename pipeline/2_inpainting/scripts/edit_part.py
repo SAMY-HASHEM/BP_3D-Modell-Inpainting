@@ -33,6 +33,9 @@ import numpy as np
 PY = sys.executable
 BLENDER = os.environ.get("BLENDER") or os.path.join(_paths.PROJECT, "blender", "blender")
 SEEDS = (1, 2)
+LIKE_FLOOR = 15  # below this "like" next to the expected photo a result is not accepted even when the 3D check passes:
+# the mushroom's crown was never made, the top of its head was cut away, the 3D check saw "changed" (like 0, Dec 1);
+# the lowest good result so far had 21 (the robot's crown)
 PHOTO_SEEDS = (1, 2, 3)  # expected photos painted at most, until the photo check passes
 
 
@@ -176,6 +179,7 @@ def run(folder, until=None, report=print, ai=True, sheet=False, mask_settings=No
         if three_d and changed["verdict"] == "same":
             changed = dict(changed, verdict="ok", colour=True, say=changed["say"] + " (the shape stayed: a change of colour, seen on the photo)")
         report(f"   seed {seed}: {changed['say']}; {looked['say']}")
+        three_d = three_d and looked.get("like", 0) >= LIKE_FLOOR  # nothing like the expected photo: not made
         ok = three_d and looked["verdict"] == "pass"
         score = (ok, three_d, looked.get("like", 0))
         if best is None or score > best[0]:
