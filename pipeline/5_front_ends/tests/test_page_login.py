@@ -1,0 +1,65 @@
+"""The Inpainting page with --accounts: nothing without a login (the browser's own login box), a right login once.
+
+    cd pipeline/5_front_ends/tests && python -m unittest discover -s .
+"""
+import base64
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "scripts"))
+import accounts  # noqa: E402
+import inpainting_page as page  # noqa: E402
+
+
+class Login(unittest.TestCase):
+    def setUp(self):
+        self.file = mock.patch.object(accounts, "FILE", os.path.join(tempfile.mkdtemp(), "accounts.json"))
+        self.file.start()
+        self.password = accounts.add("tester")
+        mock.patch.object(page, "ACCOUNTS", True).start()
+        page.LOGGED_IN.clear()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), page.Page)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}/api/projects"
+
+    def tearDown(self):
+        self.server.shutdown()
+        mock.patch.stopall()
+
+    def get(self, name=None, password=None):
+        request = urllib.request.Request(self.url)
+        if name:
+            request.add_header("Authorization", "Basic " + base64.b64encode(f"{name}:{password}".encode()).decode())
+        try:
+            with urllib.request.urlopen(request, timeout=30) as r:
+                return r.status, r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers
+
+    def test_nothing_without_a_login(self):
+        code, headers = self.get()
+        self.assertEqual(code, 401)
+        self.assertIn("Basic", headers.get("WWW-Authenticate", ""))
+
+    def test_a_wrong_password(self):
+        self.assertEqual(self.get("tester", "wrong")[0], 401)
+
+    def test_the_right_password(self):
+        self.assertNotEqual(self.get("tester", self.password)[0], 401)
+        self.assertNotEqual(self.get("tester", self.password)[0], 401)  # remembered: the second needs no PBKDF2
+
+    def test_a_removed_account_is_out(self):
+        self.get("tester", self.password)
+        accounts.remove("tester")
+        self.assertEqual(self.get("tester", self.password)[0], 401)
+
+
+if __name__ == "__main__":
+    unittest.main()

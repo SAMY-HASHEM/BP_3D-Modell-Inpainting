@@ -9,7 +9,10 @@ colour.png (the coloured reference), grey.png (the same as grey clay), model.glb
 every two seconds and loads what is new, so a part made by a script (or by hand) appears by itself.
 
     python pipeline/5_front_ends/scripts/inpainting_page.py            # then open http://127.0.0.1:8780
-    on the uni server: https://nc.hcigroup.de/user/<your name>/proxy/8780/ (JupyterHub's login; jupyter-server-proxy)
+    on the uni server, as a website of its own (as ComfyUI on :8189; the chair's advice, Dec 1):
+        python pipeline/5_front_ends/scripts/inpainting_page.py --host 0.0.0.0 --accounts   # http://nc.hcigroup.de:8780/
+      log in with an account of accounts.py (python pipeline/5_front_ends/scripts/accounts.py add <name>)
+    or through JupyterHub: https://nc.hcigroup.de/user/<your name>/proxy/8780/ (JupyterHub's login; jupyter-server-proxy)
     or from your PC: ssh -L 8780:127.0.0.1:8780 <server>, then http://127.0.0.1:8780
 
 Every address in the page is relative, so it works behind such a path too.
@@ -690,9 +693,36 @@ def edit_go(name, edit):
     save(os.path.join(folder, "run.json"), {"until": None, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
 
 
+ACCOUNTS = False  # --accounts: only who logs in (the browser's own login box, accounts.py's names and passwords)
+LOGGED_IN = {}    # an Authorization header that was right -> its account name (kept only in the running page)
+
+
 class Page(BaseHTTPRequestHandler):
     def log_message(self, *args):  # quiet: the page asks every two seconds
         pass
+
+    def logged_in(self):
+        """With --accounts: is the browser logged in? Else asks for it (401 and the browser's login box). A right login is
+        remembered while the page runs, so the slow password check (PBKDF2) is made once, not for every request."""
+        if not ACCOUNTS:
+            return True
+        header = self.headers.get("Authorization", "")
+        if header in LOGGED_IN:
+            import accounts
+            if LOGGED_IN[header] in accounts.read():  # an account removed with accounts.py: logged out at once
+                return True
+            LOGGED_IN.pop(header, None)
+        if header.startswith("Basic "):
+            try:
+                name, _, password = base64.b64decode(header[6:]).decode("utf-8").partition(":")
+                import accounts
+                if accounts.right(name, password):
+                    LOGGED_IN[header] = name
+                    return True
+            except (ValueError, UnicodeDecodeError):
+                pass
+        self.send(b"log in first", "text/plain", 401, [("WWW-Authenticate", 'Basic realm="Inpainting", charset="UTF-8"')])
+        return False
 
     def send(self, body, kind, code=200, extra=()):
         self.send_response(code)
@@ -714,6 +744,8 @@ class Page(BaseHTTPRequestHandler):
         self.send(open(path, "rb").read(), kind, extra=[("Cache-Control", "max-age=31536000, immutable")])
 
     def do_GET(self):
+        if not self.logged_in():
+            return
         address = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(address.query)
         try:
@@ -761,6 +793,8 @@ class Page(BaseHTTPRequestHandler):
     def do_POST(self):
         """/api/part {project, id, field, value}: a part's prompt (or name, what) changed on the page.
         /api/say {project, text, action?, part?}: a message in the chat, or a button pressed."""
+        if not self.logged_in():
+            return
         try:
             if VIEW_ONLY:  # nothing is changed, made or deleted from this page
                 return self.answer({"error": "view only: this page shows the projects, nothing can be changed here"}, 403)
@@ -821,6 +855,9 @@ VIEW_ONLY_HEAD = """<style>
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--port", type=int, default=8780)
+    p.add_argument("--host", default="127.0.0.1", help="where it listens: 0.0.0.0 for every network (only with "
+                                                        "--accounts), e.g. http://nc.hcigroup.de:8780/")
+    p.add_argument("--accounts", action="store_true", help="only who logs in with an account of accounts.py")
     p.add_argument("--view-only", action="store_true", help="only show the projects: no uploads, edits, chat or deleting "
                                                              "(for a guest, e.g. on port 8781 next to the full page)")
     p.add_argument("--say", nargs=2, metavar=("PROJECT", "TEXT"), help="write in the chat as the Inpainting page, and stop")
@@ -836,10 +873,18 @@ def main():
         for r in st["waiting"]:
             print("ASKED:", json.dumps(r, ensure_ascii=False)[:300])
         return
-    global VIEW_ONLY
-    VIEW_ONLY = a.view_only
-    server = ThreadingHTTPServer(("127.0.0.1", a.port), Page)
-    print(f"The Inpainting page{' (view only)' if VIEW_ONLY else ''}: http://127.0.0.1:{a.port}   ({len(projects())} projects in {ROOT}; Ctrl+C stops it)", flush=True)
+    global VIEW_ONLY, ACCOUNTS
+    VIEW_ONLY, ACCOUNTS = a.view_only, a.accounts
+    if a.host not in ("127.0.0.1", "localhost") and not a.accounts:
+        sys.exit("--host other than 127.0.0.1 only with --accounts: without a login anyone on the network could change "
+                 "the projects and start the GPU")
+    if a.accounts:
+        import accounts
+        if not accounts.read():
+            sys.exit("--accounts, but there is no account: make one with accounts.py add <name>")
+    server = ThreadingHTTPServer((a.host, a.port), Page)
+    print(f"The Inpainting page{' (view only)' if VIEW_ONLY else ''}{' (login)' if ACCOUNTS else ''}: "
+          f"http://{a.host}:{a.port}   ({len(projects())} projects in {ROOT}; Ctrl+C stops it)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
