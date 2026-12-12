@@ -476,3 +476,14 @@ body.simple #epcard, body.simple #epsettings, body.simple #epnone { display: non
 #walkhint b { color: var(--accent); }
 #view.walking canvas { cursor: grab; }
 #view.walking canvas:active { cursor: grabbing; }
+
+/* + New in the simple panel (Dec 11): the upload form in a window of its own (the steps view with node 1 is hidden there) */
+#newdlg { width: min(460px, 92vw); padding: 18px 20px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel, #1c1f24); color: inherit; }
+#newdlg::backdrop { background: rgba(0, 0, 0, .55); }
+#newdlg h3 { margin: 0 28px 12px 0; font-size: 16px; }
+#newdlg #modelform { display: flex; flex-direction: column; gap: 10px; }
+#newdlg #modelform label { display: flex; flex-direction: column; gap: 4px; }
+#newdlg #modelform label.check { flex-direction: row; align-items: flex-start; gap: 8px; }
+#newclose { position: absolute; top: 10px; right: 10px; }
+#newpics.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }

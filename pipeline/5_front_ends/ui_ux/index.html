@@ -384,6 +384,13 @@
 
 <!-- THE SIMPLE PANEL (Samy, Dec 7, as in the video): the model with the brush, under it the change (one prompt, a
      picture or .glb), Make; every result is a step of the history and the next edit starts from it (the loop). -->
+<dialog id="newdlg" aria-label="A new project">
+  <h3>A new project: upload a 3D model</h3>
+  <div id="newslot"></div>
+  <p class="muted">Only pictures of the character, no 3D model yet? <button type="button" id="newpics" class="link">Make it from pictures…</button>
+    (opens the steps view)</p>
+  <button type="button" id="newclose" class="ghost" title="Close (Esc)" aria-label="Close">&#10005;</button>
+</dialog>
 <main id="simple" hidden aria-label="Edit the model">
   <section id="sp-model">
     <div class="sp-head"><b id="sp-name"></b><span id="sp-from" class="muted"></span></div>

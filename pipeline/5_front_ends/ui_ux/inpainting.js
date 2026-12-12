@@ -1765,7 +1765,20 @@ $("#delform").addEventListener("submit", async e => {
 });
 // ---- a new character
 const readAs = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
-$("#new").onclick = () => window.studio?.focus("node-start");  // the scenario's User node: two choices
+$("#new").onclick = () => {  // the scenario's User node: two choices; in the simple panel (no nodes) a window to upload
+  if (!SIMPLE) { window.studio?.focus("node-start"); return; }
+  const form = $("#modelform"); NEWHOME = NEWHOME || [form.parentNode, form.nextSibling];
+  $("#newslot").append(form); wantOther = true; form.reset(); $("#modelerror").textContent = ""; form.hidden = false;
+  $("#newdlg").showModal(); $("#modelname").focus();
+};
+let NEWHOME = null;  // where the upload form lives in node 2: it goes back there when the window closes
+$("#newdlg").addEventListener("close", () => {
+  if (NEWHOME) { NEWHOME[0].insertBefore($("#modelform"), NEWHOME[1]); NEWHOME = null; }
+  wantOther = false;
+  if (lastState) drawEditPanel(lastState);  // node 2 shows or hides its form as before
+});
+$("#newclose").onclick = () => $("#newdlg").close();
+$("#newpics").onclick = () => { $("#newdlg").close(); setSimple(false); setTimeout(() => $("#pickmake").click(), 60); };
 $("#pickmake").onclick = () => { window.studio?.path("picture"); $("#newform").reset(); $("#newpreview").replaceChildren(); $("#newerror").textContent = "";
   window.studio?.focus("node-picture"); $("#newname").focus(); };
 $("#pickmodel").onclick = () => { window.studio?.path("model"); wantOther = true; $("#modelform").reset(); $("#modelerror").textContent = ""; $("#modelform").hidden = false;
@@ -1777,7 +1790,10 @@ $("#modelform").addEventListener("submit", async e => {
   try {
     const r = await api("api/new", { name: $("#modelname").value, model: { name: f.name, data: await readAs(f) },
                                      rig: $("#modelrig").checked });
-    store.set("inpainting.project", r.name); wantOther = false; await start(true); window.studio?.focus("node-place");
+    store.set("inpainting.project", r.name); wantOther = false;
+    $("#modelerror").textContent = "";
+    if ($("#newdlg").open) $("#newdlg").close();
+    await start(true); window.studio?.focus("node-place");
   } catch (err) { $("#modelerror").textContent = err.message; }
   $("#modelgo").disabled = false;
 });
