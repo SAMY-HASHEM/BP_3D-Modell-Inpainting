@@ -198,6 +198,93 @@ def detail(picture, box, reference, thing, seed=1, feather=0.12):
     return out
 
 
+GREY_CLAY = ("The same picture as an unpainted grey clay sculpt: every shape, seam, fold, strap and detail kept exactly, "
+             "one even matte light-grey material, no colours, no patterns. ")
+
+
+def views_of(name, front_i, side_i, back_i):
+    plan = page.state(name)
+    return [Image.open(os.path.join(page.PROJECT, plan["sources"][i])).convert("RGB") for i in (front_i, side_i, back_i)]
+
+
+def piece(name, label, keep, remove, sources=(2, 6, 3), seeds=(1, 2)):
+    """One object of a major part, from the A-pose's front, side and back (keeping their frame, so it lies on the
+    base body): coloured (for the colours at the very end) and grey clay (for the shape)."""
+    import slicer_pictures as sp
+    front_a, side_a, back_a = views_of(name, *sources)
+    text = (f"Show only {keep}, exactly where and how it is in this picture: the same size, position, pose and "
+            f"camera. Remove {remove}; nothing else is added. " + KEEP + NO_LIGHT)
+    front = sp.edit(front_a, text + "Seen from the front.", seed=seeds[0])
+    side = sp.edit(side_a, text + "Seen from her left side, the same as the second picture from the side.", seed=seeds[0],
+                   reference=front)
+    back = sp.edit(back_a, text + "Seen from behind, the same as the second picture from the back.", seed=seeds[0],
+                   reference=front)
+    colour = [page.add_made(name, p) for p in (front, side, back)]
+    grey = [page.add_made(name, sp.edit(p, GREY_CLAY + NO_LIGHT, seed=1)) for p in (front, side, back)]
+    sp.stop()
+    page.slicer_says(name, f"{label}: coloured (only for the colours at the end):", sources=colour,
+                     views=["front", "side", "back"])
+    page.slicer_says(name, f"{label}: grey clay (for the 3D shape):", sources=grey, views=["front", "side", "back"])
+    print(label, "colour", [i + 1 for i in colour], "grey", [i + 1 for i in grey])
+
+
+def joints(name):
+    """The rigged base body's 22 joints (glTF: x her left, y up, z front) by name."""
+    sys.path.insert(0, os.path.join(HERE, "..", "rigging"))
+    from rig_data import BONES
+    r = np.load(os.path.join(page.ROOT, name, "base_3d", "rig.npz"))
+    return dict(zip(BONES, r["gltf_joints"]))
+
+
+def to_picture(name, picture, view):
+    """Model coordinates -> this view's picture pixels: the base model's height spans the figure's rows in the
+    picture (the base body was made from these pictures, in the same frame). front: x to the right; side (her
+    left): z (her front) to the left; back: x to the left."""
+    import trimesh
+    m = trimesh.load(os.path.join(page.ROOT, name, "base_3d", "shape.glb"), force="mesh")
+    lo, hi = m.bounds
+    top, bottom = rows(picture)
+    k = (bottom - top) / (hi[1] - lo[1])
+    sil = silhouette(picture)
+    cols = np.nonzero(sil[top + int(0.1 * (bottom - top)):top + int(0.5 * (bottom - top))].any(0))[0]
+    centre_px = (cols.min() + cols.max()) / 2  # the shoulders/arms band: symmetric
+    centre = (lo + hi) / 2
+    def f(p):
+        p = np.asarray(p, float)
+        h = {"front": p[..., 0] - centre[0], "back": -(p[..., 0] - centre[0]), "side": -(p[..., 2] - centre[2])}[view]
+        return np.stack([centre_px + h * k, top + (hi[1] - p[..., 1]) * k], -1)
+    return f
+
+
+def trim(name, picture, view, neck=True, hands=True, below=None):
+    """Grey over what is not this object, by the base body's joints: the head above the neck, the hands beyond the
+    wrists, the legs below a height (model y). So the edit model only has to take off what lies over the object,
+    and keeps its size and place (asked to "show only" it, it redrew the whole figure smaller and freely, Nov 25)."""
+    J = joints(name)
+    f = to_picture(name, picture, view)
+    a = np.asarray(picture.convert("RGB")).copy()
+    a[~silhouette(picture)] = 128  # the edit model's background is not exactly #808080: the edit's crop took it all
+    # in, and the model drew the torso larger to fill that band
+    H, W = a.shape[:2]
+    yy, xx = np.mgrid[0:H, 0:W]
+    gone = np.zeros((H, W), bool)
+    if neck:
+        nx, ny = f(J["neck"]) if view != "side" else f(J["neck"])
+        width = abs(f(J["upper_arm_l"])[0] - f(J["upper_arm_r"])[0]) * 0.32 if view != "side" else 0.12 * H
+        gone |= (yy < ny) & (np.abs(xx - nx) < max(width, 0.04 * H))
+        gone |= yy < f(J["head"])[1]
+    if hands:
+        for s in ("l", "r"):
+            w, e = f(J[f"hand_{s}"]), f(J[f"lower_arm_{s}"])
+            d = (w - e) / np.linalg.norm(w - e)
+            past = ((xx - w[0]) * d[0] + (yy - w[1]) * d[1]) > -0.004 * H  # past the wrist, along the forearm
+            gone |= past & (np.hypot(xx - w[0], yy - w[1]) < 0.09 * H)  # and near it: the hand only
+    if below is not None:
+        gone |= yy > f([0, below, 0])[1]
+    a[gone] = 128
+    return Image.fromarray(a)
+
+
 if __name__ == "__main__":
     cmd, name = sys.argv[1], sys.argv[2]
     if cmd == "new":
@@ -208,3 +295,5 @@ if __name__ == "__main__":
         base(name)
     elif cmd == "sides":
         sides(name)
+    elif cmd == "piece":  # piece <name> <label> <keep> <remove>
+        piece(name, sys.argv[3], sys.argv[4], sys.argv[5])
