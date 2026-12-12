@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _paths  # noqa: F401,E402
 
 os.environ.setdefault("HF_HUB_CACHE", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))), "local_ai_models"))
+    os.path.abspath(__file__)))), "nodes", "0_common", "model", "hf_cache"))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 from PIL import Image  # noqa: E402
@@ -37,7 +37,7 @@ each a word a part finder can look for: "helmet", "shirt", "face", "crown", "boo
 of: skin, cotton, denim, wool, satin, leather, metal, plastic, stone, rubber, hair. Answer only with JSON:
 {"parts": [{"word": "...", "material": "..."}]}"""
 
-# material -> a detail map (local_ai_models/detail_maps or noise), its strength, its tile (share of the model)
+# material -> a detail map (nodes/1_model_generation/1.8_surface_detail/model/detail_maps or noise), its strength, its tile (share of the model)
 DETAIL = {"skin": ("noise", 0.35, 0.012), "cotton": ("cotton_jersey", 0.6, 0.03), "denim": ("denim_fabric", 0.6, 0.03),
           "wool": ("caban", 0.7, 0.03), "satin": ("crepe_satin", 0.4, 0.03), "leather": ("brown_leather", 0.6, 0.03),
           "metal": ("noise", 0.3, 0.03), "plastic": ("noise", 0.15, 0.05), "stone": ("noise", 0.4, 0.015),

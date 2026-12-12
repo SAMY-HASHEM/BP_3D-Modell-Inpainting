@@ -4,7 +4,7 @@ same shape and colours (Nov 23). Not for hard surfaces with thin open parts (the
 step makes them double-walled. Not before rigging (Nov 23): the knight at 39 k quads (voxel 4) kept 1 finger per hand,
 at 144 k (voxel 2) 3 without the thumb; the grip check failed where the dense mesh passed. Rig the dense mesh, then
 retopologise and carry the weights over (rigging/transfer_rig.py: the 39 k quads then pass the grip check). Runs in
-Blender; the quads by Instant Meshes (local_ai_models/instant_meshes, BSD).
+Blender; the quads by Instant Meshes (nodes/1_model_generation/1.6_retopology/model/instant_meshes, BSD).
 
   1 clean     a closed outer skin (skin_surface.py: surface points -> voxels of --voxel thousandths of the model's
               size, default 6 -> filled -> the outside; no inside needed, TRELLIS.2's 1536 export is open patches),
@@ -35,7 +35,7 @@ import sys
 import bpy
 
 PROJECT = _paths.PROJECT
-INSTANT_MESHES = os.path.join(PROJECT, "local_ai_models", "instant_meshes", "Instant Meshes")
+INSTANT_MESHES = os.path.join(PROJECT, "nodes", "1_model_generation", "1.6_retopology", "model", "instant_meshes", "Instant Meshes")
 
 
 def args():
@@ -176,7 +176,7 @@ def main():
     bpy.ops.object.mode_set(mode="OBJECT")
     print(f"clean: {len(work.data.polygons)} faces", flush=True)
 
-    # 2 quads: Instant Meshes (its own program, local_ai_models/instant_meshes; BSD) when it is there: on the closed
+    # 2 quads: Instant Meshes (its own program, nodes/1_model_generation/1.6_retopology/model/instant_meshes; BSD) when it is there: on the closed
     # voxel surface a clean quad mesh in seconds (the knight: 3 s, Nov 23; on the raw generated mesh it cracked into
     # pieces). Else QuadriFlow in its own Blender with a time limit (97 s once, > 25 min the next time on the same
     # mesh). Either failing: an even triangle mesh (the voxel surface reduced to --faces x 2 triangles)

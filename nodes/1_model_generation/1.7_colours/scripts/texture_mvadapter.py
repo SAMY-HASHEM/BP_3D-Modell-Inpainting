@@ -4,7 +4,7 @@ and with the shape, and they are projected back onto a fresh UV layout. Nothing 
 paint_views.py): the views are made for the mesh.
 
 Runs in its own environment (conda/envs/mvadapter-venv: the main one plus diffusers, cvcuda ...; the models in
-local_ai_models/mv_adapter, downloaded on the home PC: the server can't reach Hugging Face's or GitHub's files):
+nodes/1_model_generation/1.7_colours/model/mv_adapter, downloaded on the home PC: the server can't reach Hugging Face's or GitHub's files):
 
     conda/envs/mvadapter-venv/bin/python nodes/1_model_generation/1.7_colours/scripts/texture_mvadapter.py model.glb --picture front.png \\
         --out textured.glb [--seed 42] [--text "high quality"] [--steps 50]
@@ -22,7 +22,7 @@ import sys
 import time
 
 PROJECT = _paths.PROJECT
-ROOT = os.path.join(PROJECT, "local_ai_models", "mv_adapter")
+ROOT = os.path.join(PROJECT, "nodes", "1_model_generation", "1.7_colours", "model", "mv_adapter")
 sys.path.insert(0, os.path.join(ROOT, "MV-Adapter-code"))
 os.environ["HF_HUB_OFFLINE"] = "1"
 

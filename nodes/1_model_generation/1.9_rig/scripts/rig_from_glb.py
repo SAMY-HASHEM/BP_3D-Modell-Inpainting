@@ -16,7 +16,7 @@ her elbows outside her body and her arms did not move).
 Writes <out>_rigged.glb (with the armature, ready for animation), <out>.npz (the latent and the prediction, in
 rig_data.py's format), <out>_weights.npz (each point's 4 bones), <out>.jpg (rig_picture.py's picture of it) and
 <out>_pose.png (the model at rest and posed, side by side: does the skin follow the bones?).
-Needs the trained rig head (local_ai_models/rig_head/best.pt, or --checkpoint), TRELLIS.2's shape encoder, a GPU and
+Needs the trained rig head (nodes/1_model_generation/1.9_rig/model/rig_head/best.pt, or --checkpoint), TRELLIS.2's shape encoder, a GPU and
 Blender 4.x (BLENDER=/path/to/blender if it is not on the PATH). RIG_SMOOTH sets the weight smoothing (default 2 voxels).
 About 4 minutes per model (1M faces).
 """
@@ -634,7 +634,7 @@ def rig(model_path, out, checkpoint=None, latent=None, joints="head", skin=None)
     """The whole rigging in one call (main, and the generation scripts' --rig): the skeleton and the skin, then
     Blender builds <out>_rigged.glb and <out>_pose.png. latent: see predict(); joints, skin: see main()."""
     import numpy as np
-    checkpoint = checkpoint or os.path.join(PROJECT_DIR, "local_ai_models", "rig_head", "best.pt")
+    checkpoint = checkpoint or os.path.join(PROJECT_DIR, "nodes", "1_model_generation", "1.9_rig", "model", "rig_head", "best.pt")
     model_path, out = os.path.abspath(model_path), os.path.abspath(out)
     skin = skin or ("wrap" if joints == "views" else "head")
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -667,7 +667,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("model")
     parser.add_argument("--out", required=True, help="path without ending: <out>_rigged.glb, <out>.npz, <out>.jpg")
-    parser.add_argument("--checkpoint", default=os.path.join(PROJECT_DIR, "local_ai_models", "rig_head", "best.pt"))
+    parser.add_argument("--checkpoint", default=os.path.join(PROJECT_DIR, "nodes", "1_model_generation", "1.9_rig", "model", "rig_head", "best.pt"))
     parser.add_argument("--joints", choices=["head", "views"], default="head",
                         help="head: the rig head's joints (default); views: found on 12 pictures of the model by GEM-X's "
                         "77-point finder (rig_views.py), for poses the rig head has not learnt (hands on the hips)")

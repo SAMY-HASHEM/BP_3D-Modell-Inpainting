@@ -96,7 +96,7 @@ def main():
     part("mask AI environment", os.path.isfile(os.path.join(PROJECT, "conda/envs/mask-ai/bin/python")),
          "finding a part by its name (place_part.py --old)", "./install_mask.sh")
     part("skeleton model (UniRig)", os.path.isfile(os.path.join(PROJECT, "conda/envs/unirig/bin/python"))
-         and os.path.isdir(os.path.join(PROJECT, "local_ai_models/rigging/UniRig")),
+         and os.path.isdir(os.path.join(PROJECT, "nodes/1_model_generation/1.9_rig/model/rigging/UniRig")),
          "a model's bones (nodes/1_model_generation/1.9_rig/scripts/rig.sh)", "bash install_server_extras.sh unirig")
     part("ffmpeg", shutil.which("ffmpeg"), "frames of a video", "conda install -c conda-forge ffmpeg (in the TRELLIS.2 environment)")
     found["internet"] = {name: reachable(address) for name, address in (

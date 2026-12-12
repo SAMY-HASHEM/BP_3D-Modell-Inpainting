@@ -9,7 +9,7 @@ picture sees it (the front of the model it was made from: there the camera fits 
     conda/envs/mvadapter-venv/bin/python nodes/1_model_generation/1.8_surface_detail/scripts/picture_normals.py model.glb --picture front.png \\
         --out detailed.glb [--view 0] [--strength 0.8] [--fine 3]
 
-Runs in MV-Adapter's environment (diffusers); the model in local_ai_models/marigold_normals (2.6 GB, fp16).
+Runs in MV-Adapter's environment (diffusers); the model in nodes/1_model_generation/1.8_surface_detail/model/marigold_normals (2.6 GB, fp16).
 The model's existing normal map (stage 8) is kept and the picture's detail added on top. Writes detailed.glb and
 detailed_picture_normals.png (what Marigold saw).
 """
@@ -28,7 +28,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(os.path.dirname(HERE))
-MARIGOLD = os.path.join(PROJECT, "local_ai_models", "marigold_normals")
+MARIGOLD = os.path.join(PROJECT, "nodes", "1_model_generation", "1.8_surface_detail", "model", "marigold_normals")
 sys.path.insert(0, HERE)
 os.environ["HF_HUB_OFFLINE"] = "1"
 

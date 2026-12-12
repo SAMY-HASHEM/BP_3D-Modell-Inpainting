@@ -11,7 +11,7 @@ and NAF sharpens DINOv3's features first.
 
 Writes <out>/<name>.glb, <name>_input.png (what Pixal3D saw) and <name>.json (camera, time, GPU memory, faces).\n--colour-picture: the shape from the picture, the colours from another one of the same view (_colour_input.png).\npaint_front.py then puts the picture's own pixels onto what the camera saw.
 Same seed and resolution as TRELLIS.2's A; the export is generate.py's (remeshed at 1024, 1M faces).
-Everything is local (local_ai_models/pixal3d): Pixal3D's code, MoGe-2, NAF (torch hub cache) and DINOv3.
+Everything is local (nodes/1_model_generation/1.4_shape/model/pixal3d): Pixal3D's code, MoGe-2, NAF (torch hub cache) and DINOv3.
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -24,11 +24,11 @@ import sys
 import time
 
 PROJECT_DIR = _paths.PROJECT
-PIXAL3D = os.path.join(PROJECT_DIR, "local_ai_models", "pixal3d")
+PIXAL3D = os.path.join(PROJECT_DIR, "nodes", "1_model_generation", "1.4_shape", "model", "pixal3d")
 CODE = os.path.join(PIXAL3D, "code", "Pixal3D-master")
 os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
-os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT_DIR, "local_ai_models"))
+os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT_DIR, "nodes", "0_common", "model", "hf_cache"))
 os.environ["HF_HUB_OFFLINE"] = "1"  # the server can't reach Hugging Face's file servers anyway
 sys.path.insert(0, CODE)
 sys.path.insert(0, os.path.join(PROJECT_DIR, "scripts"))
@@ -42,7 +42,7 @@ from PIL import Image
 import o_voxel
 import inference as pixal  # Pixal3D's own inference.py: its camera maths and model set-up
 
-DINOV3 = next(os.path.join(root, d) for root in [os.path.join(PROJECT_DIR, "local_ai_models",
+DINOV3 = next(os.path.join(root, d) for root in [os.path.join(PROJECT_DIR, "nodes", "0_common", "model", "hf_cache",
               "models--facebook--dinov3-vitl16-pretrain-lvd1689m", "snapshots")] for d in os.listdir(root))
 MOGE = os.path.join(PIXAL3D, "helpers", "moge-2-vitl", "model.pt")
 PIPELINE_TYPES = {"512": "512", "1024": "1024_cascade", "1536": "1536_cascade"}

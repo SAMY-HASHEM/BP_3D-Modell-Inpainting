@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import _paths  # noqa: F401,E402
 
 PROJECT = _paths.PROJECT
-os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT, "local_ai_models"))
+os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT, "nodes", "0_common", "model", "hf_cache"))
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 from PIL import Image  # noqa: E402

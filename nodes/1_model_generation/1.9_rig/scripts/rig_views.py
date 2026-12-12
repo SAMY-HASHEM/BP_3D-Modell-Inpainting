@@ -21,7 +21,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(os.path.dirname(HERE))
-GEMX = os.path.join(PROJECT, "local_ai_models", "motion", "GEM-X")
+GEMX = os.path.join(PROJECT, "nodes", "1_model_generation", "1.9_rig", "model", "motion", "GEM-X")
 SIZE = 1024
 
 # our bones' heads (rig_data.py's BONES, FINGERS) <- GEM-X's 77 points (SOMA's joints). SOMA's Index1 lies in the palm:

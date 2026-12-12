@@ -5,7 +5,7 @@
 #     bash nodes/1_model_generation/1.9_rig/scripts/install_gemx.sh
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-GX=$ROOT/local_ai_models/motion/GEM-X
+GX=$ROOT/nodes/1_model_generation/1.9_rig/model/motion/GEM-X
 ENV=$ROOT/conda/envs/gemx
 COMMIT=4aef145  # the version motion_track.py was made with (Nov 22, 2026)
 echo "== GEM-X $(date +%H:%M)"

@@ -60,7 +60,7 @@ def remover():
         import json
         from huggingface_hub import hf_hub_download
         from trellis2.pipelines import rembg
-        os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT, "local_ai_models"))
+        os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT, "nodes", "0_common", "model", "hf_cache"))
         config = json.load(open(hf_hub_download("microsoft/TRELLIS.2-4B", "pipeline.json")))["args"]["rembg_model"]
         _remover = getattr(rembg, config["name"])(**config["args"])
         _remover.cuda()

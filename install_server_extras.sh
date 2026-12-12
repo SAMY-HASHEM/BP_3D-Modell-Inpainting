@@ -59,7 +59,7 @@ ollama)
     ;;
 unirig)
     ENV="$PROJECT/conda/envs/unirig"
-    RIG="$PROJECT/local_ai_models/rigging/UniRig"
+    RIG="$PROJECT/nodes/1_model_generation/1.9_rig/model/rigging/UniRig"
     [ -d "$RIG" ] || git clone --depth 1 https://github.com/VAST-AI-Research/UniRig.git "$RIG"
     if ! [ -x "$ENV/bin/python" ]; then
         "$PROJECT/conda/bin/conda" create -y -q -p "$ENV" python=3.11

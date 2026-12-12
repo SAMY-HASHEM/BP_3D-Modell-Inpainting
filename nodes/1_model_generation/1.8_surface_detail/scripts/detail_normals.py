@@ -4,7 +4,7 @@
   1 parts     the model drawn from 8 sides (each pixel remembers its texel); each material word ("skin", "cloth",
               ...) found on the pictures (find_part.py: Grounding DINO + SAM 2.1, its own environment); every texel
               takes the material most of the pictures that see it agree on (none: no detail)
-  2 detail    each material's detail normal map (Poly Haven, CC0, local_ai_models/detail_maps; or made here:
+  2 detail    each material's detail normal map (Poly Haven, CC0, nodes/1_model_generation/1.8_surface_detail/model/detail_maps; or made here:
               "noise" for skin and stone) laid on from the three axes in 3D (triplanar: the pattern does not follow
               the UV islands, which lie anywhere), --scale of the model's size per tile, its strength per material
   3 bake      the bumps added to the surface's own normals, written as the glTF normal map (tangent space)
@@ -30,7 +30,7 @@ import trimesh
 from PIL import Image
 
 PROJECT = _paths.PROJECT
-MAPS = os.path.join(PROJECT, "local_ai_models", "detail_maps")
+MAPS = os.path.join(PROJECT, "nodes", "1_model_generation", "1.8_surface_detail", "model", "detail_maps")
 MASK_PYTHON = os.path.join(PROJECT, "conda", "envs", "mask-ai", "bin", "python")
 FIND_PART = _paths.script("find_part.py")
 COLOURS = [(230, 60, 60), (60, 170, 230), (240, 200, 40), (90, 200, 90), (200, 90, 220), (240, 140, 40)]

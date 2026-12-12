@@ -19,7 +19,7 @@ Writes into --out: organised.json (all answers) and crops/<object>_<n>_<side>.pn
 AI's own; nothing here knows what the pictures show. They are kept with the test results so that later
 the settings can be learned from them.
 
-Usage (TRELLIS.2 environment; the model is downloaded into local_ai_models/ the first time):
+Usage (TRELLIS.2 environment; the model is downloaded into nodes/0_common/model/hf_cache the first time):
     python nodes/1_model_generation/1.1_views/scripts/organise_pictures.py pictures/ninja pictures/monster --out outputs/organised
     python nodes/1_model_generation/1.1_views/scripts/organise_pictures.py pictures/ninja --model Qwen/Qwen3-VL-2B-Instruct --cpu   # small test
 """
@@ -38,7 +38,7 @@ import torch
 from PIL import Image
 
 PROJECT_DIR = _paths.PROJECT
-os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT_DIR, "local_ai_models"))
+os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT_DIR, "nodes", "0_common", "model", "hf_cache"))
 MODELS = ("Qwen/Qwen3-VL-8B-Instruct", "Qwen/Qwen3-VL-2B-Instruct", "Qwen/Qwen2.5-VL-7B-Instruct")  # first = default
 BACKUP = "Qwen/Qwen2.5-VL-7B-Instruct"  # for an older transformers that doesn't know Qwen3-VL yet
 SIDES = ("front", "front-left", "left", "back-left", "back", "back-right", "right", "front-right", "top", "bottom", "unknown")
