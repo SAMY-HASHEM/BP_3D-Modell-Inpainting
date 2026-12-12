@@ -19,6 +19,7 @@
 }
 
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+[hidden] { display: none !important; }  /* hidden stays hidden, whatever display a rule gives the element */
 
 html, body {
   margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -288,3 +289,11 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 #composer textarea { min-height: 52px; }
 #send { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; min-height: 52px; padding: 0 18px; }
 #chatbadge { margin-left: 4px; }
+
+/* 3 Mask placement: the confirm; 4 Make */
+.confirmed { color: var(--ok); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 0; }
+.confirmed b { color: var(--ok); }
+#node-make { width: 520px; }
+#goal { margin-bottom: 12px; }
+#masksum { margin: 0 0 12px; }
+#makedone b { color: var(--accent); }

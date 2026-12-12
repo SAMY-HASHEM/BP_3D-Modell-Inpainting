@@ -25,7 +25,7 @@ const view = { x: 0, y: 0, k: 1 };
 // the wires: from -> to (always out on the right of one, in on the left of the other: one direction)
 const EDGES = [["node-start", "node-model"], ["node-start", "node-picture"], ["node-start", "node-part"],
                ["node-model", "node-place"], ["node-picture", "node-place"], ["node-part", "node-place"],
-               ["node-place", "node-chat"]];
+               ["node-place", "node-make"], ["node-make", "node-chat"]];
 const shown = node => node && !node.hidden && !node.classList.contains("full");
 
 function place() {
@@ -328,8 +328,8 @@ function boot() {
   layout();
   fit();
   document.fonts?.ready.then(() => { if (!touched) fit(); });
-  const asked = /^#full=([\w-]+)$/.exec(location.hash);  // e.g. studio/#full=node-place: that node on the whole screen
-  if (asked && $("#" + asked[1] + ".node")) full($("#" + asked[1]), $(`#${asked[1]} .nodefull`));
+  const asked = new URLSearchParams(location.hash.slice(1)).get("full");  // e.g. #full=node-place: that node on the whole screen
+  if (asked && /^[\w-]+$/.test(asked) && $("#" + asked + ".node")) full($("#" + asked), $(`#${asked} .nodefull`));
 }
 requestAnimationFrame(boot);
 setTimeout(boot, 400);

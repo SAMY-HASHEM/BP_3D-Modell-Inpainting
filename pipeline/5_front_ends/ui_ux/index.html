@@ -119,6 +119,7 @@
       <div class="port in"></div>
       <div class="port out"></div>
       <p id="partwait" class="muted">First the 3D model: once it is ready, say here which part to change.</p>
+      <p id="partnow" hidden></p>
       <div id="epaskwrap" hidden>
         <form id="epask">
           <label>Which part would you like to change?<input type="text" id="eppart" placeholder="e.g. boots, the hat, left hand" required autocomplete="off"></label>
@@ -134,9 +135,9 @@
       </div>
     </section>
 
-    <!-- 3 PLACE: the 3D model, the AI's centre point and its area cube; both editable -->
+    <!-- 3 MASK PLACEMENT: the 3D model, the AI's centre point and its area cube; both editable, then confirmed -->
     <section class="node xwide" id="node-place" data-col="2" data-x="1000" data-y="40">
-      <h2><span class="num">3</span> Place
+      <h2><span class="num">3</span> Mask placement
         <button class="nodefull" data-full="node-place" title="This node on the whole screen (again: back)">&#9974;</button>
       </h2>
       <div class="port in"></div>
@@ -183,16 +184,34 @@
               <label>Room above <span class="val" id="eproomv"></span><input type="range" id="eproom" min="0" max="0.5" step="0.05"></label>
             </div>
           </details>
-          <div class="eprow">
-            <button type="button" class="run" id="epgo">Make it &#9654;</button>
+          <div class="eprow" id="epconfirmrow">
+            <button type="button" class="run" id="epconfirm" title="The centre point and the cube are right: on to Make">Confirm the placement &#10003;</button>
             <button type="button" id="epother">Another part instead</button>
           </div>
+          <p id="epconfirmed" class="confirmed" hidden>&#10003; Placement confirmed: on to <b>4 Make</b>.
+            <button type="button" id="epunlock" title="Move the point or the cube again (then confirm again)">Change it again</button></p>
         </div>
       </section>
     </section>
 
+    <!-- 4 MAKE: the goal (the expected photos, front and side), the confirmed mask, Make it; then how it went -->
+    <section class="node" id="node-make" data-col="3" data-x="1960" data-y="40">
+      <h2><span class="num">4</span> Make</h2>
+      <div class="port in"></div>
+      <div class="port out"></div>
+      <p id="makewait" class="muted">First confirm the mask placement (3).</p>
+      <div id="makebody" hidden>
+        <p class="muted">The goal: the expected photos (front and side).</p>
+        <div id="goal" class="pics row3"></div>
+        <p id="masksum"></p>
+        <button type="button" class="run" id="epgo">Make it &#9654;</button>
+      </div>
+      <p id="makework" hidden></p>
+      <p id="makedone" hidden></p>
+    </section>
+
     <!-- the chat: every step said, the AI's questions; write to it (the picture way runs here) -->
-    <section class="node" id="node-chat" data-col="3" data-x="1960" data-y="40">
+    <section class="node" id="node-chat" data-col="4" data-x="2500" data-y="40">
       <h2><span class="num">&#8594;</span> Chat
         <span class="badge" id="chatbadge" hidden></span>
         <button class="nodefull" data-full="node-chat" title="This node on the whole screen (again: back)">&#9974;</button>
@@ -232,8 +251,10 @@
     <li><b>1 Start</b>: a 3D model you have, or a picture (a 3D model is made from it first).</li>
     <li><b>2 The assets</b>, each in its own window: the 3D model (upload it) and the part (which part to change, what it
       should become, a picture of it if you have one), then Find it.</li>
-    <li><b>3 Place</b>: the AI puts a centre point (yellow) on the part and an area cube (blue) around it. Move the point
-      (click on the model) and move, size or turn the cube until they are right, then Make it.</li>
+    <li><b>3 Mask placement</b>: the AI puts a centre point (yellow) on the part and an area cube (blue) around it. Move
+      the point (click on the model) and move, size or turn the cube until they are right, then Confirm the placement.</li>
+    <li><b>4 Make</b>: the goal (the expected photos from the front and the side) and the confirmed mask; Make it builds
+      the new part (about 20 minutes), then the judges say how it went.</li>
     <li><b>Chat</b>: every step is said there, and the AI asks there when it needs you.</li>
   </ol>
   <p class="muted">Drag the empty floor to move around, the mouse wheel on it zooms, a node moves by its title.</p>

@@ -392,7 +392,7 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
 function activate(i) {  // the cube the gizmo moves
   EDIT.active = i;
   EDIT.cubes.forEach((c, k) => c.box.material = k === i ? boxMatOn : boxMat);
-  if (EDIT.cubes[i] && !$("#epplace").hidden) { gizmo.attach(EDIT.cubes[i].box); $("#modes").classList.remove("show"); }
+  if (EDIT.cubes[i] && !$("#epplace").hidden && !isConfirmed()) { gizmo.attach(EDIT.cubes[i].box); $("#modes").classList.remove("show"); }
   cubeButtons();
 }
 function cubeButtons() {
@@ -459,8 +459,25 @@ $("#epask").addEventListener("submit", async e => {
   } catch (err) { alert(err.message); }
   $("#epfind").disabled = false;
 });
+// ---- the placement confirmed (Samy, Dec 2): the point and cube locked; moved again, it has to be confirmed again
+let confirmed = {};  // edit id -> the place (EDIT.key) that was confirmed
+try { confirmed = JSON.parse(store.get("studio.confirmed") || "{}"); } catch { confirmed = {}; }
+const isConfirmed = () => !!EDIT.id && confirmed[EDIT.id] === EDIT.key;
+function lockPlacement() {
+  const on = isConfirmed();
+  for (const b of document.querySelectorAll("#epplace [data-boxmode], #eppoint, #epreset, #epuse, #epgrow, #eproom")) b.disabled = on;
+  $("#epconfirmrow").hidden = on; $("#epconfirmed").hidden = !on;
+  if (on) { pointing(false); if (EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach(); }
+  else if (EDIT.cubes[EDIT.active] && !$("#epplace").hidden) gizmo.attach(EDIT.cubes[EDIT.active].box);
+}
+$("#epconfirm").onclick = () => {
+  if (!EDIT.id) return;
+  confirmed[EDIT.id] = EDIT.key; store.set("studio.confirmed", JSON.stringify(confirmed));
+  lockPlacement(); drawEditPanel(lastState); window.studio?.focus("node-make");
+};
+$("#epunlock").onclick = () => { delete confirmed[EDIT.id]; store.set("studio.confirmed", JSON.stringify(confirmed)); lockPlacement(); drawEditPanel(lastState); };
 $("#epgo").onclick = async () => {
-  if (!EDIT.id) return; $("#epgo").disabled = true;
+  if (!EDIT.id || !isConfirmed()) return; $("#epgo").disabled = true;
   try { await api("api/edit_go", { project: current, edit: EDIT.id, mask: maskNow() }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
   $("#epgo").disabled = false;
 };
@@ -486,6 +503,10 @@ function drawEditPanel(st) {
   const last = edits[edits.length - 1];
   const stage = st.importing ? "importing" : !last || last.id === EDIT.other ? "ask" : last.stage;
   $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = stage !== "placed";
+  const asking = last && !["ask", "done", "importing"].includes(stage);  // the part asked for, while it is worked on
+  $("#partnow").hidden = !asking;
+  if (asking) $("#partnow").replaceChildren(h("b", {}, last.part), " → ", last.change,
+    last.files && last.files.part_picture_png ? h("div", { class: "pics" }, pic(last.files.part_picture_png, "your picture")) : "");
   $("#epnone").hidden = stage !== "ask" && stage !== "done";
   if (stage === "placed" && last && opened !== last.id) { opened = last.id; window.studio?.focus("node-place"); } $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
   for (const el of $("#epask").querySelectorAll("input,button")) el.disabled = stage === "importing";
@@ -503,11 +524,35 @@ function drawEditPanel(st) {
                   none: `Not found: put the point${n > 1 ? "s" : ""} by hand.` }[P.how] || "";
     $("#epsay").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"),
       pj ? `The prompt judge: ${pj.objects} object${pj.objects > 1 ? "s" : ""}, so ${pj.objects} point${pj.objects > 1 ? "s" : ""} and ${pj.objects} cube${pj.objects > 1 ? "s" : ""}. ` : "",
-      how + " Move a cube if it's not right (a mask may be bigger, never smaller), then Make it.",
+      how + " Move the point or the cube if they are not right (a mask may be bigger, never smaller), then confirm.",
       P.expected && n !== P.expected ? h("span", { class: "find" }, h("br"), `${n} found for ${P.expected} expected: add or move by hand.`) : "");
     if (EDIT.id !== last.id) { const m = P.mask || {}; $("#epuse").value = m.use || "part_space"; $("#epgrow").value = m.grow ?? 1; $("#eproom").value = m.room ?? 0; sliders(); }
     drawEditIn3d(last);
+    lockPlacement();
   } else if (EDIT.group) dropEdit();
+  drawMake(last, stage);
+}
+const USE = { part_space: "the part and the space around it", space: "only the empty space", replace: "what the new part covers",
+              all: "everything in the cube", part: "only the part" };
+function drawMake(last, stage) {  // 4 Make: the goal and the mask once confirmed; then the work, then the judges' word
+  const ready = stage === "placed" && isConfirmed();
+  $("#makebody").hidden = !ready;
+  $("#makewait").hidden = ready || ["working", "done"].includes(stage);
+  $("#makework").hidden = stage !== "working";
+  if (stage === "working") $("#makework").textContent = $("#epwork").textContent;
+  const r = last && last.result;
+  $("#makedone").hidden = !(stage === "done" && r);
+  if (stage === "done" && r) $("#makedone").replaceChildren(h("b", {}, r.accepted ? "Made ✓" : "Made, not accepted"), h("br"), r.say || "");
+  if (!last) return;
+  const f = last.files || {};
+  const goal = [["after_seed1_png", "front"], ["after_side_seed1_png", "side"]].filter(([k]) => f[k]);
+  const key = goal.map(([k]) => f[k]).join("|");
+  if ($("#goal").dataset.key !== key) { $("#goal").dataset.key = key; $("#goal").replaceChildren(...goal.map(([k, cap]) => pic(f[k], cap))); }
+  if (ready) {
+    const n = EDIT.cubes.length, m = maskNow();
+    $("#masksum").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"),
+      `${n} cube${n > 1 ? "s" : ""}; made new: ${USE[m.use] || m.use}; grow ${m.grow}` + (m.room ? `; room above ${Math.round(m.room * 100)} %` : ""));
+  }
 }
 // ---- delete (into the trash)
 $("#del").onclick = async () => {
@@ -563,7 +608,8 @@ async function start(again) {
   try {
     const names = await api("api/projects");
     const sel = $("#project"); sel.replaceChildren(...names.map(n => h("option", { value: n }, n)));
-    current = names.includes(store.get("inpainting.project")) ? store.get("inpainting.project") : names[0] || null;
+    const linked = new URLSearchParams(location.hash.slice(1)).get("project");  // e.g. #project=furia (a link to a project)
+    current = names.includes(linked) ? linked : names.includes(store.get("inpainting.project")) ? store.get("inpainting.project") : names[0] || null;
     if (current) sel.value = current;
     sel.onchange = () => { current = sel.value; store.set("inpainting.project", current); dropEdit(); EDIT.other = null; clear3d(); $("#messages").replaceChildren(); refresh(); };
     if (!current) { $("#messages").append(h("div", { class: "msg inpainting" }, "No project yet: press + New to start."));
