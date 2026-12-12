@@ -3,7 +3,7 @@
 The part is named in words (2.1 edit request: "boots", "the hat", "left hand"). Found like the Blender add-on's
 Find part, but on the whole model and from every side:
     1. 12 photos of the model in its own colours from known cameras (2.4a views: 4 level, 4 from above, 4 from below)
-    2. Grounding DINO + SAM 2.1 find the words in each photo (2.3c find_part.py, the add-on's mask AI)
+    2. SAM 3.1 find the words in each photo (2.3c find_part.py, the add-on's mask AI)
     3. the photos vote: a voxel of TRELLIS.2's 64 grid is the part when most of the photos that see it say so
        (2.3b voxel_mask_from_views; every piece kept: two boots are two pieces)
     4. the part is split into its pieces (two boots are two pieces; feet that touch are split at the body's middle);
@@ -41,7 +41,7 @@ def read_json(path):
         return json.load(f)
 
 
-SIZE = 768  # photo size: Grounding DINO and SAM see parts well at this size, 12 photos take seconds
+SIZE = 768  # photo size: SAM 3.1 sees parts well at this size, 12 photos take seconds
 WHOLE_FIGURE = 0.6  # a find covering more of the figure than this is the whole model, not a part: "a hat" on the bald
                     # base body was the whole body in every photo (Nov 25); such a photo does not vote
 # words that mean a region of the body (the skeleton's sections, 2.3b SEGMENTS): the fallback when a part is not seen
@@ -95,8 +95,8 @@ def find_in_photos(pictures, words, figures=None, report=print):
     """The part's mask in each photo (None where it is not seen, or where the whole figure was taken for it), and a
     note per photo. figures: per photo, where the model is (its silhouette). Frees the GPU afterwards."""
     import torch
-    from find_part import PartFinder, pick_device
-    finder = PartFinder(pick_device(False))
+    from find_part import finder, pick_device
+    finder = finder(pick_device(False))
     masks, notes = [], []
     for k, picture in enumerate(pictures):
         mask, note = finder.find(picture, words, [])

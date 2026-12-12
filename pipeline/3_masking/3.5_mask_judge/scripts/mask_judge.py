@@ -5,7 +5,7 @@ on (the user, Nov 26: "correct the masking in its own environment").
 
     1. every object whole inside its own cube (3.1 found it); else the cube grows around it (one voxel of room)
     2. the expected place: the new thing (prompt judge's "new": boots) is found on the expected photos (2.2c, two sides
-       at a right angle) by Grounding DINO + SAM 2.1; every cube grows by exactly as far as the new thing reaches out
+       at a right angle) by SAM 3.1; every cube grows by exactly as far as the new thing reaches out
        of it in a photo, plus one voxel. Then once more, to see that nothing sticks out any more.
     3. measured (3.2's cube_check): as many cubes as objects counted (2.1), inside TRELLIS.2's space, not floating
     4. a second opinion: the vision AI (Qwen3-VL) looks at every cube's six faces (3.3): does the new thing fit?
@@ -117,10 +117,10 @@ def expected_place(model_path, folder, boxes, new_words, vertices, report=print)
     from PIL import Image, ImageDraw
     from scipy import ndimage
     from views12 import camera, photograph
-    from find_part import PartFinder, pick_device
+    from find_part import finder, pick_device
     photos = read_json(os.path.join(folder, "photos.json"))
     cell = np.ptp(vertices, 0).max() / cube_area.GRID
-    finder = PartFinder(pick_device(False))
+    finder = finder(pick_device(False))
     needs, shown = [], []
     try:
         for v in photos["views"]:

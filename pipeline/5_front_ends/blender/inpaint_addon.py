@@ -5,7 +5,7 @@ something new may grow (e.g. a statue on the ground). The boxes are drawn see-th
 selected one has an arrow on each side (drag it to move that side) and a dot on each corner (drag it
 to pull that corner anywhere, so a box can take any shape). "Find part in box" selects only one part
 inside the box (e.g. the helmet, by its name and/or a click on it) with a mask AI on this computer
-(pipeline/3_masking/3.4b_manual_correction/scripts/find_part.py, installed by install_mask.sh); Box = "Selected faces + empty space" then regenerates
+(pipeline/3_masking/3.4b_manual_correction/scripts/find_part.py: SAM 3.1 in the project's ComfyUI); Box = "Selected faces + empty space" then regenerates
 that part and the empty space in the box and keeps every other surface exactly. Every face has one of three colours or none:
 red goes completely, yellow may be changed by the AI, green is never touched; Q starts the brush that paints them (E yellow,
 R green, W erase, Shift + click the whole piece under the mouse, Ctrl + Z undo). Optionally a prompt (and a reference picture)
@@ -575,7 +575,7 @@ class INPAINT_GGT_box_sides(bpy.types.GizmoGroup):
 
 # ---------------------------------------------------------------- finding a part in the box (the mask AI)
 # Blender takes pictures of the space box from the directions that show it best, pipeline/3_masking/3.4b_manual_correction/scripts/find_part.py (in its
-# own environment, made by install_mask.sh) finds the part in each, and every face in the box is voted on
+# the project's environment, SAM 3.1 in its ComfyUI) finds the part in each, and every face in the box is voted on
 # by the pictures that see it.
 
 VIEW_COUNT = 16      # pictures per search ...
@@ -587,9 +587,10 @@ finder = {"process": None, "message": "", "model": None, "folder": None, "faces"
 
 
 def mask_ai():
-    """The mask AI's Python and script, in the project folder from the add-on preferences."""
+    """The part finder's Python (the project's own environment: SAM 3.1 runs in the project's ComfyUI) and script, in
+    the project folder from the add-on preferences."""
     project = os.path.expanduser(bpy.context.preferences.addons[__name__].preferences.project)
-    return (os.path.join(project, "conda", "envs", "mask-ai", "bin", "python"),
+    return (os.path.join(project, "conda", "envs", "inpainting-3d-modelling", "bin", "python"),
             project_script(project, "find_part.py"))
 
 
@@ -816,8 +817,8 @@ class INPAINT_OT_find_part(bpy.types.Operator):
         settings = context.scene.inpaint
         python, script = mask_ai()
         if not os.path.isfile(python):
-            self.report({"ERROR"}, "The mask AI isn't installed: run ./install_mask.sh in the project folder "
-                                   "(add-on preferences: Project folder)")
+            self.report({"ERROR"}, "The project's environment isn't there: set the project folder in the add-on "
+                                   "preferences (SAM 3.1 runs in the project's ComfyUI)")
             return {"CANCELLED"}
         model = target_model(context)
         boxes = [o for o in context.view_layer.objects if is_box(o) and o.visible_get()]
@@ -2183,7 +2184,7 @@ class InpaintPreferences(bpy.types.AddonPreferences):
         box.label(text="This PC: the project folder (server and mask AI)", icon="DESKTOP")
         box.prop(self, "project")
         installed = os.path.isfile(mask_ai()[0])
-        box.label(text="Mask AI installed" if installed else "Not installed yet: run ./install_mask.sh in the project folder",
+        box.label(text="Part finder ready (SAM 3.1)" if installed else "Project folder not set up: no project environment there",
                   icon="CHECKMARK" if installed else "ERROR")
         layout = layout.box()
         layout.label(text="Uni server: the Sciebo cloud", icon="WORLD")

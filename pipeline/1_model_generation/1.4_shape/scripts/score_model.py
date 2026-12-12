@@ -6,7 +6,7 @@ colours (no light: its base colour), and then
   colour      the median CIELAB distance between the two where both are (the colours; under ~10 hard to see)
   sharpness   the model's fine detail against the picture's (high frequencies of both, 1.0 = as sharp)
 and the mean over the pictures. --face face: also how alike that part is (on the first picture: found by
-Grounding DINO + SAM, the same box of the model's picture, compared by DINOv3; 1.0 = the same): the seed search
+SAM 3.1, the same box of the model's picture, compared by DINOv3; 1.0 = the same): the seed search
 picked Erik's cleanest bust, not his likest face (Nov 23).
 
     python pipeline/1_model_generation/1.4_shape/scripts/score_model.py model.glb [more.glb ...] --pictures front.png side.png ... \\
@@ -84,7 +84,7 @@ def dino_embed(image):
 
 
 def find_box(picture_path, word):
-    """The box around `word` in a picture (find_part.py: Grounding DINO + SAM 2.1, its own environment)."""
+    """The box around `word` in a picture (find_part.py: SAM 3.1)."""
     import json as js
     import shutil
     import subprocess
@@ -92,7 +92,7 @@ def find_box(picture_path, word):
     folder = tempfile.mkdtemp()
     shutil.copy(picture_path, os.path.join(folder, "view.png"))
     js.dump({"word": word, "views": [{"picture": "view.png", "clicks": []}]}, open(os.path.join(folder, "views.json"), "w"))
-    subprocess.run([os.path.join(PROJECT, "conda", "envs", "mask-ai", "bin", "python"),
+    subprocess.run([sys.executable,
                     _paths.script("find_part.py"), folder], capture_output=True)
     try:
         m = np.load(os.path.join(folder, "masks.npz"))["view"]

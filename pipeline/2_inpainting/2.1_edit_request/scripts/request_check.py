@@ -4,7 +4,7 @@
 
 Verdict "ok", "look" or "redo":
     no part / no change   one of the two is empty
-    not English           the part's words are found by Grounding DINO, which reads English
+    not English           the part's words are found by SAM 3.1, which reads English
     long part             the part is said in many words: a short name is found best ("boots", not a sentence)
     small picture         the part's picture is under 256 pixels: its design can hardly be copied
     no model              there is no model to edit (make one first, or upload one)
@@ -27,7 +27,7 @@ def check(request, folder=None):
     if not change:
         findings.append(("redo", "no change", "say what the part should become"))
     if part and not part.isascii():
-        findings.append(("look", "not English", "the part is found by its English name (Grounding DINO reads English)"))
+        findings.append(("look", "not English", "the part is found by its English name (SAM 3.1 reads English)"))
     if len(part.split()) > LONG:
         findings.append(("look", "long part", "a short name is found best: 'boots', 'the hat'"))
     if request.get("picture") and folder:

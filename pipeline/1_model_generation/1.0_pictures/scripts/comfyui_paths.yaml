@@ -7,3 +7,7 @@ inpainting_3d:
   text_encoders: text_encoders/
   vae: vae/
   loras: loras/
+# SAM 3.1 (3.4b's part finder, find_part.py): one model finds a part by name and cuts it out
+sam3:
+  base_path: ../../../3_masking/3.4b_manual_correction/model/sam31/
+  checkpoints: checkpoints/

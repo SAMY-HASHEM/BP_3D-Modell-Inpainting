@@ -85,12 +85,12 @@ def clean_alpha(alpha):
     return alpha
 
 
-MASK_PYTHON = os.path.join(PROJECT, "conda", "envs", "mask-ai", "bin", "python")
+MASK_PYTHON = sys.executable  # find_part.py (SAM 3.1 in ComfyUI) runs in the project's own environment
 FIND_PART = _paths.script("find_part.py")
 
 
 def find(image, word, boxes=None):
-    """Where `word` is in the picture (Grounding DINO + SAM 2.1, find_part.py in its own environment): a yes/no
+    """Where `word` is in the picture (SAM 3.1, find_part.py): a yes/no
     array, or None if it isn't found (or the finder isn't there)."""
     import json
     import subprocess

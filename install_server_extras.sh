@@ -13,7 +13,6 @@
 #   ollama    Ollama into ~/Applications/ollama, started, and qwen3.6:27b pulled (17 GB): the vision AI of the data
 #             sheet and the judges. It must be running when a job comes: the last line shows how to start it again
 #   unirig    the skeleton model in its own environment conda/envs/unirig (pipeline/1_model_generation/1.9_rig/scripts/rig.sh)
-#   mask      the mask AI (./install_mask.sh)
 #   comfyui   only the fix that lets an installed ComfyUI 0.45 start with the project's torch 2.6
 #             (pipeline/0_common/scripts/fix_comfy_kitchen.py); run it again after ComfyUI or comfy_kitchen were updated.
 #             The project's ComfyUI listens on 127.0.0.1:8198: others run theirs on 8188 and 8189 on the uni server
@@ -27,7 +26,7 @@
 # the server: if a step fails there, its message says which one.
 set -e
 PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WANTED=${*:-blender ollama unirig mask}
+WANTED=${*:-blender ollama unirig}
 APPS="$HOME/Applications"
 mkdir -p "$APPS"
 
@@ -76,9 +75,6 @@ unirig)
     (cd "$RIG" && PATH="$ENV/bin:$PATH" bash launch/inference/generate_skeleton.sh --input examples/giraffe.glb --output /tmp/unirig_test.fbx > /dev/null 2>&1) \
         && echo "UniRig works (a test skeleton was made)" || echo "UniRig is installed, but its test skeleton failed"
     ;;
-mask)
-    "$PROJECT/install_mask.sh"
-    ;;
-*)  echo "unknown part: $part (blender, ollama, unirig, mask)"; exit 1 ;;
+*)  echo "unknown part: $part (blender, ollama, unirig, comfyui)"; exit 1 ;;
 esac; done
 echo "Done. Ask again what the server has:  python3 pipeline/0_common/scripts/cloud.py check"

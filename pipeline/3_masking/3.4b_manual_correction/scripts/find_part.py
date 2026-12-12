@@ -2,11 +2,10 @@
 
 Used by the Blender add-on's "Find part" button: Blender takes pictures of the space box from several
 sides, this script finds the part in each picture, and Blender turns the masks into a 3D selection (each
-face is voted on by the pictures that see it). Runs in its own environment (./install_mask.sh), on the
-GPU if there is one (about 4 GB of VRAM), else on the CPU.
+face is voted on by the pictures that see it). Runs in the project's environment, on the
+GPU, with SAM 3.1 in this project's ComfyUI (model/sam31/, found through comfyui_paths.yaml).
 
     python pipeline/3_masking/3.4b_manual_correction/scripts/find_part.py <folder>          # a folder with views.json and the pictures it names
-    python pipeline/3_masking/3.4b_manual_correction/scripts/find_part.py --download        # only download the models (into pipeline/3_masking/3.4b_manual_correction/model/mask)
 
 views.json:  {"word": "helmet", "views": [{"picture": "view_00.png", "clicks": [[x, y], ...]}, ...]}
              or per view "boxes": [[x0, y0, x1, y1], ...] in pixels: SAM cuts what is in them, no word needed
@@ -16,11 +15,8 @@ Writes:      <folder>/masks.npz   one yes/no picture per view, named like its pi
                                   picture where nothing was found has none (it doesn't vote)
              <folder>/overview.jpg  all pictures with what was found in red
 
-How the part is found in one picture:
-  1. Grounding DINO reads the word and puts boxes around what matches it (only boxes it is sure about,
-     and not around nearly the whole picture: for "helmet" it also boxes the whole statue wearing it)
-  2. SAM 2.1 cuts out the exact outline in each box. Clicks keep only the boxes they lie in; the clicks
-     outside every box are cut out as one more thing (all of them together as one object).
+How the part is found in one picture: SAM 3.1 reads the word and cuts out every object that matches it (up to
+SAM3_MOST: two boots, two hands), in one step. Clicks are points on the part; given boxes are cut out one by one.
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -35,16 +31,6 @@ import torch
 from PIL import Image
 
 PROJECT_DIR = _paths.PROJECT
-MODELS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "model", "mask")  # this node's model/
-DINO = "IDEA-Research/grounding-dino-base"
-SAM = "facebook/sam2.1-hiera-large"
-BOX_THRESHOLD = 0.25   # how sure Grounding DINO must be that a box shows the word
-TEXT_THRESHOLD = 0.25  # ... and that the word (not another one in the sentence) is meant
-WHOLE_PICTURE = 0.8    # a box over more than this share of the picture means "the whole thing": ignored
-                       # (was 0.5: the bee robot's head fills 0.5 to 0.6 of a picture of its box, so its best box fell out)
-NEAR_BEST = 0.75       # only boxes about as sure as the best one count (others were a face plate, a hand, a lamp)
-
-
 def pick_device(cpu_only):
     if not cpu_only and torch.cuda.is_available():
         try:
@@ -55,64 +41,89 @@ def pick_device(cpu_only):
     return "cpu"
 
 
-class PartFinder:
-    def __init__(self, device):
-        from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor, Sam2Model, Sam2Processor
-        self.device = device
-        self.dino_processor = AutoProcessor.from_pretrained(DINO, cache_dir=MODELS_DIR)
-        self.dino = AutoModelForZeroShotObjectDetection.from_pretrained(DINO, cache_dir=MODELS_DIR).to(device).eval()
-        self.sam_processor = Sam2Processor.from_pretrained(SAM, cache_dir=MODELS_DIR)
-        self.sam = Sam2Model.from_pretrained(SAM, cache_dir=MODELS_DIR).to(device).eval()
 
-    @torch.no_grad()
-    def boxes(self, picture, word):
-        """Boxes (x0, y0, x1, y1 in pixels) around what matches the word, most certain first."""
-        inputs = self.dino_processor(images=picture, text=[[word]], return_tensors="pt").to(self.device)
-        result = self.dino_processor.post_process_grounded_object_detection(
-            self.dino(**inputs), inputs.input_ids, threshold=BOX_THRESHOLD, text_threshold=TEXT_THRESHOLD,
-            target_sizes=[picture.size[::-1]])[0]
-        boxes, scores = result["boxes"].cpu().numpy(), result["scores"].cpu().numpy()
-        share = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1]) / (picture.size[0] * picture.size[1])
-        keep = np.flatnonzero(share <= WHOLE_PICTURE)
-        keep = keep[np.argsort(-scores[keep])]
-        keep = keep[scores[keep] >= NEAR_BEST * scores[keep[:1]].max(initial=0)]
-        return boxes[keep], scores[keep]
+SAM3_CHECKPOINT = "sam3.1_multiplex_fp16.safetensors"  # model/sam31/checkpoints/ (comfyui_paths.yaml finds it)
+SAM3_MOST = 4        # objects one name may find at most (two boots, two gloves; a pair split later by centre_point)
+SAM3_THRESHOLD = 0.5
 
-    @torch.no_grad()
-    def cut_out(self, picture, boxes=None, clicks=None):
-        """The outline of what is in the boxes (or under the clicks), as one yes/no picture."""
-        if boxes is not None:
-            inputs = self.sam_processor(images=picture, input_boxes=[[list(map(float, b)) for b in boxes]],
-                                        return_tensors="pt")
-            outputs = self.sam(**inputs.to(self.device), multimask_output=False)
-        else:  # all clicks as spots on one object
-            inputs = self.sam_processor(images=picture, input_points=[[[list(map(float, c)) for c in clicks]]],
-                                        input_labels=[[[1] * len(clicks)]], return_tensors="pt")
-            # one click can mean a small piece or the whole thing: then take SAM's most confident of three
-            outputs = self.sam(**inputs.to(self.device), multimask_output=len(clicks) == 1)
-            best = outputs.iou_scores.argmax(-1, keepdim=True)
-            outputs.pred_masks = torch.take_along_dim(outputs.pred_masks, best[..., None, None], dim=2)
-        masks = self.sam_processor.post_process_masks(outputs.pred_masks.cpu(), inputs["original_sizes"].cpu())[0]
-        return masks.reshape(-1, *masks.shape[-2:]).any(0).numpy()
+
+class Sam3Finder:
+    """SAM 3.1 in this project's ComfyUI: one model finds a part by its name and cuts it out (Grounding DINO + SAM 2.1
+    did it in two steps until Nov 29; on the night's "right hand" they took the whole body). find() gives a yes/no
+    picture and a note, or None where the part is not seen."""
+
+    def __init__(self, device=None):
+        from picture_from_prompt import start_comfyui
+        self.started = start_comfyui(lambda *a: None)
+
+    def __del__(self):
+        try:
+            if self.started is not None and self.started.poll() is None:
+                self.started.terminate()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _run(self, picture, word=None, clicks=None):
+        from picture_from_prompt import comfy, upload
+        import io
+        import urllib.parse
+        from PIL import Image
+        name = upload(picture.convert("RGB"), "find_part.png")
+        text = " ".join(str(word or "object").replace(",", " ").split())  # a comma would split it into two prompts
+        w = {
+            "ckpt": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": SAM3_CHECKPOINT}},
+            "text": {"class_type": "CLIPTextEncode", "inputs": {"text": f"{text}:{SAM3_MOST}", "clip": ["ckpt", 1]}},
+            "image": {"class_type": "LoadImage", "inputs": {"image": name}},
+            "detect": {"class_type": "SAM3_Detect", "inputs": {"model": ["ckpt", 0], "image": ["image", 0], "conditioning": ["text", 0],
+                                                               "threshold": SAM3_THRESHOLD, "refine_iterations": 2, "individual_masks": False}},
+            "picture": {"class_type": "MaskToImage", "inputs": {"mask": ["detect", 0]}},
+            "save": {"class_type": "SaveImage", "inputs": {"images": ["picture", 0], "filename_prefix": "find_part/mask"}},
+        }
+        if clicks:
+            w["detect"]["inputs"]["positive_coords"] = json.dumps([{"x": int(x), "y": int(y)} for x, y in clicks])
+        job = comfy("/prompt", {"prompt": w, "client_id": "find_part"})
+        if job.get("node_errors"):
+            raise RuntimeError(f"ComfyUI: {job['node_errors']}")
+        import time
+        while True:
+            time.sleep(0.5)
+            history = comfy(f"/history/{job['prompt_id']}")
+            if job["prompt_id"] in history:
+                entry = history[job["prompt_id"]]
+                if entry.get("status", {}).get("status_str") == "error":
+                    raise RuntimeError(f"SAM 3.1 failed: {entry['status'].get('messages', '')}"[:400])
+                files = [i for out in entry["outputs"].values() for i in out.get("images", [])]
+                if files:
+                    break
+        f = files[0]
+        query = urllib.parse.urlencode({"filename": f["filename"], "subfolder": f["subfolder"], "type": f["type"]})
+        mask = np.asarray(Image.open(io.BytesIO(comfy(f"/view?{query}", timeout=60))).convert("L")) > 127
+        return mask if mask.shape == picture.size[::-1] else np.asarray(Image.fromarray(mask).resize(picture.size)) > 0
 
     def find(self, picture, word, clicks):
-        """The part in one picture: a yes/no picture, and a short note on how it was found."""
-        boxes = np.zeros((0, 4))
-        if word:
-            boxes, scores = self.boxes(picture, word)
+        mask = self._run(picture, word, clicks)
+        if not mask.any():
+            return None, "not found (this picture doesn't vote)"
+        return mask, f"SAM 3.1: {mask.mean():.1%} of the picture" + (f", {len(clicks)} click(s)" if clicks else "")
+
+    def cut_out(self, picture, boxes=None, clicks=None):
+        """What is under the clicks, or in each box (the box cut out with a margin, SAM 3.1 cuts what is in its
+        middle, the mask goes back to its place): one yes/no picture."""
         if clicks:
-            within = lambda b, x, y: b[0] <= x <= b[2] and b[1] <= y <= b[3]
-            inside = [b for b in boxes if any(within(b, x, y) for x, y in clicks)]
-            outside = [c for c in clicks if not any(within(b, *c) for b in inside)]
-            mask = np.zeros(picture.size[::-1], bool)
-            if inside:
-                mask |= self.cut_out(picture, boxes=inside)
-            if outside:
-                mask |= self.cut_out(picture, clicks=outside)
-            return mask, f"{len(inside)} box(es) with clicks, {len(outside)} click(s) outside them"
-        if len(boxes):
-            return self.cut_out(picture, boxes=boxes), f"{len(boxes)} box(es), best {scores[0]:.2f}"
-        return None, "not found (this picture doesn't vote)"
+            return self._run(picture, None, clicks)
+        mask = np.zeros(picture.size[::-1], bool)
+        for x0, y0, x1, y1 in boxes or []:
+            mx, my = 0.08 * (x1 - x0), 0.08 * (y1 - y0)
+            a = (max(0, int(x0 - mx)), max(0, int(y0 - my)), min(picture.width, int(x1 + mx)), min(picture.height, int(y1 + my)))
+            crop = picture.crop(a)
+            part = self._run(crop, None, [((x0 + x1) / 2 - a[0], (y0 + y1) / 2 - a[1])])
+            mask[a[1]:a[3], a[0]:a[2]] |= part
+        return mask
+
+
+def finder(device=None):
+    """The part finder (SAM 3.1)."""
+    return Sam3Finder(device)
 
 
 def load_picture(path):
@@ -142,19 +153,13 @@ def overview(pictures, masks, path, size=320):
 def main():
     parser = argparse.ArgumentParser(description="Find a part (e.g. 'helmet') in pictures of a model")
     parser.add_argument("folder", nargs="?", help="folder with views.json and the pictures")
-    parser.add_argument("--cpu", action="store_true", help="don't use the GPU")
-    parser.add_argument("--download", action="store_true", help="only download the models")
     args = parser.parse_args()
-    if not args.download and not args.folder:
-        parser.error("give the folder with views.json (or --download)")
+    if not args.folder:
+        parser.error("give the folder with views.json")
 
     start = time.time()
-    device = pick_device(args.cpu)
-    print(f"Loading the mask AI on the {'GPU' if device == 'cuda' else 'CPU'}...", flush=True)
-    finder = PartFinder(device)
-    if args.download:
-        print(f"Models ready in {MODELS_DIR}")
-        return
+    print("Loading SAM 3.1 (in this project's ComfyUI)...", flush=True)
+    part_finder = finder()
 
     with open(os.path.join(args.folder, "views.json")) as f:
         job = json.load(f)
@@ -163,9 +168,9 @@ def main():
     for i, view in enumerate(job["views"]):
         picture = load_picture(os.path.join(args.folder, view["picture"]))
         if view.get("boxes"):  # boxes given (e.g. by Qwen3-VL, which places things better than the word alone)
-            mask, note = finder.cut_out(picture, boxes=view["boxes"]), f"{len(view['boxes'])} given box(es)"
+            mask, note = part_finder.cut_out(picture, boxes=view["boxes"]), f"{len(view['boxes'])} given box(es)"
         else:
-            mask, note = finder.find(picture, word, view.get("clicks") or [])
+            mask, note = part_finder.find(picture, word, view.get("clicks") or [])
         pictures.append(picture)
         masks.append(mask if mask is not None else np.zeros(picture.size[::-1], bool))
         if mask is not None:
