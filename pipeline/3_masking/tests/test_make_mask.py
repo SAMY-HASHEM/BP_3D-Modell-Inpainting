@@ -24,6 +24,17 @@ class TopOfHead(unittest.TestCase):
         self.assertGreater(kept[:, 1].min(), 3 - make_mask.TOP * 2 - 0.01)
         self.assertEqual(len(np.load(os.path.join(folder, "part_piece.npy"))), len(kept))
 
+    def test_the_cube_starts_at_the_cut(self):  # its empty space in front of the face is out too
+        import json
+        folder = tempfile.mkdtemp()
+        np.save(os.path.join(folder, "part_points.npy"), np.random.default_rng(0).random((1000, 3)) * [1, 2, 1] + [0, 1, 0])
+        json.dump({"points": [{"box": {"centre": [0.5, 2, 0.5], "size": [1.2, 2.2, 1.2], "turn": [0, 0, 0]}}]},
+                  open(os.path.join(folder, "points.json"), "w"))
+        make_mask.top_of_head(folder, lambda *a: None)
+        box = json.load(open(os.path.join(folder, "points.json")))["points"][0]["box"]
+        self.assertAlmostEqual(box["centre"][1] + box["size"][1] / 2, 3.1, places=5)  # the top stays
+        self.assertGreater(box["centre"][1] - box["size"][1] / 2, 2.5)  # the bottom at the cut
+
 
 if __name__ == "__main__":
     unittest.main()
