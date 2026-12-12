@@ -693,6 +693,7 @@ def edit_go(name, edit):
     save(os.path.join(folder, "run.json"), {"until": None, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
 
 
+UI_UX = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "ui_ux")  # the one-window studio, at /studio/
 ACCOUNTS = False  # --accounts: only who logs in (the browser's own login box, accounts.py's names and passwords)
 LOGGED_IN = {}    # an Authorization header that was right -> its account name (kept only in the running page)
 
@@ -749,6 +750,20 @@ class Page(BaseHTTPRequestHandler):
         address = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(address.query)
         try:
+            if address.path == "/studio":  # the new one-window interface (ui_ux/): relative links need the slash
+                self.send_response(301)
+                self.send_header("Location", "studio/")
+                self.end_headers()
+                return
+            if address.path.startswith("/studio/"):
+                name = address.path[len("/studio/"):] or "index.html"
+                if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or name.startswith("."):
+                    return self.answer({"error": "not there"}, 404)
+                path = os.path.join(UI_UX, name)
+                if not os.path.isfile(path):
+                    return self.answer({"error": "not there"}, 404)
+                kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
+                return self.send(open(path, "rb").read(), kind, extra=[("Cache-Control", "no-cache")])
             if address.path == "/":
                 html = open(PAGE, "rb").read()
                 if VIEW_ONLY:  # the same page, its controls that change something hidden, and a banner saying so

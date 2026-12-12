@@ -1,0 +1,39 @@
+UI / UX: THE INPAINTING STUDIO
+==============================
+
+What it is
+----------
+The new user interface: the whole website as one window. The pipeline as nodes, as in ComfyUI, but it only ever
+flows one way, left to right (the sketch: design/main- panal.png, the data rows on the left, arrows into the total
+workflow on the right). Started Dec 1; first a skeleton with placeholders, to be worked out together.
+
+    1 Input    rows of data + prompt (a picture or a 3D model each); "Add data" for more
+    2 Edit     the board the artist works on, with a drawing tablet or a mouse:
+                 Pen        draws; a drawing tablet's pressure makes the line thicker
+                 Highlight  paints over an area
+                 Point      a numbered point on the part meant
+                 Box        an area box
+                 Critique   a numbered note pinned to a place, as an art critic would write it
+                 Undo / Clear, and the prompt below the board
+    3 Output   the result (3D model, pictures, the judges' verdict): a placeholder, Run is not connected yet
+
+The floor pans (drag the empty space) and zooms (the mouse wheel); a node is moved by its title, but never past the
+node before or after it, so the flow stays left to right. Fit shows everything.
+
+Where it runs
+-------------
+The Inpainting page serves it at /studio/ (behind the same login):  http://nc.hcigroup.de:8780/studio/
+Or open index.html straight in a browser.
+
+Files
+-----
+index.html   the window: the three nodes
+studio.css   the look: graphite, one soft sand accent (the logo's), big controls, nothing pure black or white
+studio.js    panning and zooming, the wires, the input rows, the drawing tools
+logo.png     from design/
+
+Not yet
+-------
+Nothing is sent to the pipeline: the marks (pen, highlight, points, boxes, critiques, in board coordinates 0..1)
+and the prompt are kept in the page. Next: connect Input to the projects, Edit to the edit request (2.1) and the
+mask (3.x), Output to the 3D view and the judges.

@@ -61,5 +61,36 @@ class Login(unittest.TestCase):
         self.assertEqual(self.get("tester", self.password)[0], 401)
 
 
+
+class Studio(unittest.TestCase):  # the one-window interface (ui_ux/) at /studio/
+    def setUp(self):
+        mock.patch.object(page, "ACCOUNTS", False).start()
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), page.Page)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        self.server.shutdown()
+        mock.patch.stopall()
+
+    def code(self, path):
+        try:
+            with urllib.request.urlopen(self.base + path, timeout=30) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, b""
+
+    def test_the_studio_is_served(self):
+        code, body = self.code("/studio/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"Inpainting Studio", body)
+        self.assertEqual(self.code("/studio")[0], 200)  # redirected to /studio/
+        self.assertEqual(self.code("/studio/studio.js")[0], 200)
+
+    def test_nothing_outside_its_folder(self):
+        for path in ("/studio/..%2Fscripts%2Faccounts.py", "/studio/../scripts/accounts.py", "/studio/.hidden"):
+            self.assertIn(self.code(path)[0], (400, 404))
+
+
 if __name__ == "__main__":
     unittest.main()
