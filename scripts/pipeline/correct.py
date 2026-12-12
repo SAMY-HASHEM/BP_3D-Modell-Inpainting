@@ -29,6 +29,9 @@ outputs/<name>/work/correct): 00_views ... 05_model, final.glb, summary.md.
     python scripts/pipeline/correct.py pictures/robot/bee-untitled-3.jpg --name robot_bee --sides "front, side, back"
     python scripts/pipeline/correct.py "pictures/robot hand" --name robot_hand_1 --base picked.glb --main in3_view1
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import _paths  # noqa: F401  (the scripts of the other folders)
 
 import argparse
@@ -446,7 +449,7 @@ def main():
         parser.error("the pictures and --name are needed")
     out = os.path.abspath(args.out or os.path.join(PROJECT, "outputs", args.name, "work", "correct"))
     start = time.time()
-    script = lambda path: os.path.join(SCRIPTS, *path.split("/"))
+    script = lambda path: _paths.script(path.split("/")[-1])
     ai = which_ai(args.ai)
     print(f"the judging AI: {ai or 'none (only measured)'}", flush=True)
     summary = [f"# {args.name}: the correction loop (threshold {args.threshold}, judging AI: {ai or 'none'})", ""]

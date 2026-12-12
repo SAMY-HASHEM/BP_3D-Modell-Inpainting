@@ -12,6 +12,9 @@ password's hash (PBKDF2-SHA256), never the password itself.
 A change is seen by a running page at once (the file is read at every login); removing an account also ends its
 logins. Who is logged in is only kept in the running page: after a restart everybody logs in again.
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import hashlib
 import hmac
@@ -22,7 +25,7 @@ import secrets
 import threading
 import time
 
-FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "accounts.json")
+FILE = os.path.join(_paths.PROJECT, "accounts.json")
 NAME = r"[a-z0-9_.-]{2,30}"  # an account's name; later also its folder
 ROUNDS = 300_000  # of PBKDF2: a guess costs about a fifth of a second
 KEPT = 7 * 24 * 3600  # seconds a login lasts

@@ -8,11 +8,14 @@ A node returns a job: {"folder", "steps": [(command, label, done_file)], "output
 done_file is already there is skipped: a node's folder is named after its settings and inputs (with their
 modification times), so the same settings are never computed twice, even after a restart.
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import hashlib
 import json
 import os
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+PROJECT = _paths.PROJECT
 SCRIPTS = os.path.join(PROJECT, "scripts")
 OUTPUTS = os.path.join(PROJECT, "outputs")  # outputs/<object>/: its models as versions, and work/ (what the programs need)
 PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
@@ -48,7 +51,7 @@ def node_folder(name, node, settings):
 
 
 def py(script, *args):
-    return ["python", os.path.join(SCRIPTS, *script.split("/")), *[str(a) for a in args]]
+    return ["python", _paths.script(script.split("/")[-1]), *[str(a) for a in args]]
 
 
 def preview(*args):
@@ -192,7 +195,7 @@ def hair(model, sorted_, count=35000, length=0.10, clump=0.35, head=None, blende
     folder = node_folder(model["name"], "06_hair", {"model": stamp(model["glb"]), "colour": colour, "share": round(share, 3),
                                                     "count": count, "length": length, "clump": clump, "focus": focus})
     out = os.path.join(folder, "hair")
-    command = [blender, "-b", "--python", os.path.join(SCRIPTS, "pipeline", "hair_strands.py"), "--", model["glb"], out,
+    command = [blender, "-b", "--python", _paths.script("hair_strands.py"), "--", model["glb"], out,
                "--hair-colour", colour, "--hair-share", f"{share:.3f}", "--count", str(count), "--length", str(length),
                "--clump", str(clump), "--glb"]
     if focus:

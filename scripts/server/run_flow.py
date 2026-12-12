@@ -11,6 +11,9 @@ The job's folder has flow.json and files/ (the flow's input files, at their path
 
     python scripts/server/run_flow.py outputs/cloud_jobs/<job> --live <job>
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import _paths  # noqa: F401  (the scripts of the other folders)
 
 import argparse
@@ -27,7 +30,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 EVERY = 4  # seconds between two states sent to the cloud: the web page follows a run live with them. Each round is one
            # small upload (and one look for Stop); a picture only when it is new. Sciebo takes that without refusing.
 
@@ -70,7 +73,7 @@ def main():
     path = os.path.join(args.folder, name + ".json")
     json.dump(flow, open(path, "w"), indent=1)
 
-    process = subprocess.Popen([sys.executable, "-u", os.path.join(PROJECT, "scripts", "pipeline", "flow.py"), path], cwd=PROJECT,
+    process = subprocess.Popen([sys.executable, "-u", _paths.script("flow.py"), path], cwd=PROJECT,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
     last = [""]
 

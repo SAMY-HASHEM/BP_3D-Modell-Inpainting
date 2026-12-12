@@ -7,6 +7,9 @@ Usage (TRELLIS.2 environment, Pillow):
     python scripts/pipeline/preview.py combine <folder> <base.glb> <combined.glb> [labels...]
     python scripts/pipeline/preview.py compare <out.jpg> [--clay] <a.glb> <b.glb> ...
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import json
 import os
 import subprocess
@@ -25,7 +28,7 @@ def render(model, out, focus=None, size=384, clay=False):
     names = ["front", "left", "right", "back"] if focus is not None else ["0", "1", "2", "3"]
     paths = [f"{out}_{n}.png" for n in names]
     if not all(os.path.exists(p) for p in paths):
-        subprocess.call([BLENDER, "-b", "--python", os.path.join(SCRIPTS, "tools", "render_preview.py"), "--",
+        subprocess.call([BLENDER, "-b", "--python", _paths.script("render_preview.py"), "--",
                          os.path.abspath(model), os.path.abspath(out), "--size", str(size), *extra],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return [p for p in paths if os.path.exists(p)]

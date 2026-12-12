@@ -11,6 +11,9 @@
 usage: python slicer_assemble.py <folder> torso:1054 legs:1368 boots
        (each region with the A-pose pixel row where the next region takes over; the last has none)
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import json
 import os
 import sys
@@ -97,7 +100,7 @@ def speckles(model, size=500):
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     out = tempfile.mkdtemp() + "/s.jpg"
     subprocess.run([os.path.join(root, "blender", "blender"), "-b", "--python",
-                    os.path.join(root, "scripts", "generation", "clay_views.py"), "--", out, model],
+                    _paths.script("clay_views.py"), "--", out, model],
                    env={**os.environ, "CLAY_SIZE": str(size)}, capture_output=True, check=True)
     share = []
     for view in ("front", "back"):

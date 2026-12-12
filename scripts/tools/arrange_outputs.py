@@ -14,6 +14,9 @@ The models in work/ are put next to it as versions by hard links (the same file 
     python scripts/tools/arrange_outputs.py            # shows what it would do
     python scripts/tools/arrange_outputs.py --do       # does it (run again any time: what is there is left alone)
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import glob
 import json
@@ -22,7 +25,7 @@ import re
 import shutil
 import time
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PROJECT = _paths.PROJECT
 OUT = os.path.join(PROJECT, "outputs")
 MODELS = OUT
 DATE = r"_?20\d{6}-\d{6}"

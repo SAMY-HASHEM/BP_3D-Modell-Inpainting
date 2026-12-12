@@ -20,6 +20,9 @@ Usage (TRELLIS.2 environment):
     python scripts/pipeline/auto_pipeline.py "pictures/robot fly" --name robot_fly
     python scripts/pipeline/auto_pipeline.py pictures/monster --name monster --rounds 3 --threshold 85 --zip
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import argparse
 import json
 import os
@@ -69,7 +72,7 @@ def live(args, path, label):
 
 
 def script(path):
-    return os.path.join(SCRIPTS, *path.split("/"))
+    return _paths.script(path.split("/")[-1])
 
 
 def main():

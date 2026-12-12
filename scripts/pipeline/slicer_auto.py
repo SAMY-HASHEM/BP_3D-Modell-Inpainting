@@ -17,6 +17,9 @@ pictures and models go into the project's chat on the page as it goes.
 character.json: {"pictures": [front, back, three-quarter...], "objects": [{"name", "thing", "sections",
 "free" or "keep": true, "room"}...]} (sections: slicer_steps.SEGMENTS names, "thighs<0.2" for the first fifth).
 """
+import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
+_sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
+import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 import json
 import os
 import re
@@ -78,9 +81,9 @@ def say(name, text, pictures=(), views=None):
 def renders(models, labels, out, colours=True):
     """Front, side and back of each model in a row (Blender), as one picture."""
     env = {**os.environ, "CLAY_SIZE": "420", **({"CLAY_COLOURS": "1"} if colours else {})}
-    subprocess.run([BLENDER, "-b", "--python", os.path.join(PROJECT, "scripts/generation/clay_views.py"), "--", out,
+    subprocess.run([BLENDER, "-b", "--python", _paths.script("clay_views.py"), "--", out,
                     *models], env=env, capture_output=True)
-    subprocess.run([PY, os.path.join(PROJECT, "scripts/generation/clay_views.py"), out, *labels], env=env,
+    subprocess.run([PY, _paths.script("clay_views.py"), out, *labels], env=env,
                    capture_output=True)
     return Image.open(out).convert("RGB")
 
@@ -128,7 +131,7 @@ def inject(name, current, obj, k, reference, seed):
     except Exception as e:
         print("   (mask upload:", e, ")", flush=True)
     out = os.path.join(folder, f"model_seed{seed}.glb")
-    cmd = [PY, os.path.join(PROJECT, "scripts/inpainting/inpaint.py"), current, os.path.join(folder, "after.png"),
+    cmd = [PY, _paths.script("inpaint.py"), current, os.path.join(folder, "after.png"),
            "--points", os.path.join(folder, "mask_points.npy"), "--grow", "0", "--method", "inversion",
            "--source", os.path.join(folder, "before.png"), "--soft", "2", "--seed", str(seed), "--out", out]
     if obj.get("keep"):
