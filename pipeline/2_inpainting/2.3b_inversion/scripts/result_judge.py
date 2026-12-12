@@ -73,7 +73,9 @@ def judge(folder, model, finder=None):
     if new is None:  # not found on the expected photo: where it differs from the photo before, inside the mask
         b = np.asarray(before.convert("RGB"), int)
         new = (np.abs(a - b).sum(-1) > 60) & area
-    m = measure_side(before, made, new, wish, area)
+    # where the expected photo has the figure: the model as it was (the photo keeps it) and all that is not background
+    figure = (np.asarray(before)[..., 3] > 128) | (np.abs(a - BACKGROUND).sum(-1) > 24)
+    m = measure_side(before, made, new, wish, area, wish_on=figure, reach=max(3, size // 100))
     like = m.get("like", m["part"])
     verdict = "pass" if m["kept"] >= KEEP_MIN and like >= LIKE_MIN else "redo"
     return {"verdict": verdict, "kept": m["kept"], "part": m["part"], "like": like, "like_shape": m.get("like_shape"),
