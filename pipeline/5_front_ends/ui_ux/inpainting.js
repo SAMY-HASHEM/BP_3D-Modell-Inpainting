@@ -106,7 +106,8 @@ function frontDepth(object, lo, hi) {  // how far forward (+z: glTF faces +z) th
 function boxOf(object) {  // the box of what is drawn: a model with its own skeleton measured through its bones (the
   // quick box of a skinned mesh is its unskinned bind pose: Cyberpunk Robot came out far too big or small, Nov 29)
   let skinned = false;
-  object.updateMatrixWorld(true);
+  object.updateWorldMatrix(true, true);  // with its parents: the group of parts moves when they are laid out side by side,
+  // and its stale place put the view about one model to the side (Dec 12)
   object.traverse(m => { if (m.isSkinnedMesh) { skinned = true; m.skeleton.update(); } });
   return new THREE.Box3().setFromObject(object, skinned);
 }
@@ -160,7 +161,7 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     setTimeout(poseTab, 0);
     parts.add(g.scene);
     if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; layoutIs(); }
-    arrange(); legend(); if (!have && loaded[part.id].on) fit();
+    arrange(); legend(); if (loaded[part.id].on && (!have || SIMPLE)) { fit(); setTimeout(fit, 250); }  // again once placed and laid out
     let faces = 0;
     for (const id in loaded) loaded[id].object.traverse(m => { if (m.isMesh && m.geometry) faces += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
     renderer.setPixelRatio(faces > 400000 ? 1 : Math.min(devicePixelRatio, 2)); resize(); wake(1000);
@@ -830,7 +831,7 @@ function rayAt(e) {
 }
 // a drag on a handle goes before the camera and the move tool (captured on the way down to the canvas)
 view.addEventListener("pointerdown", e => {
-  if (!EDIT.handles || !EDIT.handles.visible || e.button !== 0) return;
+  if (!EDIT.handles || !EDIT.handles.visible || e.button !== 0 || e.target.closest?.("#toolwin, .vcard")) return;
   const hit = rayAt(e).intersectObjects(EDIT.handles.children, false)[0]; if (!hit) return;
   e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
   const c = EDIT.cubes[EDIT.active], start = cornersOf(c); c.rig.updateMatrixWorld(true);
@@ -905,7 +906,7 @@ function hostMeshes() { const out = []; EDIT.host.object.traverse(m => { if (m.i
 function ballAt(e) { const hit = rayAt(e).intersectObjects(EDIT.cubes.map(c => c.ball), false)[0];
   return hit ? EDIT.cubes.findIndex(c => c.ball === hit.object) : -1; }
 view.addEventListener("pointerdown", e => {
-  if (PHASE.now !== "point" || !EDIT.host || e.button !== 0 || EDIT.adding) return;
+  if (PHASE.now !== "point" || !EDIT.host || e.button !== 0 || EDIT.adding || e.target.closest?.("#toolwin, .vcard")) return;
   const i = ballAt(e); if (i < 0) return;
   e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
   activate(i);
@@ -1115,6 +1116,7 @@ function paintAt(hit) {  // one dab of the stroke where the pointer is (and betw
   PAINT.last = p; wake();
 }
 view.addEventListener("pointerdown", e => {
+  if (e.target.closest?.("#toolwin, .vcard, #walkhint")) return;  // a press on a window, not on the model
   if (PHASE.now !== "paint" || !EDIT.host || e.button !== 0 || e.altKey || $("#paintbar").hidden || !paintPrep()) return;
   const hit = rayAt(e).intersectObjects(PAINT.meshes, false)[0]; if (!hit) return;  // off the model: the view turns
   e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
@@ -1150,6 +1152,48 @@ document.addEventListener("pointerover", e => { overNode = e.target.closest?.(".
 // model of the next draft, and the history starts a draft from any earlier step.
 let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null, spShown = "", spWant = null, spAsked = null;
 $("#view").append($("#paintbar"));  // the brushes live in the 3D view, beside the model: never folded away with a card
+// ---- the tools in one window of their own on the 3D view (Samy, Dec 12): the brushes, the view's buttons and how to
+// use them; dragged by its title anywhere on the view, folded with its button or T, its place and fold remembered
+const toolwin = h("section", { id: "toolwin", "aria-label": "Tools" },
+  h("header", { class: "tw-head", title: "Drag to move the tools" },
+    h("b", {}, "Tools"),
+    h("button", { type: "button", id: "twfold", class: "tw-fold", "data-key": "T", "aria-label": "Fold or open the tools (T)", title: "Fold or open the tools (T)" }, "–")),
+  h("div", { class: "tw-body" }));
+$("#view").append(toolwin);
+toolwin.querySelector(".tw-body").append($("#paintbar"), document.querySelector("#view .vtop"),
+  h("details", { class: "usage" }, h("summary", {}, "How to use"),
+    h("p", {}, h("b", {}, "Paint"), " on the model: ", h("kbd", {}, "R"), " red, what goes · ", h("kbd", {}, "Y"), " yellow, may change around it · ",
+      h("kbd", {}, "G"), " green, must stay · ", h("kbd", {}, "E"), " eraser · ", h("kbd", {}, "["), h("kbd", {}, "]"), " brush size · ", h("kbd", {}, "U"), " undo."),
+    h("p", {}, h("b", {}, "Look"), ": drag beside the model (or Alt + drag) to turn · wheel zooms to the mouse · double click a spot to turn around it · ",
+      h("kbd", {}, "."), " fit · ", h("kbd", {}, "F"), " full screen."),
+    h("p", {}, h("b", {}, "Walk"), ": ", h("kbd", {}, "V"), ", then W A S D, Q / E down and up, Shift faster; the arrows always walk."),
+    h("p", {}, h("kbd", {}, "?"), " lists every key · ", h("kbd", {}, "T"), " folds this window · drag its title to move it.")));
+function toolwinPlace(x, y) {  // inside the view, whatever its size
+  const v = view.getBoundingClientRect(), w = toolwin.offsetWidth, ht = toolwin.querySelector(".tw-head").offsetHeight;
+  x = Math.max(4, Math.min(x, v.width - w - 4)); y = Math.max(4, Math.min(y, v.height - ht - 4));
+  toolwin.style.left = x + "px"; toolwin.style.top = y + "px"; return [x, y];
+}
+{
+  let saved = null; try { saved = JSON.parse(store.get("studio.toolwin") || "null"); } catch {}
+  if (saved?.folded) toolwin.classList.add("folded");
+  $("#twfold").textContent = toolwin.classList.contains("folded") ? "+" : "–";
+  requestAnimationFrame(() => toolwinPlace(saved?.x ?? 10, saved?.y ?? 10));
+  new ResizeObserver(() => toolwinPlace(parseFloat(toolwin.style.left) || 10, parseFloat(toolwin.style.top) || 10)).observe(view);
+  const keep = () => store.set("studio.toolwin", JSON.stringify({ x: parseFloat(toolwin.style.left), y: parseFloat(toolwin.style.top),
+                                                                     folded: toolwin.classList.contains("folded") }));
+  $("#twfold").onclick = () => { const f = toolwin.classList.toggle("folded"); $("#twfold").textContent = f ? "+" : "–"; keep(); };
+  let grab = null;
+  toolwin.querySelector(".tw-head").addEventListener("pointerdown", e => {
+    if (e.target.closest("button")) return;
+    grab = [e.clientX - toolwin.offsetLeft, e.clientY - toolwin.offsetTop]; e.currentTarget.setPointerCapture(e.pointerId);
+    toolwin.classList.add("moving"); e.preventDefault();
+  });
+  toolwin.querySelector(".tw-head").addEventListener("pointermove", e => { if (grab) toolwinPlace(e.clientX - grab[0], e.clientY - grab[1]); });
+  for (const ev of ["pointerup", "pointercancel"]) toolwin.querySelector(".tw-head").addEventListener(ev, () => {
+    if (grab) { grab = null; toolwin.classList.remove("moving"); keep(); } });
+  // a press on the window is never a brush stroke, a look around or a click on the model under it
+  for (const ev of ["pointerdown", "dblclick", "wheel"]) toolwin.addEventListener(ev, e => e.stopPropagation());
+}
 function setSimple(on) {
   SIMPLE = on; store.set("studio.simple", on ? "1" : "0");
   document.body.classList.toggle("simple", on);
@@ -1318,7 +1362,7 @@ function drawSimple(st) {
     if (spShown !== key) {
       spShown = key; spWant = want; sideBySide = true; chosenLayout = true;
       for (const id in loaded) loaded[id].on = want.includes(id);
-      layoutIs(); arrange(); legend(); fit(); wake();
+      layoutIs(); arrange(); legend(); fit(); setTimeout(() => { fit(); wake(); }, 250); wake();
     }
   }
   // the history: the model, then every made step; click one to edit on from it
@@ -1339,7 +1383,7 @@ const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmo
                r: "[data-boxmode=rotate], #pt-red", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
                y: "#pt-yellow", u: "#ptundo", b: "#ptswitch", ",": "#epgear",
                n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
-               f: "#viewfull", "?": "#keyshelp", m: "#sp-make", v: "#walk" };
+               f: "#viewfull", "?": "#keyshelp", m: "#sp-make", v: "#walk", t: "#twfold" };
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   const home = view.closest(".node");
@@ -1844,3 +1888,4 @@ async function start(again) {
 }
 resize(); start();
 setSimple(SIMPLE);  // the simple panel or the nodes, as last time (the simple panel the first time)
+window.__studio = { fit, parts, camera, controls, loaded };  // for the browser tests: the 3D view's state

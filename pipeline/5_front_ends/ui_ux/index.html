@@ -13,6 +13,7 @@
      base: the server's addresses (api/, files/, source/, structure) are relative to its root; this page is at studio/ -->
 <base href="../">
 <link rel="stylesheet" href="studio/studio.css">
+<link rel="icon" href="studio/logo.svg" type="image/svg+xml">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -28,7 +29,7 @@
       <button role="menuitem" id="resetlayout" title="Every node back to its place, 3 grid cells apart">Reset the layout</button>
     </div>
   </div>
-  <div id="brand"><img src="studio/logo.png" alt=""><span>Inpainting Studio</span></div>
+  <div id="brand"><img src="studio/logo.svg" alt="SH"><span>Inpainting Studio</span></div>
   <div id="project-bar">
     <select id="project" aria-label="Project"></select>
     <button id="new" title="Start a new project: with a 3D model or with a picture">+ New</button>

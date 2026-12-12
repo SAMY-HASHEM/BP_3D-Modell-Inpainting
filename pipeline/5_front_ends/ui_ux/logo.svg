@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="SH">
+  <!-- S and H inside each other (Samy's sketch, Dec 12): the H's legs on the S's left and right, its crossbar the S's
+       middle stroke; the legs pass under the S, the crossbar over it, so the two letters are woven together -->
+  <path d="M11 6v28M29 6v28" fill="none" stroke="#e0452b" stroke-width="3" stroke-linecap="round"/>
+  <path d="M30.5 9.5H17C11.6 9.5 9 12 9 15c0 3.2 2.5 5 7 5h8c4.5 0 7 1.9 7 5.1 0 3.2-2.6 5.4-8 5.4H9.5"
+        fill="none" stroke="#ece8de" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11 20h18" fill="none" stroke="#e0452b" stroke-width="3" stroke-linecap="round"/>
+</svg>

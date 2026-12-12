@@ -487,3 +487,62 @@ body.simple #epcard, body.simple #epsettings, body.simple #epnone { display: non
 #newdlg #modelform label.check { flex-direction: row; align-items: flex-start; gap: 8px; }
 #newclose { position: absolute; top: 10px; right: 10px; }
 #newpics.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* ---- compact, as claude.ai (Samy, Dec 12): 14px text, 32px controls, thin quiet borders, tighter spacing.
+   Placed last so it overrides the bigger sizes above without rewriting each rule. */
+:root { --line: #42474e; --radius: 10px; --bar: 48px; }
+html, body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button, select { border-radius: 8px; padding: 5px 12px; min-height: 32px; }
+input[type=text], input:not([type]), textarea, select { border-radius: 8px; padding: 6px 10px; min-height: 32px; }
+input[type=range] { height: 20px; }
+.muted { font-size: 12.5px; }
+.row { gap: 8px; margin-bottom: 8px; }
+#bar { height: var(--bar); gap: 10px; padding: 0 10px; }
+.icon { width: 34px; }
+#menu { font-size: 16px; }
+#menu-list { top: 40px; }
+#brand { gap: 8px; font-size: 14px; }
+#brand img { height: 26px; width: 26px; border-radius: 0; object-fit: contain; }
+#stage { inset: var(--bar) 0 0 0; }
+.ic { width: 32px; height: 32px; border-radius: 7px; }
+.ic svg { width: 17px; height: 17px; }
+.ic kbd { font-size: 8px; right: 1px; bottom: 0; }
+.tab { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+#simple { top: var(--bar); padding: 10px 12px 16px; gap: 10px; grid-template-columns: minmax(0, 1fr) 330px; }
+#slot-simple #view { height: calc(100vh - var(--bar) - 50px); min-height: 400px; }
+#sp-change, #sp-history { padding: 10px; border-radius: var(--radius); }
+#sp-change { gap: 8px; }
+#sp-make { font-size: 14px; padding: 6px 14px; }
+#sp-model .sp-head { margin: 0 0 6px; }
+#sp-hist button { padding: 5px 8px; }
+#walkhint { font-size: 12px; padding: 5px 12px; }
+.node h2 { font-size: 15px; min-height: 44px; }
+.node.full { top: calc(var(--bar) + 8px) !important; }
+
+/* ---- the Tools window on the 3D view (Dec 12): dragged by its title, folded with T */
+#toolwin { position: absolute; left: 10px; top: 10px; z-index: 7; width: 200px; max-height: calc(100% - 20px);
+  display: flex; flex-direction: column; background: rgba(24, 26, 30, .94); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); font-size: 13px; }
+#toolwin.moving { opacity: .85; }
+.tw-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 4px 3px 10px;
+  cursor: grab; user-select: none; touch-action: none; border-bottom: 1px solid var(--line); }
+#toolwin.moving .tw-head { cursor: grabbing; }
+#toolwin.folded .tw-head { border-bottom: 0; }
+.tw-fold { min-height: 24px; width: 26px; padding: 0; line-height: 1; }
+.tw-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; }
+#toolwin.folded .tw-body { display: none; }
+#toolwin .vtop { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
+#toolwin #paintbar { position: static; width: auto; padding: 0 0 8px; background: none; border: 0; border-bottom: 1px solid var(--line);
+  border-radius: 0; display: flex; flex-direction: column; gap: 5px; }
+#toolwin #paintbar .eprow { display: flex; flex-direction: column; gap: 5px; margin: 0; }
+#toolwin #paintbar button { min-height: 28px; padding: 3px 8px; width: 100%; justify-content: flex-start; white-space: nowrap; }
+#toolwin #paintbar .size { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+
+/* the usage of each window and node, folded under "How to use" (Dec 12: what each tool does, without remembering it) */
+details.usage { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 6px; }
+details.usage summary { cursor: pointer; color: var(--text); font-weight: 600; list-style: none; }
+details.usage summary::before { content: "? "; color: var(--accent); }
+details.usage p { margin: 6px 0 0; line-height: 1.5; }
+details.usage kbd, .usage kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px;
+  font: 600 11px/16px system-ui, sans-serif; color: var(--text); text-align: center; }
+#toolwin details.usage { border-top: 0; padding-top: 0; }
