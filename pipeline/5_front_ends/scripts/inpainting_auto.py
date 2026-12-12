@@ -99,7 +99,7 @@ def base_3d(name):
     made = plan["made"]
     pic = lambda k: os.path.join(PROJECT, plan["sources"][made[k]])
     out = os.path.join(folder, "base_3d")
-    subprocess.run([PY, os.path.join(HERE, "make_model.py"), "--pictures", pic(2), pic(5), pic(3), "--out", out,
+    subprocess.run([PY, _paths.script("make_model.py"), "--pictures", pic(2), pic(5), pic(3), "--out", out,
                     "--no-mvadapter", "--rig"], check=True, capture_output=True)
     return os.path.join(out, "shape.glb")
 
