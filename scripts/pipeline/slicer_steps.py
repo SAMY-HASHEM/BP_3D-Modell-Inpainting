@@ -661,8 +661,9 @@ def section_mask(name, model_path, sections, room=2, grid=64, smooth=1.0):
     g = ndimage.gaussian_filter(g.astype(float), smooth) > 0.5  # smooth: no steps, no frayed edges
     g = ndimage.binary_fill_holes(g)
     lab, k = ndimage.label(g)
-    if k > 1:
-        g = lab == 1 + np.argmax(ndimage.sum(g, lab, range(1, k + 1)))
+    if k > 1:  # loose specks go; real pieces stay (two boots are two pieces: keeping only the largest lost one)
+        sizes = ndimage.sum(g, lab, range(1, k + 1))
+        g = np.isin(lab, 1 + np.nonzero(sizes >= 0.2 * sizes.max())[0])
     keep = g.reshape(-1)
     return model[keep], idx[keep]
 
