@@ -125,6 +125,14 @@ def main():
     if not os.path.exists(os.path.join(folder, "base_3d", "rig.npz")):
         say(name, "Step 3: the base body in 3D (TRELLIS.2 from front, side and back) and its skeleton…")
         current = base_3d(name)
+        part = os.path.join(folder, "parts", "01_base_body")  # into the page's 3D view right away (the user: "where is the model")
+        os.makedirs(part, exist_ok=True)
+        shutil.copy(os.path.join(folder, "base_3d", "rig_rigged.glb"), os.path.join(part, "model.glb"))
+        raw = json.load(open(page.plan_path(name)))
+        if not any(p["id"] == "01_base_body" for p in raw["parts"]):
+            raw["parts"].insert(0, {"id": "01_base_body", "name": "Base body (rigged)", "kind": "base",
+                                    "what": "the bare base body with its skeleton", "prompt": ""})
+            page.save(page.plan_path(name), raw)
         say(name, "Step 3 done: the base body in 3D with its skeleton.",
             [renders([current], ["base body"], os.path.join(folder, "base_check.jpg"), colours=False),
              Image.open(os.path.join(folder, "base_3d", "rig.jpg")).convert("RGB")])
