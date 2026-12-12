@@ -82,6 +82,40 @@ def bottom_of_new(folder, model, words, report=print):
         return None
 
 
+DOWN_MAX = 0.35  # how far below the part a thing hanging from it may reach, as a share of the model's height
+
+
+def down_to(folder, bottom, report=print):
+    """For something hung on the neck (a necktie, a necklace): the cube reaches down to where it ends on the expected
+    photo (the mushroom's necktie came out as a collar only: its cube held the neck and not the chest, Dec 1). Only
+    ever grown, at most DOWN_MAX of the model's height below the cube."""
+    if bottom is None:
+        return
+    points_path = os.path.join(folder, "points.json")
+    result = read_json(points_path) if os.path.isfile(points_path) else None
+    request = read_json(os.path.join(folder, "request.json")) if os.path.isfile(os.path.join(folder, "request.json")) else {}
+    try:
+        import cube_area
+        vertices = cube_area.load(request["model"])[0]
+        height = float(np.ptp(vertices[:, 1]))
+    except Exception:  # noqa: BLE001
+        height = None
+    grown = 0
+    for one in (result or {}).get("points", []):
+        box = one.get("box")
+        if not box or any(box.get("turn", [0, 0, 0])):
+            continue
+        low, top = box["centre"][1] - box["size"][1] / 2, box["centre"][1] + box["size"][1] / 2
+        new_low = max(bottom, low - DOWN_MAX * height) if height else bottom
+        if new_low < low:
+            box["centre"][1], box["size"][1] = (new_low + top) / 2, top - new_low
+            box["corners"] = None
+            grown += 1
+    if grown:
+        write_json(points_path, result)
+        report(f"3.1 a thing hung on the neck: the cube reaches down to {bottom:.2f}, where it ends on the expected photo")
+
+
 def top_of_head(folder, report=print, bottom=None):
     """For something put on the head: the part's points cut to the head's top TOP, so the face is not in the mask (on
     Furia the head is the whole upper block: the bowler hat smeared its eyes and mouth, Nov 29). The top of the head
@@ -214,6 +248,8 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
             share = top_of_head(folder, report, bottom_of_new(folder, model, judged.get("new") or request["change"], report))
             if share is not None and share <= ROOM_UP_TO:  # free space above the head for the hat; not with most of
                 centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # the head masked: then it was emptied (Nov 26, 30)
+        if judged.get("kind") == "add" and centre_point.region_of(itself(judged.get("find") or request["part"])) == "neck":
+            down_to(folder, bottom_of_new(folder, model, judged.get("new") or request["change"], report), report)
         if judged.get("kind") == "add" and BACK_WORDS & set(re.findall(r"[a-z]+", itself(judged.get("find") or request["part"]).lower())):
             back_half(folder, report, neck_height(project) if project else None)
         if settings:
