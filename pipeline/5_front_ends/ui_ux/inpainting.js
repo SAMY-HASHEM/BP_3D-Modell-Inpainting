@@ -61,11 +61,20 @@ new ResizeObserver(resize).observe(view);
 // nothing moved made the page lag, Dec 1): while it is turned, zoomed or a cube is moved, and for a moment after
 // (the camera glides to a stop); otherwise twice a second, for what changes by itself (a model arriving, a layer shown)
 let busyUntil = 0, lastDraw = 0;
+const SPIN = { on: false, last: 0, perTurn: 20 };  // R: a turn around the model every 20 s (by the clock, not per frame)
+function spinStep(now) {
+  if (!SPIN.on) return;
+  const dt = Math.min(0.1, (now - SPIN.last) / 1000); SPIN.last = now;
+  const off = camera.position.clone().sub(controls.target);
+  off.applyAxisAngle(new THREE.Vector3(0, 1, 0), (2 * Math.PI / SPIN.perTurn) * dt);
+  camera.position.copy(controls.target).add(off); camera.lookAt(controls.target); wake(200);
+}
 const wake = (ms = 600) => { busyUntil = Math.max(busyUntil, performance.now() + ms); };
 controls.addEventListener("change", () => wake());
 for (const ev of ["pointerdown", "pointermove", "wheel", "keydown"]) view.addEventListener(ev, () => wake(), { passive: true });
 renderer.setAnimationLoop(now => {
   if (typeof walkStep === "function") walkStep(now);
+  spinStep(now);
   const moving = controls.update();
   if (!moving && now > busyUntil && now - lastDraw < 500 && !bonesOn) return;
   if (bonesOn) followBones();
@@ -1178,6 +1187,7 @@ toolwin.querySelector(".tw-body").append($("#paintbar"), document.querySelector(
     h("p", {}, h("b", {}, "Look"), ": drag beside the model (or Alt + drag) to turn · wheel zooms to the mouse · double click a spot to turn around it · ",
       h("kbd", {}, "."), " fit · ", h("kbd", {}, "F"), " full screen."),
     h("p", {}, h("b", {}, "Walk"), ": ", h("kbd", {}, "V"), ", then W A S D, Q / E down and up, Shift faster; the arrows always walk."),
+    h("p", {}, h("b", {}, "Turn"), ": ", h("kbd", {}, "R"), " turns the model slowly around (", h("kbd", {}, "Shift"), "+", h("kbd", {}, "R"), " while painting); R, Esc or a click stops it."),
     h("p", {}, h("b", {}, "Light"), ": the view shows light copies, so it stays smooth; ", h("kbd", {}, "D"), " full detail (slower)."),
     h("p", {}, h("kbd", {}, "?"), " lists every key · ", h("kbd", {}, "T"), " folds this window · drag its title to move it.")));
 function toolwinPlace(x, y) {  // inside the view, whatever its size
@@ -1395,7 +1405,7 @@ const usable = b => b && !b.disabled && !b.closest("[hidden]");
 const press = sel => { const all = typeof sel === "string" ? document.querySelectorAll(sel) : [sel];
   for (const b of all) if (usable(b)) { b.click(); return true; } return false; };
 const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmode=translate], #pt-green", s: "[data-boxmode=scale]",
-               r: "[data-boxmode=rotate], #pt-red", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
+               r: "[data-boxmode=rotate], #pt-red, #spin", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
                y: "#pt-yellow", u: "#ptundo", b: "#ptswitch", ",": "#epgear",
                n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
                f: "#viewfull", "?": "#keyshelp", m: "#sp-make", v: "#walk", t: "#twfold", d: "#detail" };
@@ -1407,9 +1417,11 @@ addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (e.altKey) { if (k === "r" && press("#posereset")) e.preventDefault(); return; }
   if (POSE.mode && ["r", "tab", "x", "y", "z"].includes(k)) return;
+  if (k === "escape" && SPIN.on) spin(false);
   if (k === "escape") { $("#epsettings").hidden = true; $("#keys").hidden = true; adding(false); return; }
   if (/^[1-9]$/.test(k)) { if (press($("#epcubes").children[+k - 1])) e.preventDefault(); return; }
   if (PHASE.now === "paint" && (k === "[" || k === "]")) { const r = $("#ptsize"); r.value = +r.value + (k === "]" ? 1 : -1); r.dispatchEvent(new Event("input")); e.preventDefault(); return; }
+  if (k === "r" && e.shiftKey) { if (press("#spin")) e.preventDefault(); return; }  // turning, also while painting
   if (KEYS[k] && press(KEYS[k])) e.preventDefault();
 });
 $("#epgear").onclick = () => { $("#epsettings").hidden = !$("#epsettings").hidden; $("#epgear").classList.toggle("on", !$("#epsettings").hidden); };
@@ -1459,7 +1471,7 @@ function setWalk(on) {
   controls.enableRotate = controls.enablePan = controls.enableZoom = !on;
   $("#walk").classList.toggle("on", on); $("#walkhint").hidden = !on; view.classList.toggle("walking", on); wake();
 }
-$("#walk").onclick = () => setWalk(!WALK.on);
+$("#walk").onclick = () => { if (!WALK.on && SPIN.on) $("#spin").click(); setWalk(!WALK.on); };
 addEventListener("keydown", e => {
   WALK.fast = e.shiftKey;
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
@@ -1911,6 +1923,15 @@ async function start(again) {
 }
 resize(); start();
 setSimple(SIMPLE);  // the simple panel or the nodes, as last time (the simple panel the first time)
+// turn the model around by itself (Samy, Dec 12: "r for rotate the model in moderate speed"): about 20 s a turn;
+// R again, Esc, or grabbing the view stops it
+function spin(on) {
+  SPIN.on = on; SPIN.last = performance.now(); const b = $("#spin"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+  if (on && WALK.on) setWalk(false);
+  wake();
+}
+$("#spin").onclick = () => spin(!SPIN.on);
+view.addEventListener("pointerdown", e => { if (SPIN.on && !e.target.closest?.("#toolwin, .vcard, button")) spin(false); });
 function detailIs() { const b = $("#detail"); if (b) { b.classList.toggle("on", FULL); b.setAttribute("aria-pressed", String(FULL)); } }
 $("#detail").onclick = () => {  // the light copies or the models themselves: every shown part loads again
   FULL = !FULL; store.set("studio.full", FULL ? "1" : "0"); detailIs();
