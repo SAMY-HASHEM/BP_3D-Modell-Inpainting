@@ -100,6 +100,10 @@ class Confirm(Move):  # 3 Centre point, then 4 Area cube: each confirmed; a chan
         r = cp.move(self.folder, 0, mask={"grow": 4})
         self.assertEqual(r["confirmed"], {"points": True, "cubes": False})
         cp.confirm(self.folder, "cubes")
+        r = cp.move(self.folder, 0, centre=[0.5, 0, 0], box={"centre": [0.5, 0.1, 0]})  # point and cube moved as one body
+        self.assertEqual(r["confirmed"], {"points": True, "cubes": False})
+        cp.move(self.folder, 0, centre=[0, 0, 0], box={"centre": [0, 0.1, 0]})
+        cp.confirm(self.folder, "cubes")
         r = cp.move(self.folder, 0, box={"size": [2, 1, 1]})  # the same cube again: nothing changed
         self.assertEqual(r["confirmed"], {"points": True, "cubes": True})
 
