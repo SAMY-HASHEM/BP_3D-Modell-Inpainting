@@ -1,0 +1,12 @@
+NODE 3.3  SIX FACES
+===================
+
+What it does
+------------
+Every cube photographed from its six faces: front, back, her left, her right, top and bottom. Only the model around the cube is shown, so nothing else stands in the way, with the cube's outline in blue. What the mask judge looks at.
+
+Goes in      the cubes (3.2), the model
+Comes out    faces_<n>.jpg, one sheet per cube
+Judge        — (it is what the mask judge 3.5 looks at)
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

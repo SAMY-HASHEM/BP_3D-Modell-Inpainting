@@ -1,20 +1,21 @@
 """Process 2 inpainting: one edit of a ready model, every step of the scenario in order (pipeline/scenario.json).
 
-The user's request (2.1: which part, what it should become, a picture of it) ->
-    2.2 centre point   the AI finds the part on 12 photos and puts the point in its middle, the box around it
-        (stop here with --until centre: the user moves the point and the box on the page, then runs it on)
-    2.3a cube area     the box becomes the mask (the add-on's choices: use, grow, room); its judge first
-    2.4 the picture    a photo of the model from the side that shows the part best (2.4a), the picture model paints
-                       the change on it (the part's picture as the design to copy)
-    2.5b inversion     VoxHammer: the masked area made new to fit the picture, everything else kept exactly
-    the judge          2.5b change_check: did the masked area's surface really change, did the rest stay? A masked
-                       place that did not change is made again with another seed (the user's rule)
-    -> result.json (accepted: the next edit starts from it) and check.jpg (before / after from three sides)
+    2.1 the request     which part, what it should become, a picture of it (request_check: measured)
+        prompt judge    how many objects, so how many points and cubes; what to find now and on the expected photo
+    2.2c expected photo the goal: the change painted on photos of the model from two sides
+    3 masking           its own environment (3_masking/scripts/make_mask.py): points (stop here with --until points:
+                        the user moves them and their cubes), cubes, six faces, the mask judge that corrects the cubes
+                        until they hold the expected place, the mask
+    2.3b inversion      VoxHammer: the masked area made new to fit the expected photo, everything else kept exactly
+        result judge    change_check (did the masked surface change, did the rest stay) and result_judge (the model
+                        next to the expected photo); not both passing: once more with another seed
+    -> result.json (accepted: the next edit starts from it); --chat: every step and judge said in the project's chat
+    on the Inpainting page (the model is looked at there in 3D; --check-sheet adds a before / after picture)
 
-    python pipeline/2_inpainting/scripts/edit_part.py <project> --part boots --change "short red sneakers" [--picture p.png] [--until centre]
+    python pipeline/2_inpainting/scripts/edit_part.py <project> --part boots --change "short red sneakers" [--picture p.png] [--until points]
     python pipeline/2_inpainting/scripts/edit_part.py <project> --edit 01_boots          # on from where it stopped
 
-A step whose file is there is skipped (delete it to redo it); a box changed after the mask was made remakes the mask.
+A step whose file is there is skipped (delete it to redo it); cubes changed after the mask was made remake the mask.
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -32,7 +33,6 @@ import numpy as np
 PY = sys.executable
 BLENDER = os.environ.get("BLENDER") or os.path.join(_paths.PROJECT, "blender", "blender")
 SEEDS = (1, 2)
-LEVEL = [(0, 0), (90, 0), (180, 0), (270, 0)]  # the photos the picture model paints on: front, her left, back, right
 
 
 def read_json(path):
@@ -42,13 +42,8 @@ def read_json(path):
 
 def write_json(path, data):
     with open(path + ".new", "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=1, ensure_ascii=False)
+        json.dump(data, f, indent=1, ensure_ascii=False, default=str)
     os.replace(path + ".new", path)
-
-
-def newer(a, b):
-    """a was changed after b (or b is not there)."""
-    return not os.path.exists(b) or os.path.getmtime(a) > os.path.getmtime(b)
 
 
 def wait_for_gpu():
@@ -56,113 +51,19 @@ def wait_for_gpu():
         time.sleep(30)
 
 
-def best_side(vertices, centre):
-    """The level view that looks at the part most directly: the one the part's offset from the model's middle points
-    to (a backpack: the back), the front when the part is in the middle (boots, a belt)."""
-    middle = (vertices.min(0) + vertices.max(0)) / 2
-    offset = np.asarray(centre) - middle
-    offset[1] = 0
-    size = np.ptp(vertices[:, [0, 2]], 0).max()
-    if np.linalg.norm(offset) < 0.12 * size:
-        return LEVEL[0]
-    scores = [offset @ np.array([np.sin(np.radians(az)), 0, np.cos(np.radians(az))]) for az, _ in LEVEL]
-    return LEVEL[int(np.argmax(scores))]
-
-
-def instruction(request, centre):
-    from picture_steps import NO_LIGHT
-    part, change = request["part"], request["change"]
-    copy = (" Copy it exactly from the second picture: the same design, shape, proportions, colours, material and "
-            "details; do not draw your own version of it.") if request.get("picture") else ""
-    keep = (" Everything else on the figure stays exactly as it is: the same body, the same pose, size and position, "
-            "and this camera angle. ")
-    if centre["how"] == "found":
-        return f"Change only the {part} of this figure: make it {change}.{copy}{keep}{NO_LIGHT}"
-    where = centre.get("region") or part
-    return f"Add {change} on the {where} of this figure.{copy}{keep}{NO_LIGHT}"
-
-
-def step_centre(folder, request, project_name, report):
-    import centre_point
-    path = os.path.join(folder, "centre.json")
-    if not os.path.isfile(path):
-        report("2.2 centre point: the AI looks for the part on 12 photos")
-        centre_point.find(request["model"], request["part"], folder, project_name, report)
-    import centre_check
-    centre = read_json(path)
-    share = None
-    if os.path.isfile(os.path.join(folder, "part_points.npy")):
-        share = centre_check.surface_share(request["model"], np.load(os.path.join(folder, "part_points.npy")))
-    judged = centre_check.check(centre, share)
-    write_json(os.path.join(folder, "centre_check.json"), judged)
-    return centre, judged
-
-
-def step_mask(folder, request, centre, report):
-    import cube_area
-    import cube_check
-    points_path = os.path.join(folder, "mask_points.npy")
-    centre_path = os.path.join(folder, "centre.json")
-    part_path = os.path.join(folder, "part_points.npy")
-    part = np.load(part_path) if os.path.isfile(part_path) else None
-    if newer(centre_path, points_path):
-        report(f"2.3a cube area: the box ({centre['box'].get('use', 'space')}) becomes the mask")
-        model = cube_area.load(request["model"])
-        points, grow = cube_area.mask(model, centre["box"], part)
-        np.save(points_path, points)
-        judged = cube_check.check(model, centre["box"], part, points, grow)
-        write_json(os.path.join(folder, "mask.json"), {"grow": grow, "room": centre["box"].get("room", 0.0), **judged})
-        try:  # the mask as a file for Blender (2.3e): red what is made new, grey what stays
-            import mask_file
-            mask_file.mask_glb(request["model"], points, os.path.join(folder, "mask_blender.glb"))
-        except Exception as e:
-            report(f"   (the mask's Blender file: {e})")
-    return read_json(os.path.join(folder, "mask.json"))
-
-
-def step_picture(folder, request, centre, seed, report):
-    """before.png (the model's photo from the best side, its own colours) and after_seed<N>.png (the change painted)."""
-    from PIL import Image
-    import cube_area
-    from views12 import photograph
-    before_path = os.path.join(folder, "before.png")
-    if not os.path.isfile(before_path):
-        side = best_side(cube_area.load(request["model"])[0], centre["centre"])
-        report(f"2.4a the photo: from azimuth {side[0]}")
-        pictures, _ = photograph(request["model"], [side], size=1024, colours=True)
-        pictures[0].save(before_path)
-        write_json(os.path.join(folder, "picture.json"), {"view": side})
-    after_path = os.path.join(folder, f"after_seed{seed}.png")
-    if not os.path.isfile(after_path):
-        import picture_tools as pt
-        before = Image.open(before_path).convert("RGB")
-        reference = Image.open(os.path.join(folder, request["picture"])).convert("RGB") if request.get("picture") else None
-        text = instruction(request, centre)
-        report(f"2.4 the picture of the change (seed {seed})")
-        after = pt.edit(before, text, seed=seed, reference=reference).resize(before.size)
-        pt.stop()
-        after.save(after_path)
-        with open(os.path.join(folder, "instruction.txt"), "w", encoding="utf-8") as f:
-            f.write(text + "\n")
-    return before_path, after_path
-
-
-def step_inversion(folder, request, mask, seed, report):
+def step_inversion(folder, request, mask, view, seed, report):
     out = os.path.join(folder, f"model_seed{seed}.glb")
     log = os.path.join(folder, f"log_seed{seed}.txt")
     if not os.path.isfile(out):
-        report(f"2.5b inversion: VoxHammer makes the masked area new (seed {seed})")
-        cmd = [PY, _paths.script("inpaint.py"), request["model"], os.path.join(folder, f"after_seed{seed}.png"),
+        report(f"2.3b inversion: VoxHammer makes the masked area new (seed {seed})")
+        cmd = [PY, _paths.script("inpaint.py"), request["model"], os.path.join(folder, view["after"]),
                "--points", os.path.join(folder, "mask_points.npy"), "--grow", str(mask["grow"]), "--method", "inversion",
-               "--source", os.path.join(folder, "before.png"), "--soft", "2", "--seed", str(seed), "--out", out]
+               "--source", os.path.join(folder, view["before"]), "--soft", "2", "--seed", str(seed), "--out", out]
         if mask.get("room"):
             cmd += ["--room", str(mask["room"])]
         with open(log, "w") as f:
             subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT)
-    text = open(log).read() if os.path.isfile(log) else ""
-    m = re.search(r"([\d,]+) voxels, ([\d,]+) of them new or regenerated", text)
-    voxels, new = (int(x.replace(",", "")) for x in m.groups()) if m else (0, 0)
-    return (out if os.path.isfile(out) else None), voxels, new
+    return out if os.path.isfile(out) else None
 
 
 def check_sheet(folder, before_model, after_model, part):
@@ -171,11 +72,32 @@ def check_sheet(folder, before_model, after_model, part):
     env = {**os.environ, "CLAY_SIZE": "420", "CLAY_COLOURS": "1"}
     subprocess.run([BLENDER, "-b", "--python", _paths.script("clay_views.py"), "--", out, before_model, after_model],
                    env=env, capture_output=True)
-    subprocess.run([PY, _paths.script("clay_views.py"), out, "before", f"with the new {part}"], env=env, capture_output=True)
+    subprocess.run([PY, _paths.script("clay_views.py"), out, "before", f"after: {part}"], env=env, capture_output=True)
     return out if os.path.isfile(out) else None
 
 
-def run(folder, until=None, report=print):
+def chat_reporter(project):
+    """A report that also writes into the project's chat on the Inpainting page (a project of its folder), with the
+    edit's pictures where they help: the expected photo, the points."""
+    import inpainting_page as page
+    name = os.path.basename(project)
+    if os.path.realpath(os.path.dirname(project)) != os.path.realpath(page.ROOT):
+        return print
+
+    def report(text, pictures=()):
+        print(time.strftime("%H:%M:%S"), text, flush=True)
+        try:
+            idx = []
+            if pictures:
+                from PIL import Image
+                idx = [page.add_made(name, Image.open(p).convert("RGB")) for p in pictures if p and os.path.isfile(p)]
+            page.inpainting_says(name, f"{time.strftime('%H:%M')} · {text}", sources=idx or None)
+        except Exception as e:  # noqa: BLE001 (the chat never stops the edit)
+            print("   (chat:", e, ")", flush=True)
+    return report
+
+
+def run(folder, until=None, report=print, ai=True, sheet=False):
     """The edit in `folder` (with request.json) from where it stands. Returns result.json's content, or the state where
     it stopped ({"stopped": step, ...})."""
     request = read_json(os.path.join(folder, "request.json"))
@@ -183,38 +105,64 @@ def run(folder, until=None, report=print):
     import request_check
     judged = request_check.check(request, folder)
     if judged["verdict"] == "redo":
-        return {"stopped": "request", **judged}
+        return {"stopped": "request", "judge": judged}
     wait_for_gpu()
-    centre, judged = step_centre(folder, request, os.path.basename(project), report)
-    if until == "centre" or judged["verdict"] == "redo":
-        return {"stopped": "centre", "centre": centre, "judge": judged}
-    mask = step_mask(folder, request, centre, report)
-    if mask["verdict"] == "redo":
-        report("the box's judge says redo: " + "; ".join(f["say"] for f in mask["findings"]))
-        return {"stopped": "mask", "judge": mask}
+    # the prompt judge: how many objects, points and cubes
+    if not os.path.isfile(os.path.join(folder, "prompt_judge.json")):
+        import prompt_judge
+        pj = prompt_judge.judge(folder, ai, report)
+    else:
+        pj = read_json(os.path.join(folder, "prompt_judge.json"))
+    if pj["verdict"] != "ok":
+        return {"stopped": "prompt", "judge": pj}
+    # the goal: the expected photo
+    import expected_photo
+    photos = expected_photo.expected(folder, 1, report)
+    try:
+        report("2.2c the expected photo (the goal), from two sides:",
+               [os.path.join(folder, v["after"]) for v in photos["views"]])
+    except TypeError:  # a plain print takes no pictures
+        pass
+    # the masking environment
+    import make_mask
+    masked = make_mask.run(folder, os.path.basename(project), "points" if until in ("points", "centre") else None, ai, report)
+    if masked.get("stopped"):
+        return masked
+    try:
+        mj = read_json(os.path.join(folder, "mask_judge.json"))
+        report(f"3.5 mask judge: {mj['say']}", [os.path.join(folder, "expected_place.jpg"), os.path.join(folder, "points.jpg")])
+    except (OSError, ValueError, TypeError):
+        pass
+    # regenerate, judged against the expected photo
     import change_check
+    import result_judge
     points = np.load(os.path.join(folder, "mask_points.npy"))
+    view = photos["views"][0]
     best = None
     for seed in SEEDS:
-        step_picture(folder, request, centre, seed, report)
-        model, voxels, new = step_inversion(folder, request, mask, seed, report)
+        model = step_inversion(folder, request, masked, view, seed, report)
         if not model:
             continue
-        judged = change_check.check(request["model"], model, points)
-        report(f"   seed {seed}: {judged['say']}")
-        score = judged["inside"] - (1 if judged["verdict"] == "spilled" else 0)
-        if best is None or score > best[1]:
-            best = (model, score, seed, judged)
-        if judged["verdict"] == "ok":
+        changed = change_check.check(request["model"], model, points)
+        try:
+            looked = result_judge.judge(folder, model)
+        except Exception as e:  # noqa: BLE001 (the 3D measure still decides)
+            looked = {"verdict": "?", "like": 0, "kept": 0, "say": f"result judge: {type(e).__name__}: {e}"[:200]}
+        report(f"   seed {seed}: {changed['say']}; {looked['say']}")
+        ok = changed["verdict"] == "ok" and looked["verdict"] == "pass"
+        score = (ok, changed["verdict"] == "ok", looked.get("like", 0))
+        if best is None or score > best[0]:
+            best = (score, model, seed, changed, looked)
+        if ok:
             break
     if best is None:
         result = {"accepted": False, "model": None, "say": "the inversion failed twice: see log_seed*.txt"}
     else:
-        model, _, seed, judged = best
-        result = {"accepted": judged["verdict"] == "ok", "model": model, "seed": seed, "changed": judged["inside"],
-                  "outside": judged["outside"], "judge": judged,
-                  "say": judged["say"] if judged["verdict"] == "ok" else judged["say"] + ": look at it before going on",
-                  "check": check_sheet(folder, request["model"], model, request["part"])}
+        (ok, three_d, _), model, seed, changed, looked = best
+        result = {"accepted": bool(three_d), "passed_both": bool(ok), "model": model, "seed": seed,
+                  "changed": changed["inside"], "outside": changed["outside"], "change_check": changed,
+                  "result_judge": looked, "say": f"{changed['say']}; {looked['say']}",
+                  "check": check_sheet(folder, request["model"], model, request["part"]) if sheet else None}
     result["made"] = time.strftime("%Y-%m-%d %H:%M:%S")
     write_json(os.path.join(folder, "result.json"), result)
     report(f"done: {result['say']}")
@@ -228,7 +176,10 @@ def main():
     p.add_argument("--change", help="what it should become")
     p.add_argument("--picture", help="a picture of the part as it should look")
     p.add_argument("--edit", help="an edit's folder name (edits/<name>): go on with it")
-    p.add_argument("--until", choices=["centre"], help="stop after the centre point (for the user to move it)")
+    p.add_argument("--until", choices=["points"], help="stop after the points (for the user to move them)")
+    p.add_argument("--no-ai", action="store_true", help="the judges without the vision AI")
+    p.add_argument("--chat", action="store_true", help="every step and judge also in the project's chat on the page")
+    p.add_argument("--check-sheet", action="store_true", help="a before / after picture from three sides (Blender)")
     a = p.parse_args()
     if a.edit:
         folder = os.path.join(a.project, "edits", a.edit)
@@ -237,7 +188,8 @@ def main():
             p.error("a new edit needs --part and --change (or --edit to go on with one)")
         from edit_request import new_request
         folder = new_request(a.project, a.part, a.change, a.picture)
-    print(json.dumps(run(folder, a.until), indent=1, default=str))
+    report = chat_reporter(a.project) if a.chat else print
+    print(json.dumps(run(folder, a.until, report, ai=not a.no_ai, sheet=a.check_sheet), indent=1, default=str))
 
 
 if __name__ == "__main__":

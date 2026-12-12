@@ -55,15 +55,18 @@ class Scenario(unittest.TestCase):
             page.new_edit(name, "hat", "a straw hat")
         folder = page.edit_folder(name, edit)
         os.remove(os.path.join(folder, "run.json"))
-        with open(os.path.join(folder, "centre.json"), "w") as f:
-            json.dump({"centre": [0, 0, 0], "how": "found", "box": {"centre": [0, 0, 0], "size": [1, 1, 1], "use": "space"}}, f)
+        cube = {"centre": [0, 0, 0], "size": [1, 1, 1], "turn": [0, 0, 0]}
+        with open(os.path.join(folder, "points.json"), "w") as f:
+            json.dump({"how": "found", "mask": {"use": "space", "grow": 1, "room": 0}, "moved": False,
+                       "points": [{"centre": [0, 0, 0], "box": cube}, {"centre": [1, 0, 0], "box": dict(cube, centre=[1, 0, 0])}]}, f)
         self.assertEqual(page.edits_state(name)[0]["stage"], "placed")
-        moved = page.edit_box(name, edit, [0.1, 0, 0], {"size": [2, 1, 1], "use": "part_space", "grow": 3})
+        moved = page.edit_box(name, edit, 1, [1.1, 0, 0], {"size": [2, 1, 1]}, {"use": "part_space", "grow": 3})
         self.assertTrue(moved["moved"])
-        self.assertEqual(moved["box"]["size"], [2, 1, 1])
-        for bad in ({"use": "everything"}, {"size": [0, 1, 1]}, {"centre": [1, 2]}):
+        self.assertEqual(moved["points"][1]["box"]["size"], [2, 1, 1])
+        self.assertEqual(moved["mask"]["use"], "part_space")
+        for box, mask in (({"size": [0, 1, 1]}, None), ({"centre": [1, 2]}, None), (None, {"use": "everything"})):
             with self.assertRaises(ValueError):
-                page.edit_box(name, edit, None, bad)
+                page.edit_box(name, edit, 0, None, box, mask)
         page.edit_go(name, edit)
         self.assertEqual(page.edits_state(name)[0]["stage"], "working")
         with self.assertRaises(ValueError):

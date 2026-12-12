@@ -1,0 +1,12 @@
+NODE 3.2  CUBES
+===============
+
+What it does
+------------
+One cube around every point, together the mask VoxHammer makes new: the Blender add-on's space box without Blender, with its properties (use: only the empty space, replace what the new part covers, everything in the box, only the part, the part + empty space; grow 0-8; room above 0-0.5). A cube may be bigger than its object, never smaller.
+
+Goes in      the points (3.1), the model
+Comes out    mask_points.npy for inpaint.py --points, and the grow to send
+Judge        cube_check (not empty, inside TRELLIS.2's space, not floating, no cube smaller than its object, not too big)
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

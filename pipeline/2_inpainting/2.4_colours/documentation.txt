@@ -1,0 +1,12 @@
+NODE 2.4  COLOURS
+=================
+
+What it does
+------------
+Not built yet. Will colour the finished inpainted character at the very end (albedo, textures), like 1.7.
+
+Goes in      the finished shape
+Comes out    the coloured character
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

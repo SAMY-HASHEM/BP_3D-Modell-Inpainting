@@ -1,42 +1,153 @@
 {
  "about": "The pipeline in the order the user goes through it: who chooses what, where the paths meet, the loop of edits. What is inside every node comes from its folder (pipeline_structure/build_structure.py reads both); a node whose number has a letter (2.3a, 2.3b) shares its step with the others of that number.",
  "flow": [
-  {"choice": "user", "kind": "user", "title": "User",
+  {
+   "choice": "user",
+   "kind": "user",
+   "title": "User",
    "ask": "Do you already have a 3D model?",
    "about": "The website's first screen: two big choices. Both end at the same place: a rigged model, ready to be edited part by part.",
    "where": "pipeline/5_front_ends/web/inpainting.html",
    "paths": [
-    {"label": "No: make the model first", "flow": [{"process": "1_model_generation"}]},
-    {"label": "Yes: inpaint it right away", "flow": [
-     {"node": "2.0"},
-     {"choice": "rigged", "title": "Rigged?",
-      "ask": "Does the uploaded model have a skeleton?",
-      "about": "Looked up in the file itself (a glTF skin). With a skeleton the model goes on as it is; without one it goes through the same rigging as a generated model (1.9). The rig head is made for humanoids.",
-      "where": "pipeline/2_inpainting/2.0_import/scripts/import_model.py",
-      "paths": [
-       {"label": "yes", "flow": []},
-       {"label": "no: rig it", "flow": [{"node": "1.9", "reuse": true}]}
-      ]}
-    ]}
-   ]},
-  {"meet": "ready", "title": "A rigged model, ready to edit",
+    {
+     "label": "No: make the model first",
+     "flow": [
+      {
+       "process": "1_model_generation"
+      }
+     ]
+    },
+    {
+     "label": "Yes: inpaint it right away",
+     "flow": [
+      {
+       "node": "2.0"
+      },
+      {
+       "choice": "rigged",
+       "title": "Rigged?",
+       "ask": "Does the uploaded model have a skeleton?",
+       "about": "Looked up in the file itself (a glTF skin). With a skeleton the model goes on as it is; without one it goes through the same rigging as a generated model (1.9). The rig head is made for humanoids.",
+       "where": "pipeline/2_inpainting/2.0_import/scripts/import_model.py",
+       "paths": [
+        {
+         "label": "yes",
+         "flow": []
+        },
+        {
+         "label": "no: rig it",
+         "flow": [
+          {
+           "node": "1.9",
+           "reuse": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "meet": "ready",
+   "title": "A rigged model, ready to edit",
    "about": "Both paths meet here and look the same from now on: <project>/base_3d/ holds shape.glb (one textured mesh), its skeleton and ready.json (where the model came from, how it is rigged). A user who made a model first can edit it just like one who uploaded it.",
-   "where": "<project>/base_3d/ready.json"},
-  {"process": "2_inpainting", "skip": ["2.0"],
+   "where": "<project>/base_3d/ready.json"
+  },
+  {
+   "process": "2_inpainting",
+   "part": "the request",
+   "only": [
+    "2.1",
+    "2.2"
+   ],
    "steps": {
     "2.1": "Which part, and what should it become?",
-    "2.2": "The AI puts the point; the user can move it",
-    "2.3": "The mask: the cube or another way",
-    "2.4": "The picture of the change",
-    "2.5": "Regenerate",
-    "2.6": "Colours, at the very end"
+    "2.2": "The expected photo: the goal, from two sides"
    },
-   "loop": {"id": "again", "after": "2.5", "back_to": "2.1", "title": "Another part?",
-            "ask": "Edit another part of this model?",
-            "about": "Every edit starts from the model the last one made (its result.json says accepted). Edits go one part at a time: small masks keep the rest exactly.",
-            "where": "pipeline/2_inpainting/2.1_edit_request/scripts/edit_request.py (current_model)",
-            "yes": "yes: the next part", "no": "no: finish"}},
-  {"end": "end", "title": "The finished model",
-   "about": "Every part edited and the colours made last, light-free from all sides."}
+   "decisions": [
+    {
+     "id": "prompt_judge",
+     "after": "2.1",
+     "title": "Prompt judge",
+     "ask": "How many objects, so how many points and cubes? Clear enough?",
+     "about": "Right after the prompt (the user: \"how many objects, how many points, how many area boxes\"): two boots are two objects, two points, two cubes. It also says what to find on the model now and on the expected photo, whether the part is changed or something is added onto the body, and which side shows it best.",
+     "where": "pipeline/2_inpainting/2.1_edit_request/scripts/prompt_judge.py",
+     "yes": "clear: n objects",
+     "no": "not clear: ask the user",
+     "back_to": "2.1",
+     "back_on": "no"
+    }
+   ]
+  },
+  {
+   "process": "3_masking",
+   "steps": {
+    "3.1": "One point for every object",
+    "3.2": "One cube around every point",
+    "3.3": "Every cube from its six faces",
+    "3.4": "Or another way to make the mask",
+    "3.5": "The mask judge",
+    "3.6": "The mask as a file"
+   },
+   "decisions": [
+    {
+     "id": "mask_good",
+     "after": "3.5",
+     "title": "Good enough?",
+     "ask": "Does every cube hold its object and the expected place?",
+     "about": "The mask may be bigger than where the new thing will be, never smaller. The mask judge finds the new thing on the expected photos and grows every cube until it holds it, then judges again; the vision AI looks at the six faces as a second opinion. Corrected here, in the masking environment, before anything goes on.",
+     "where": "pipeline/3_masking/3.5_mask_judge/scripts/mask_judge.py",
+     "yes": "yes: the mask",
+     "no": "no: the cubes grow",
+     "back_to": "3.2",
+     "back_on": "no"
+    }
+   ]
+  },
+  {
+   "process": "2_inpainting",
+   "part": "the change",
+   "only": [
+    "2.3",
+    "2.4"
+   ],
+   "steps": {
+    "2.3": "Regenerate",
+    "2.4": "Colours, at the very end"
+   },
+   "decisions": [
+    {
+     "id": "result_judge",
+     "after": "2.3",
+     "title": "Like the expected photo?",
+     "ask": "Did the masked area change, did the rest stay, does it look like the expected photo?",
+     "about": "After inpainting: change_check (the surface inside the mask changed, outside it stayed) and result_judge (the model next to the expected photo: kept, like). Not both: once more with another seed.",
+     "where": "pipeline/2_inpainting/2.3b_inversion/scripts/result_judge.py",
+     "yes": "yes",
+     "no": "no: another seed",
+     "back_to": "2.3",
+     "back_on": "no"
+    },
+    {
+     "id": "again",
+     "after": "2.3",
+     "title": "Another part?",
+     "ask": "Edit another part of this model?",
+     "about": "Every edit starts from the model the last one made (its result.json says accepted).",
+     "where": "pipeline/2_inpainting/2.1_edit_request/scripts/edit_request.py (current_model)",
+     "yes": "yes: the next part",
+     "no": "no: finish",
+     "back_to": "2.1",
+     "back_on": "yes"
+    }
+   ]
+  },
+  {
+   "end": "end",
+   "title": "The finished model",
+   "about": "Every part edited and the colours made last, light-free from all sides."
+  }
  ]
 }

@@ -6,7 +6,7 @@
 #
 #   ./install_mask.sh
 #
-# Models (downloaded at the end, into ./pipeline/2_inpainting/2.3c_manual_correction/model/mask, about 4 GB):
+# Models (downloaded at the end, into ./pipeline/3_masking/3.4b_manual_correction/model/mask, about 4 GB):
 #   Grounding DINO base (finds the word in a picture) + SAM 2.1 large (cuts out its exact outline)
 set -e
 
@@ -31,6 +31,6 @@ conda activate "$ENV_NAME"
 pip install -q $TORCH --index-url https://download.pytorch.org/whl/cu128
 pip install -q "$TRANSFORMERS" pillow numpy
 
-python "$PROJECT_DIR/pipeline/2_inpainting/2.3c_manual_correction/scripts/find_part.py" --download
+python "$PROJECT_DIR/pipeline/3_masking/3.4b_manual_correction/scripts/find_part.py" --download
 echo
 echo "Done. The Blender add-on finds this environment by itself (add-on preferences: Find part)."

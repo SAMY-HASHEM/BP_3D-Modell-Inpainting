@@ -1,0 +1,12 @@
+NODE 3.5  MASK JUDGE
+====================
+
+What it does
+------------
+Is the mask good enough for the goal? It may be bigger than the expected place, never smaller. Every object must be whole inside its cube, and the new thing, found on the expected photos (2.2c), must fit inside it; else the cube grows by exactly as much and it is judged again. The vision AI looks at the six faces as a second opinion. Corrected here, in the masking environment, before anything goes on.
+
+Goes in      the cubes (3.2), the six faces (3.3), the expected photos (2.2c), the prompt judge's count
+Comes out    the corrected cubes, mask_judge.json, expected_place.jpg
+Judge        itself: mask_judge (measured on the expected photos; the vision AI's second opinion)
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

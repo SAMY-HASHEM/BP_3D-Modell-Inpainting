@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 PROJECT = os.path.dirname(HERE)
 PIPELINE = os.path.join(PROJECT, "pipeline")
 SKIP = {"__pycache__", ".ipynb_checkpoints"}
-PROCESSES = {"1_model_generation": "Model generation", "2_inpainting": "Inpainting"}
+PROCESSES = {"1_model_generation": "Model generation", "2_inpainting": "Inpainting", "3_masking": "Masking"}
 SUPPORT = {"0_common": "Common tools", "5_front_ends": "Front ends", "99_archive": "Archive"}
 JUDGE = re.compile(r"judge|check|score|correct", re.I)
 NUMBER = re.compile(r"(\d+(?:\.\d+[a-z]?)?)_(.*)")
@@ -180,6 +180,26 @@ def scenario(processes):
         for frm, label in ins:
             edges.append({"from": frm, "to": to, **({"label": label} if label else {}), **extra})
 
+    def resolve(items):  # every process part's steps first: a decision may loop back into another frame
+        for item in items:
+            if "process" in item:
+                p = procs.get(item["process"])
+                if p is None:
+                    problems.append(f"scenario.json names process {item['process']}: no such folder")
+                    continue
+                steps = steps_of(p["nodes"], item.get("skip", ()))
+                if item.get("only"):
+                    steps = [s for s in steps if s["step"] in item["only"]]
+                titles = item.get("steps", {})
+                for s in steps:
+                    s["id"], s["title"] = step_id(s), titles.get(s["step"], "")
+                    known[s["step"]] = s["id"]
+                item["resolved"] = steps
+                if item.get("loop"):  # the older single loop is one decision
+                    item.setdefault("decisions", [dict(item["loop"], back_on="yes")])
+            for path in item.get("paths", []):
+                resolve(path["flow"])
+
     def walk(items, ins):
         for item in items:
             if "node" in item:
@@ -189,25 +209,21 @@ def scenario(processes):
                 link(ins, item["id"])
                 ins = [(item["id"], None)]
             elif "process" in item:
-                p = procs.get(item["process"])
-                if p is None:
-                    problems.append(f"scenario.json names process {item['process']}: no such folder")
+                if "resolved" not in item:
                     continue
-                steps = steps_of(p["nodes"], item.get("skip", ()))
-                titles = item.get("steps", {})
-                for s in steps:
-                    s["id"], s["title"] = step_id(s), titles.get(s["step"], "")
-                item["resolved"] = steps
-                loop = item.get("loop")
-                for k, s in enumerate(steps):
+                for s in item["resolved"]:
                     link(ins, s["id"])
                     ins = [(s["id"], None)]
-                    if loop and s["step"] == loop["after"]:
-                        link(ins, loop["id"])
-                        back = next((x["id"] for x in steps if x["step"] == loop["back_to"]), None)
+                    for d in [d for d in item.get("decisions", []) if d["after"] == s["step"]]:
+                        # a judge or a choice: one answer goes on (to the next decision, or the next step), the other back
+                        link(ins, d["id"])
+                        back_on = d.get("back_on", "no")
+                        back = known.get(d["back_to"])
                         if back:
-                            edges.append({"from": loop["id"], "to": back, "label": loop.get("yes"), "loop": True})
-                        ins = [(loop["id"], loop.get("no"))]
+                            edges.append({"from": d["id"], "to": back, "label": d.get(back_on), "loop": True})
+                        else:
+                            problems.append(f"decision {d['id']} goes back to {d['back_to']}: no such step")
+                        ins = [(d["id"], d.get("no" if back_on == "yes" else "yes"))]
             elif "choice" in item:
                 link(ins, item["choice"])
                 outs = []
@@ -220,6 +236,8 @@ def scenario(processes):
                 ins = [(key, None)]
         return ins
 
+    known = {}
+    resolve(sc["flow"])
     walk(sc["flow"], [])
     return {"about": sc.get("about", ""), "flow": sc["flow"], "edges": edges, "problems": problems}
 
@@ -266,13 +284,12 @@ def markdown(s):
                 out.append(f'  {mid(item["id"])}["{item["node"]} {n["title"]}{" (same node)" if item.get("reuse") else ""}"]')
             elif "process" in item and item.get("resolved"):
                 p = next(x for x in s["processes"] if x["key"] == item["process"])
-                out.append(f'  subgraph {mid(p["key"])}["{p["key"].split("_")[0]} {p["title"]}"]')
+                out.append(f'  subgraph {mid(p["key"] + item.get("part", ""))}["{p["key"].split("_")[0]} {p["title"]}{": " + item["part"] if item.get("part") else ""}"]')
                 for st in item["resolved"]:
                     names = "<br/>".join(f'{i} {nodes[i]["title"]}' for i in st["nodes"])
                     out.append(f'    {mid(st["id"])}["{names}"]')
-                if item.get("loop"):
-                    lp = item["loop"]
-                    out.append(f'    {mid(lp["id"])}{{"{lp["title"]}"}}')
+                for d in item.get("decisions", []):
+                    out.append(f'    {mid(d["id"])}{{"{d["title"]}"}}')
                 out.append("  end")
             elif "meet" in item or "end" in item:
                 out.append(f'  {mid(item.get("meet") or item.get("end"))}(["{item["title"]}"])')

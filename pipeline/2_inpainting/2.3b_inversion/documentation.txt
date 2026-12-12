@@ -1,0 +1,12 @@
+NODE 2.3b  INVERSION
+====================
+
+What it does
+------------
+The 3D inpainting itself (VoxHammer): the model is inverted along TRELLIS.2's flow, the masked area is regenerated from the new pictures while the kept parts' keys and values are injected, so everything outside stays exactly as it was.
+
+Goes in      the model, the mask (3), the new picture (2.2)
+Comes out    the model with the area regenerated
+Judge        change_check (the masked surface changed, the rest stayed), result_judge (the model next to the expected photo, with edit_judge's measures), edit_judge, grid_judge, size_check
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)
