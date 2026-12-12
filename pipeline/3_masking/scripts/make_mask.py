@@ -38,7 +38,7 @@ def newer(a, b):
     return not os.path.exists(b) or os.path.getmtime(a) > os.path.getmtime(b)
 
 
-TOP = 0.35  # what is put on the head (a hat) masks only this top share of the head, and the space above it
+TOP = 0.2  # what is put on the head (a hat) masks only this top share of the head, and the space above it (0.35 still cut Furia's eyes, Nov 29)
 
 
 def top_of_head(folder, report=print):
