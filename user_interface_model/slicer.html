@@ -251,7 +251,7 @@ const grid = new THREE.GridHelper(10, 40, 0x6f5a2f, 0x3a2f1c); scene.add(grid);
 const parts = new THREE.Group(); scene.add(parts);
 const loader = new GLTFLoader();
 const loaded = {};  // part id -> {url, object, home: its own position, on}
-let sideBySide = true;
+let sideBySide = true, chosenLayout = false;  // with a base body the parts start assembled on it
 
 function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / Math.max(r.height, 1); camera.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(view);
@@ -303,7 +303,7 @@ function fit() {
   controls.target.copy(c); camera.position.set(c.x, c.y + r * 0.25, c.z + d); camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
 }
 $("#fit").onclick = fit;
-$("#layout").onclick = () => { sideBySide = !sideBySide; $("#layout").textContent = sideBySide ? "Side by side" : "Assembled"; arrange(); fit(); };
+$("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; $("#layout").textContent = sideBySide ? "Side by side" : "Assembled"; arrange(); fit(); };
 
 function show3d(part) {  // a part's model: loaded once per new file (its address has the file's time)
   const url = part.files.model, have = loaded[part.id];
@@ -314,7 +314,9 @@ function show3d(part) {  // a part's model: loaded once per new file (its addres
     loaded[part.id] = { url, object: g.scene, home: g.scene.position.clone(), on: have ? have.on : true, name: part.name,
                         place: part.place, manual: part.manual || null, opacity: have ? have.opacity : 1 };
     if (have && have.opacity < 1) opacity(loaded[part.id], have.opacity);
-    parts.add(g.scene); arrange(); legend(); if (!have) fit();
+    parts.add(g.scene);
+    if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; }
+    arrange(); legend(); if (!have) fit();
   }, undefined, e => console.warn("could not load", url, e));
 }
 function opacity(p, v) {  // see-through: 1 = solid

@@ -311,6 +311,54 @@ def worn_only(dressed, base, grow=3):
     return out
 
 
+def place_on_base(name, part_id, base_front_i=4):
+    """Where a part goes on the base body in the 3D view (the page's place.json: its height, and its centre from the
+    base's centre, in base heights; the page lines up the depth): from its front picture, which shares the base
+    body's frame. Also copies the model in as the part's model.glb."""
+    import json
+    import shutil
+    folder = os.path.join(page.ROOT, name, "parts", part_id)
+    base = Image.open(os.path.join(page.PROJECT, page.state(name)["sources"][base_front_i])).convert("RGB")
+    bt, bb = rows(base)
+    bcols = np.nonzero(silhouette(base).any(0))[0]
+    bx, by, H = (bcols.min() + bcols.max()) / 2, (bt + bb) / 2, bb - bt
+    a = np.asarray(Image.open(os.path.join(folder, "colour_clear.png")).getchannel("A")) > 128
+    ys, xs = np.nonzero(a)
+    place = {"h": (ys.max() - ys.min()) / H, "cx": ((xs.min() + xs.max()) / 2 - bx) / H,
+             "cy": ((ys.min() + ys.max()) / 2 - by) / H}
+    json.dump(place, open(os.path.join(folder, "place.json"), "w"))
+    shutil.copy(os.path.join(folder, "3d", "shape.glb"), os.path.join(folder, "model.glb"))
+    return place
+
+
+def solid_mask(name, bones, room=0.02, grid=160):
+    """The area VoxHammer makes new, as a solid: every point of a grid through the base body and the space around it
+    (up to `room` of the body's height outside the skin: where the outfit sits) that belongs to one of `bones`
+    (its nearest skin point's main bone). Solid, not a surface: the outfit and what is under it (the user, Nov 25:
+    a mask from the pictures' few sides missed the arms' sides). Returns the points (model coordinates)."""
+    import trimesh
+    from scipy.spatial import cKDTree
+    sys.path.insert(0, os.path.join(HERE, "..", "rigging"))
+    from rig_data import BONES
+    base = os.path.join(page.ROOT, name, "base_3d")
+    m = trimesh.load(os.path.join(base, "shape.glb"), force="mesh")
+    w = np.load(os.path.join(base, "rig_weights.npz"))
+    lo, hi = m.bounds
+    H = hi[1] - lo[1]
+    pad = room * H
+    axes = [np.linspace(lo[k] - pad, hi[k] + pad, int(grid * (hi[k] - lo[k] + 2 * pad) / H) + 2) for k in range(3)]
+    pts = np.stack(np.meshgrid(*axes, indexing="ij"), -1).reshape(-1, 3)
+    # inside the body: filled voxels of the mesh; near it: within `room` of the skin
+    vox = m.voxelized(H / grid).fill()
+    inside = vox.is_filled(pts)
+    tree = cKDTree(w["points"])
+    dist, idx = tree.query(pts, workers=-1)
+    near = inside | (dist < pad)
+    main_bone = w["bones"][idx, np.argmax(w["weights"][idx], 1)]
+    ids = [BONES.index(b) for b in bones]
+    return pts[near & np.isin(main_bone, ids)]
+
+
 if __name__ == "__main__":
     cmd, name = sys.argv[1], sys.argv[2]
     if cmd == "new":
