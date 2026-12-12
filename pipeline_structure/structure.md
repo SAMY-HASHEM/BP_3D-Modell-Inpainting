@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T06:49:35 from the folders and pipeline/scenario.json (commit 97d13ae 2026-11-26 Masking 3.1: "back" (a backpack) is the torso; it was no region and the point fell in the model's mid).
+Built 2026-11-26T07:08:35 from the folders and pipeline/scenario.json (commit dcb3815 2026-11-26 Result judge: no pass when nothing changed where the new thing is (part < 30)).
 
 ```mermaid
 flowchart TD
