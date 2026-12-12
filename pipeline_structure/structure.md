@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T15:30:10 from the folders and pipeline/scenario.json (commit 23efbc6 2026-11-29 Judges: Qwen3.8-27B as a local vision service, a check of the expected photo, and the prompt judge as).
+Built 2026-11-29T16:47:32 from the folders and pipeline/scenario.json (commit 47e85ba 2026-11-29 Expected photo: metal in its own clear colour (a dark blue-grey steel), clearly darker than the body).
 
 ```mermaid
 flowchart TD

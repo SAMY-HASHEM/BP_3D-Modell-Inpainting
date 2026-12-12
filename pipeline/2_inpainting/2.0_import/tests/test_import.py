@@ -42,8 +42,51 @@ class Import(unittest.TestCase):
         meshes = list(out.geometry.values())
         self.assertEqual(len(meshes), 1)
         self.assertIsNotNone(meshes[0].visual.material.baseColorTexture)
-        self.assertAlmostEqual(np.ptp(meshes[0].vertices[:, 0]), 3.0, places=4)  # both in their places
+        v = meshes[0].vertices  # both in their places (3 wide, 1 high and deep), brought to the project's size: 2 wide
+        self.assertAlmostEqual(np.ptp(v[:, 0]), 2.0, places=4)
+        self.assertAlmostEqual(np.ptp(v[:, 1]), 2.0 / 3, places=4)
         self.assertTrue(any("joined" in n for n in ready["notes"]))
+
+    def test_a_giant_far_away_model_comes_to_the_project_size(self):  # the Among Us upload: 66,433 tall, 13,000 away
+        import trimesh
+        big = textured_box((90, 90, 200), [0, 0, 0])
+        big.apply_scale([30000, 60000, 30000])
+        big.apply_translation([5000, -4000, 13000])
+        path = os.path.join(self.folder, "big.glb")
+        big.export(path)
+        im.import_model(path, os.path.join(self.folder, "g"), rig_it=False, report=lambda *_: None)
+        out = trimesh.load(os.path.join(self.folder, "g", "base_3d", "shape.glb"), process=False)
+        low, high = out.bounds
+        self.assertAlmostEqual(float(max(high - low)), im.SIZE, places=3)  # largest side 2
+        self.assertAlmostEqual(float(low[1]), 0.0, places=3)  # on the ground
+        self.assertAlmostEqual(float((low[0] + high[0]) / 2), 0.0, places=3)  # centred
+        self.assertAlmostEqual(float((low[2] + high[2]) / 2), 0.0, places=3)
+        import import_check
+        self.assertNotIn("size", [f["what"] for f in import_check.check(os.path.join(self.folder, "g"))["findings"]])
+
+    def test_giant_far_props_are_left_out(self):  # the Among Us file: arms and glasses 100x the body, far away
+        body = textured_box((200, 80, 120), [0, 0, 0])
+        prop = textured_box((20, 20, 20), [5000, 0, 0])
+        prop.apply_scale(300)
+        kept, left = im.without_strays([body, prop])
+        self.assertEqual((len(kept), left), (1, 1))
+        near = textured_box((20, 20, 200), [1.2, 0, 0])  # a part beside the body stays
+        self.assertEqual(im.without_strays([body, near])[1], 0)
+
+    def test_the_placed_copy_lies_where_shape_glb_lies(self):
+        import trimesh
+        box = textured_box((90, 90, 200), [0, 0, 0])
+        box.apply_scale(1000)
+        box.apply_translation([300, 500, -200])
+        path = os.path.join(self.folder, "box.glb")
+        box.export(path)
+        mesh, _ = im.one_mesh(path)
+        scale, move = im.placement(mesh)
+        placed = os.path.join(self.folder, "placed.glb")
+        im.glb_placed(path, placed, scale, move)
+        low, high = trimesh.load(placed).bounds  # the new top node applied
+        self.assertAlmostEqual(float(max(high - low)), im.SIZE, places=3)
+        self.assertAlmostEqual(float(low[1]), 0.0, places=3)
 
     def test_colours_without_texture(self):
         import trimesh

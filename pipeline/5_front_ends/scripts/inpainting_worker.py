@@ -780,8 +780,8 @@ def do_import(name):
     print(time.strftime("%H:%M:%S"), "import", name, flush=True)
     ready = import_model(os.path.join(PROJECT, request["file"]), folder, report=lambda text: print("  ", text, flush=True))
     base = os.path.join(folder, "base_3d")
-    shown = next(p for p in (os.path.join(base, "rig_rigged.glb"), os.path.join(base, "uploaded.glb"),
-                             os.path.join(base, "shape.glb")) if os.path.isfile(p))
+    shown = next(p for p in (os.path.join(base, str(ready.get("skeleton") or "")), os.path.join(base, "rig_rigged.glb"),
+                             os.path.join(base, "shape.glb")) if os.path.isfile(p))  # at shape.glb's size and place
     show_part(name, "01_base_body", shown, "Your model" + (" (rigged)" if ready["rigged"] else ""),
               "the uploaded model, ready to edit")
     judged = check(folder)
