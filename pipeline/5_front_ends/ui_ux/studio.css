@@ -108,10 +108,11 @@ input[type=range] { accent-color: var(--accent); width: 100%; height: 28px; }
 .port.out { right: -10px; }
 .port.in { left: -10px; }
 .nodefull { margin-left: auto; width: 42px; padding: 0; }
-.node.full {
-  position: fixed !important; inset: 72px 8px 8px 8px; left: 8px !important; top: 72px !important; width: auto; z-index: 25;
-  display: flex; flex-direction: column;
+.node.full {  /* lifted out of the floor onto the page: the whole screen below the top bar */
+  position: fixed; left: 8px !important; top: 72px !important; right: 8px; bottom: 8px; width: auto; height: auto;
+  z-index: 25; display: flex; flex-direction: column; overflow: auto; box-shadow: 0 10px 40px rgba(0, 0, 0, .45);
 }
+.node.full h2 { cursor: default; }
 .node.full .port { display: none; }
 .hint { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
 .node label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; color: var(--muted); font-size: 14px; }

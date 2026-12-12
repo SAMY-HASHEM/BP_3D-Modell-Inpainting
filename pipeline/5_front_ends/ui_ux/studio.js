@@ -26,7 +26,7 @@ const view = { x: 0, y: 0, k: 1 };
 const EDGES = [["node-start", "node-model"], ["node-start", "node-picture"], ["node-start", "node-part"],
                ["node-model", "node-place"], ["node-picture", "node-place"], ["node-part", "node-place"],
                ["node-place", "node-chat"]];
-const shown = node => node && !node.hidden;
+const shown = node => node && !node.hidden && !node.classList.contains("full");
 
 function place() {
   world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
@@ -100,7 +100,7 @@ for (const node of $$(".node")) {
   const head = $("h2", node);
   let drag = null;
   head.addEventListener("pointerdown", e => {
-    if (e.target.closest("button")) return;
+    if (e.target.closest("button") || node.classList.contains("full")) return;
     drag = { x: e.clientX, y: e.clientY, left: node.offsetLeft, top: node.offsetTop };
     head.setPointerCapture(e.pointerId);
   });
@@ -158,7 +158,7 @@ function drawWires() {
   wires.innerHTML = parts.join("");
 }
 new ResizeObserver(drawWires).observe(world);
-const grown = new ResizeObserver(() => { layout(); if (!touched) fit(); });  // until the floor is moved by hand: fitted as the nodes fill
+const grown = new ResizeObserver(() => { if ($(".node.full")) return; layout(); if (!touched) fit(); });  // until the floor is moved by hand: fitted as the nodes fill
 for (const node of $$(".node")) grown.observe(node);
 function resetLayout() {
   for (const node of $$(".node")) { try { localStorage.removeItem(KEY + node.id); } catch { /* not remembered anyway */ } }
@@ -180,18 +180,29 @@ function focus(id) {  // a node brought into the middle of the window
 }
 $("#node-chat").addEventListener("pointerdown", () => { const badge = $("#chatbadge"); badge.hidden = true; badge.textContent = ""; });
 
-for (const b of $$(".nodefull")) {
-  b.addEventListener("click", () => {
-    const node = $("#" + b.dataset.full), on = !node.classList.contains("full");
-    for (const n of $$(".node.full")) n.classList.remove("full");
-    node.classList.toggle("full", on);
-    b.innerHTML = on ? "&#10529;" : "&#9974;";
-    b.title = on ? "Back to the floor" : "This node on the whole screen (again: back)";
-    setTimeout(drawWires, 50);
-  });
+// a node on the whole screen is lifted out of the floor onto the page itself: inside the floor (which is moved and
+// zoomed by a transform) "fixed" is not the screen, the node came out scaled and off to one side, and the stacking
+// moved its neighbours (Dec 1). Back: into its own place on the floor again, where it was.
+let lifted = null;  // {node, button, marker}
+function full(node, button) {
+  if (lifted) {  // back onto the floor
+    const was = lifted; lifted = null;
+    was.marker.replaceWith(was.node);
+    was.node.classList.remove("full");
+    was.button.innerHTML = "&#9974;"; was.button.title = "This node on the whole screen (again: back)";
+    if (was.node === node) { layout(); return; }
+  }
+  const marker = document.createComment("its place on the floor");
+  node.replaceWith(marker);
+  document.body.append(node);
+  node.classList.add("full");
+  button.innerHTML = "&#10529;"; button.title = "Back to the floor (Esc)";
+  lifted = { node, button, marker };
+  drawWires();
 }
+for (const b of $$(".nodefull")) b.addEventListener("click", () => full($("#" + b.dataset.full), b));
 addEventListener("keydown", e => {
-  if (e.key === "Escape" && $(".node.full") && !e.target.closest("input, textarea")) $(".node.full .nodefull").click();
+  if (e.key === "Escape" && lifted && !e.target.closest("input, textarea")) full(lifted.node, lifted.button);
 });
 
 /* ---------------------------------------------------------------- the menu and help */
@@ -309,9 +320,16 @@ function board(url) {  // the picture the board draws on (the last picture given
 /* ---------------------------------------------------------------- for inpainting.js; start */
 $("#drawwrap").addEventListener("toggle", () => { sizeInk(); drawWires(); });
 window.studio = { path, focus, board, wires: drawWires, fit, layout };
-requestAnimationFrame(() => {
+let booted = false;  // started at the first frame, or after a moment when no frame comes (a tab in the background)
+function boot() {
+  if (booted) return;
+  booted = true;
   path("model");
   layout();
   fit();
   document.fonts?.ready.then(() => { if (!touched) fit(); });
-});
+  const asked = /^#full=([\w-]+)$/.exec(location.hash);  // e.g. studio/#full=node-place: that node on the whole screen
+  if (asked && $("#" + asked[1] + ".node")) full($("#" + asked[1]), $(`#${asked[1]} .nodefull`));
+}
+requestAnimationFrame(boot);
+setTimeout(boot, 400);
