@@ -138,7 +138,12 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     if (have) parts.remove(have.object);
     loaded[part.id] = { url, object: g.scene, home: g.scene.position.clone(), on: have ? have.on : true, name: part.name,
                         place: part.place, manual: part.manual || null, opacity: have ? have.opacity : 1 };
-    if (have && have.opacity < 1) opacity(loaded[part.id], have.opacity);
+    // every material set solid (or to the see-through the layer had) as soon as it is loaded: a file's own material
+    // marked see-through was drawn in the wrong order and parts of the model were not seen until the Skeleton
+    // button set the materials again (Samy, Dec 2); a skinned mesh is never left out by the camera's culling (its
+    // bounds are those of the raw pose, not of the pose drawn)
+    opacity(loaded[part.id], loaded[part.id].opacity);
+    g.scene.traverse(m => { if (m.isSkinnedMesh) m.frustumCulled = false; });
     parts.add(g.scene);
     if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; }
     arrange(); legend(); if (!have) fit();
