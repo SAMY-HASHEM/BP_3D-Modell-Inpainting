@@ -5,7 +5,7 @@ edit_judge.py's measures (the inpainting flow's judge of the Blender add-on's ed
     part   inside where the new thing is on the expected photo, the model changed
     like   around it, how close the model is to the expected photo (the shape: where there is something in one and
            nothing in the other; the colours where both have something)
-pass when kept >= 85, like (or part) >= 55 and part >= 30; the numbers are written down either way.
+pass when kept >= 85 and like (or part) >= 55; the numbers are written down either way.
 
     python pipeline/2_inpainting/2.3b_inversion/scripts/result_judge.py <edit folder> model_seed1.glb
 """
@@ -18,8 +18,9 @@ import os
 
 import numpy as np
 
-KEEP_MIN, LIKE_MIN, PART_MIN = 85, 55, 30  # part: the night's sword was not made at all, like 92 (the photo's
-# raised arm far from the mask), part 0: nothing changed where the new thing is is never a pass
+KEEP_MIN, LIKE_MIN = 85, 55  # (part >= 30 as well was tried on Nov 26: part is not reliable yet, it was 0 for the
+# night's shoulder plates and 26 for the straw hat, both made well; a model where nothing was made stays not accepted
+# through change_check)
 BACKGROUND = 128  # the photos' #808080
 
 
@@ -78,7 +79,7 @@ def judge(folder, model, finder=None):
     figure = (np.asarray(before)[..., 3] > 128) | (np.abs(a - BACKGROUND).sum(-1) > 24)
     m = measure_side(before, made, new, wish, area, wish_on=figure, reach=max(3, size // 100))
     like = m.get("like", m["part"])
-    verdict = "pass" if m["kept"] >= KEEP_MIN and like >= LIKE_MIN and m["part"] >= PART_MIN else "redo"
+    verdict = "pass" if m["kept"] >= KEEP_MIN and like >= LIKE_MIN else "redo"
     return {"verdict": verdict, "kept": m["kept"], "part": m["part"], "like": like, "like_shape": m.get("like_shape"),
             "like_colour": m.get("like_colour"), "psnr": m["psnr"], "view": v["view"],
             "say": f"next to the expected photo: kept {m['kept']}, like {like} ({'pass' if verdict == 'pass' else 'redo'})"}

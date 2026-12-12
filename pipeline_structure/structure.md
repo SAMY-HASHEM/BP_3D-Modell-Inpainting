@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T07:08:35 from the folders and pipeline/scenario.json (commit dcb3815 2026-11-26 Result judge: no pass when nothing changed where the new thing is (part < 30)).
+Built 2026-11-26T07:35:36 from the folders and pipeline/scenario.json (commit c8981fd 2026-11-26 Prompt judge: what is worn on the back (backpack, cape, quiver, wings) is photographed from the back).
 
 ```mermaid
 flowchart TD
