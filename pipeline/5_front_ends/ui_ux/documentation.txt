@@ -20,16 +20,27 @@ flows one way, left to right (the sketch: design/main- panal.png). The flow (Sam
                    with the point; move (G), size (S), turn (R) or shape it (E: side arrows, corner dots), A: the AI's
                    cube again around your point, the gear: what in it is made new, grow, room above; the point and
                    its cube are one body: moved, turned or sized, the point goes with the cube; Confirm the cubes (C)
-    5 Make         the goal (the expected photos), the confirmed mask, Make it: the six faces of every cube (3.3) and the
-                   mask judge (3.5, the vision AI's second opinion) correct the cubes, then VoxHammer and the judges
+    5 Six faces    (Samy, Dec 7) every cube from its six faces (front, back, her left, her right, top, bottom), each
+                   twice side by side: before (the model now, the cube's outline blue) and after (the same photo painted
+                   by the picture model the way it should look after the inpainting): what changes from every side is
+                   what the mask is for. Made by the worker when the cubes are confirmed (3.3 face_pairs.py, about
+                   100 s a face; a face whose cube did not change is not painted again); Paint again (another seed);
+                   Confirm the six faces
+    6 Mask         (Samy, Dec 7) the faces confirmed: the mask judge (3.5) checks the cubes against the expected photo
+                   (it may grow them) and the mask is made (3.4, 3.6); the 3D view comes here and shows it: the surface
+                   that is remade red, the space made new faint red; Confirm the mask (C). Shown on the model as it
+                   came (a pose hides it)
+    7 Make         the goal (the expected photos), the confirmed mask, Make it: VoxHammer and the judges
       Chat         every step said, the AI's questions; write and send pictures here
     Rigged (Samy, Dec 7): each point with its cube is bound to the bone that moves the skin nearest to it most, so a
     pose (the Poses tab: T, A, ...; a joint turned by hand) takes them along like the skin. What is saved stays the
     model unposed (the mask is made on that): a point dragged, added or a cube moved on the posed model is turned back.
-    The one 3D view moves from 3 to 4 when the points are confirmed (and back with "Change the points"); a node that had
-    the whole window hands it on. The confirmations are kept by the server in points.json ("confirmed": points, cubes):
-    a point moved alone, added or removed takes both back; a cube changed (its point with it) or the mask's settings
-    only the cubes.
+    The one 3D view moves from 3 to 4 when the points are confirmed, stays in 4 for 5 (no 3D there), and goes to 6 when
+    the faces are confirmed (and back with "Change ..."); a node that had the whole window hands it on. The
+    confirmations are kept by the server in points.json ("confirmed": points, cubes, faces, mask), each only after the
+    one before; a point moved alone, added or removed takes all back; a cube changed (its point with it) or the mask's
+    settings the cubes and after. The six faces and the mask carry the key of the cubes they were made for: made for
+    other cubes, they are not shown as ready (and cannot be confirmed).
 
 The floor pans (drag the empty space) and zooms (the mouse wheel on it); a node moves by its title, but never into
 another column, so the flow stays left to right; the wires may join (the model and the part both go into Place).

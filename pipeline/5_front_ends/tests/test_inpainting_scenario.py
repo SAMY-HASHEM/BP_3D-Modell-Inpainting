@@ -83,7 +83,56 @@ class Scenario(unittest.TestCase):
         with self.assertRaises(ValueError):
             page.edit_box(name, edit, 0, None, {"corners": corners[:7]})
         page.edit_confirm(name, edit, "cubes")
-        self.assertEqual(page.edits_state(name)[0]["points"]["confirmed"], {"points": True, "cubes": True})
+        state = page.edits_state(name)[0]
+        self.assertEqual({k: state["points"]["confirmed"][k] for k in ("points", "cubes")}, {"points": True, "cubes": True})
+        # 5 Six faces: confirming the cubes asked the worker for them; the faces only when made for these cubes
+        self.assertEqual(state["stage"], "facing")
+        with self.assertRaises(ValueError):  # the worker is on it
+            page.edit_confirm(name, edit, "faces")
+        os.remove(os.path.join(folder, "run.json"))
+        self.assertEqual(page.edits_state(name)[0]["stage"], "placed")
+        with self.assertRaises(ValueError):  # not made
+            page.edit_confirm(name, edit, "faces")
+        from centre_point import boxes_key, mask_key
+        points = json.load(open(os.path.join(folder, "points.json")))
+        with open(os.path.join(folder, "faces.json"), "w") as f:
+            json.dump({"key": boxes_key([o["box"] for o in points["points"]]), "made": "now", "seed": 1,
+                       "cubes": [{"index": 0, "sheet": "faces/pairs_1.jpg", "faces": [
+                           {"face": "front", "before": "faces/pair_1_front_before.jpg", "after": "faces/pair_1_front_after.jpg"}]}]}, f)
+        self.assertTrue(page.edits_state(name)[0]["faces"]["fresh"])
+        page.edit_faces(name, edit, 2)  # painted again, another seed
+        self.assertEqual(json.load(open(os.path.join(folder, "run.json")))["seed"], 2)
+        os.remove(os.path.join(folder, "run.json"))
+        page.edit_confirm(name, edit, "faces")
+        self.assertEqual(json.load(open(os.path.join(folder, "run.json")))["until"], "mask")  # 6: the mask is made
+        self.assertEqual(page.edits_state(name)[0]["stage"], "masking")
+        os.remove(os.path.join(folder, "run.json"))
+        with self.assertRaises(ValueError):  # no mask yet
+            page.edit_confirm(name, edit, "mask")
+        import numpy as np
+        np.save(os.path.join(folder, "mask_points.npy"), np.zeros((1, 3)))
+        points = json.load(open(os.path.join(folder, "points.json")))
+        with open(os.path.join(folder, "mask.json"), "w") as f:
+            json.dump({"key": mask_key(points), "voxels": 1, "use": "space"}, f)
+        self.assertTrue(page.edits_state(name)[0]["mask_fresh"])
+        page.edit_confirm(name, edit, "mask")
+        self.assertEqual(page.edits_state(name)[0]["points"]["confirmed"],
+                         {"points": True, "cubes": True, "faces": True, "mask": True})
+        # a cube changed: the faces and the mask are old, both taken back
+        page.edit_box(name, edit, 0, None, {"size": [3, 1, 1]})
+        state = page.edits_state(name)[0]
+        self.assertFalse(state["faces"]["fresh"]); self.assertFalse(state["mask_fresh"])
+        self.assertEqual(state["points"]["confirmed"], {"points": True, "cubes": False, "faces": False, "mask": False})
+        with self.assertRaises(ValueError):  # 7 Make only once 3 to 6 are confirmed
+            page.edit_go(name, edit)
+        import centre_point
+        for step in ("cubes", "faces", "mask"):
+            centre_point.confirm(folder, step)
+        with self.assertRaises(ValueError):  # confirmed, but the mask was made for the cubes before
+            page.edit_go(name, edit)
+        points = json.load(open(os.path.join(folder, "points.json")))
+        with open(os.path.join(folder, "mask.json"), "w") as f:
+            json.dump({"key": mask_key(points), "voxels": 1, "use": "space"}, f)
         page.edit_go(name, edit)
         self.assertEqual(page.edits_state(name)[0]["stage"], "working")
         with self.assertRaises(ValueError):

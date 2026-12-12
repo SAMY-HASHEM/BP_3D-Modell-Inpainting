@@ -803,6 +803,12 @@ def do_edit(name, edit):
         print("  ", text, flush=True)
         if re.match(r"(2\.\d|3\.\d|done:)", text):  # the steps go into the chat, the details stay in the log
             inpainting_says(name, text)
+    if job.get("until") in ("faces", "mask"):  # the Studio's 5 Six faces and 6 Mask (Samy, Dec 7)
+        try:
+            return step_faces(name, folder, job, report) if job["until"] == "faces" else step_mask(name, folder, report)
+        finally:
+            if os.path.isfile(job_path):
+                os.remove(job_path)
     try:
         result = run(folder, job.get("until"), report)
     finally:
@@ -819,8 +825,8 @@ def do_edit(name, edit):
         chat_pictures(name, f"{pj['say'].capitalize()}.\n{how}: {n} centre point{'s' if n > 1 else ''} (yellow). In "
                       f"**3 Centre point** drag {'them' if n > 1 else 'it'} over the model if {'they are' if n > 1 else 'it is'} "
                       "not right (P adds one, X removes one) and confirm; then **4 Area cube** shows a cube around each "
-                      "point to correct and confirm, and **5 Make** makes it: the mask judge grows every cube until it "
-                      "holds what the expected photo shows.",
+                      "point to correct and confirm; **5 Six faces** shows every cube from its six sides, before and "
+                      "after, to confirm; **6 Mask** the mask in red, to confirm; and **7 Make** makes it (VoxHammer).",
                       [os.path.join(folder, "points.jpg"), os.path.join(folder, "after_seed1.png")])
     elif result.get("stopped") == "prompt":
         inpainting_says(name, f"Before I start: {result['judge'].get('question') or result['judge']['say']}")
@@ -838,6 +844,41 @@ def do_edit(name, edit):
                       "\n\nAnother part? Tell me which one in **Edit a part**.", [result.get("check")])
     else:
         inpainting_says(name, f"The edit didn't work: {result.get('say')}")
+
+
+def step_faces(name, folder, job, report):
+    """5 Six faces: every cube from its six faces, before and after (the change painted by the picture model)."""
+    import face_pairs
+    request = json.load(open(os.path.join(folder, "request.json")))
+    old = face_pairs.read_json(os.path.join(folder, "faces.json")) if os.path.isfile(os.path.join(folder, "faces.json")) else {}
+    seed = job.get("seed") or old.get("seed") or 1
+    n = len(json.load(open(os.path.join(folder, "points.json")))["points"])
+    inpainting_says(name, f"3.3 the six faces of {'every' if n > 1 else 'the'} cube: each painted the way the "
+                          f"{request['part']} should look after ({6 * n} pictures, about {round(6 * n * 100 / 60)} minutes: some 100 s each)…")
+    faces = face_pairs.make(folder, seed, lambda t: print("  ", t, flush=True))  # each face: the log only
+    chat_pictures(name, f"The six faces, before and after, from every side of {'every' if n > 1 else 'the'} cube "
+                        f"({faces['painted']} painted, {faces['seconds']} s). Look at them in **5 Six faces**: the after "
+                        "pictures say what is masked. Right: confirm them, and the mask is made (6).",
+                  [os.path.join(folder, c["sheet"]) for c in faces["cubes"]])
+
+
+def step_mask(name, folder, report):
+    """6 Mask: the masking environment on from the cubes (the mask judge, the mask, the red mask file)."""
+    import make_mask
+    inpainting_says(name, "3.5 the mask: the mask judge checks every cube against the expected photo, then the mask "
+                          "is made…")
+    masked = make_mask.run(folder, name, None, True, report)
+    if masked.get("stopped"):
+        judged = masked.get("judge") or {}
+        inpainting_says(name, f"The mask judge wants the cubes changed: {judged.get('say') or 'see the log'}. Change "
+                              "them in **4 Area cube** and confirm again.")
+        return
+    mj = json.load(open(os.path.join(folder, "mask_judge.json"))) if os.path.isfile(os.path.join(folder, "mask_judge.json")) else {}
+    chat_pictures(name, f"The mask is made: {masked.get('voxels', 0):,} voxels, "
+                        f"{'the cubes grown by the mask judge: ' if mj.get('corrections') else ''}{mj.get('say', '')}. "
+                        "It is shown red in **6 Mask**: what is red is made new, the rest stays exactly. "
+                        "Right: confirm it, then **Make it** (7).",
+                  [os.path.join(folder, "expected_place.jpg")])
 
 
 def main():

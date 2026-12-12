@@ -571,6 +571,8 @@ EDIT_FILES = ("points.jpg", "expected_place.jpg", "check.jpg", "before.png", "af
               "faces_1.jpg", "faces_2.jpg", "faces_3.jpg", "faces_4.jpg")
 BASE_FILES = ("shape.glb", "rig_rigged.glb", "uploaded.glb", "rig.jpg")
 SERVABLE = set(FILES) | set(EDIT_FILES) | set(BASE_FILES)
+# 5 Six faces (Dec 7): an edit's faces/ pictures, before and after from every side of every cube
+FACE_FILE = re.compile(r"^(pair_\d{1,2}_(front|back|left|right|top|bottom)_(before|after)(_clean)?\.(jpg|png)|pairs_\d{1,2}\.jpg)$")
 EDIT_ID = re.compile(r"^\d\d_[a-z0-9_]{1,30}$")
 
 
@@ -622,16 +624,34 @@ def edits_state(name):
         files = {f.replace(".", "_"): f"files/{name}/edits/{edit}/{f}?t={int(os.path.getmtime(os.path.join(here, f)))}"
                  for f in EDIT_FILES if os.path.isfile(os.path.join(here, f))}
         points, result, run = (_json(os.path.join(here, f)) for f in ("points.json", "result.json", "run.json"))
+        # a job asked for: "finding" the points, "facing" (5: the six faces painted), "masking" (6: the mask made),
+        # "working" (7: Make, VoxHammer)
         stage = ("done" if result else "working" if run and run.get("until") is None else
-                 "finding" if run else "placed" if points else "asked")
+                 {"faces": "facing", "mask": "masking"}.get(run.get("until"), "finding") if run else
+                 "placed" if points else "asked")
+        faces = _json(os.path.join(here, "faces.json"))
+        if faces:
+            stamp = lambda f: f"files/{name}/edits/{edit}/{f}?t={int(os.path.getmtime(os.path.join(here, f)))}" \
+                if os.path.isfile(os.path.join(here, f)) else None
+            faces = {"made": faces.get("made"), "key": faces.get("key"), "seed": faces.get("seed"),
+                     "fresh": bool(points) and faces.get("made") is not None and faces.get("key") == _boxes_key(points),
+                     "cubes": [{"index": c["index"], "sheet": stamp(c["sheet"]) if c.get("sheet") else None,
+                                "faces": [{"face": f["face"], "before": stamp(f["before"]), "after": stamp(f["after"])}
+                                          for f in c["faces"]]} for c in faces.get("cubes", [])]}
         out.append({"id": edit, "part": request.get("part"), "change": request.get("change"), "stage": stage,
                     "model": os.path.relpath(request.get("model", ""), os.path.join(ROOT, name)),
                     "points": points and {k: points.get(k) for k in ("points", "mask", "how", "found_in", "of", "region",
                                                                      "expected", "found_objects", "moved", "confirmed")},
                     "prompt_judge": _json(os.path.join(here, "prompt_judge.json")),
                     "mask_judge": _json(os.path.join(here, "mask_judge.json")),
-                    "mask": _json(os.path.join(here, "mask.json")), "result": result, "files": files})
+                    "mask": _json(os.path.join(here, "mask.json")), "result": result, "files": files, "faces": faces,
+                    "mask_fresh": bool(points) and mask_fresh(here), "job": run})
     return out
+
+
+def _boxes_key(points):
+    from centre_point import boxes_key
+    return boxes_key([o["box"] for o in points.get("points", [])])
 
 
 def edit_folder(name, edit):
@@ -648,7 +668,7 @@ def new_edit(name, part, change, picture=None):
     import tempfile
     from edit_request import new_request
     project = os.path.dirname(plan_path(name))
-    running = [e for e in edits_state(name) if e["stage"] in ("finding", "working")]
+    running = [e for e in edits_state(name) if e["stage"] in ("finding", "facing", "masking", "working")]
     if running:
         raise ValueError(f"wait: the edit of the {running[0]['part']} is still being made")
     path = None
@@ -705,11 +725,48 @@ def edit_point(name, edit, add=None, remove=None):
 
 
 def edit_confirm(name, edit, step, on=True):
-    """3 Centre point / 4 Area cube: the points or the cubes confirmed (on) or taken back to be changed."""
+    """3 Centre point, 4 Area cube, 5 Six faces, 6 Mask: a step confirmed (on) or taken back to be changed. The cubes
+    confirmed: the six faces are painted (a job for the worker); the faces confirmed: the mask is made (the mask judge,
+    the mask, the red mask file). Each waits for the user to confirm it (Samy, Dec 7)."""
     import centre_point
     folder = edit_folder(name, edit)
+    job = os.path.join(folder, "run.json")
+    if on and os.path.isfile(job):
+        raise ValueError("wait: the worker is still on this edit")
+    if on and step == "faces":
+        from face_pairs import fresh
+        if not fresh(folder):
+            raise ValueError("the six faces are not made for these cubes yet")
+    if on and step == "mask" and not mask_fresh(folder):
+        raise ValueError("the mask is not made for these cubes yet")
     with LOCK:
-        return centre_point.confirm(folder, step, bool(on))
+        result = centre_point.confirm(folder, step, bool(on))
+    if on and step in ("cubes", "faces"):
+        save(job, {"until": "faces" if step == "cubes" else "mask", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    return result
+
+
+def mask_fresh(folder):
+    """mask.json and the mask's points are there, made for the cubes and settings as they are now."""
+    from centre_point import mask_key
+    mask, points = _json(os.path.join(folder, "mask.json")), _json(os.path.join(folder, "points.json"))
+    return bool(mask and points and os.path.isfile(os.path.join(folder, "mask_points.npy"))
+                and mask.get("key") == mask_key(points))
+
+
+def edit_faces(name, edit, seed=None):
+    """5 Six faces painted again (another seed: the after pictures differ), or made when they are missing."""
+    folder = edit_folder(name, edit)
+    job = os.path.join(folder, "run.json")
+    if os.path.isfile(job):
+        raise ValueError("wait: the worker is still on this edit")
+    points = _json(os.path.join(folder, "points.json")) or {}
+    if not (points.get("confirmed") or {}).get("cubes"):
+        raise ValueError("confirm the area cubes first (4)")
+    if seed is not None and (not isinstance(seed, int) or not 1 <= seed <= 99):
+        raise ValueError("a seed is a number from 1 to 99")
+    save(job, {"until": "faces", "seed": seed, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    return True
 
 
 def edit_go(name, edit):
@@ -717,6 +774,11 @@ def edit_go(name, edit):
     folder = edit_folder(name, edit)
     if os.path.isfile(os.path.join(folder, "result.json")):
         raise ValueError("this edit is done: ask for a new one")
+    if os.path.isfile(os.path.join(folder, "run.json")):
+        raise ValueError("wait: the worker is still on this edit")
+    confirmed = (_json(os.path.join(folder, "points.json")) or {}).get("confirmed") or {}
+    if not confirmed.get("mask") or not mask_fresh(folder):  # 3 to 6 confirmed, the mask for these cubes (Dec 7)
+        raise ValueError("first confirm the points (3), the cubes (4), the six faces (5) and the mask (6)")
     save(os.path.join(folder, "run.json"), {"until": None, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
 
 
@@ -836,7 +898,8 @@ class Page(BaseHTTPRequestHandler):
                 name, rel = address.path[len("/files/"):].split("/", 1)
                 folder = os.path.realpath(os.path.join(ROOT, name))
                 path = os.path.realpath(os.path.join(folder, urllib.parse.unquote(rel)))
-                if not path.startswith(folder + os.sep) or os.path.basename(path) not in SERVABLE:
+                if not path.startswith(folder + os.sep) or (os.path.basename(path) not in SERVABLE
+                                                            and not FACE_FILE.match(os.path.basename(path))):
                     return self.answer({"error": "not allowed"}, 403)
                 return self.file(path)
             return self.answer({"error": "no such page"}, 404)
@@ -872,6 +935,8 @@ class Page(BaseHTTPRequestHandler):
             if urllib.parse.urlparse(self.path).path == "/api/edit_confirm":
                 return self.answer({"points": edit_confirm(data.get("project", ""), data.get("edit"), data.get("step"),
                                                            data.get("on", True))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_faces":
+                return self.answer({"going": edit_faces(data.get("project", ""), data.get("edit"), data.get("seed"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_go":
                 if data.get("mask") is not None:
                     edit_box(data.get("project", ""), data.get("edit"), 0, None, None, data.get("mask"))

@@ -351,3 +351,18 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 .node.full:fullscreen #view { border-radius: 0; }
 #view:fullscreen { border: 0; border-radius: 0; }
 #view:fullscreen::backdrop { background: var(--deep); }
+
+/* 5 Six faces (Dec 7): per cube, a row per face: its name, before, after */
+#node-faces:not(.full) { width: 680px; }
+#facesgrid { max-height: 760px; overflow: auto; padding-right: 6px; }
+.node.full #facesgrid { max-height: none; flex: 1; display: grid; gap: 0 28px;
+  grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); align-content: start; }
+.facecube h4 { margin: 12px 0 8px; font-size: 15px; color: var(--accent); }
+.facecube h4 .muted { font-weight: 400; font-size: 13px; }
+.facerow { display: grid; grid-template-columns: 90px 1fr 1fr; gap: 10px; align-items: center; margin-bottom: 10px; }
+.facerow .facename { color: var(--muted); font-size: 14px; }
+.facerow img { width: 100%; border-radius: 8px; display: block; }
+.facesrow { margin-top: 12px; gap: 10px; flex-wrap: wrap; }
+#faceswork, #facesdone, #cubedone { margin: 0 0 8px; }
+#node-mask:not(.full) { width: 460px; }
+.facerow figure { margin: 0; } .facerow figcaption { font-size: 12px; color: var(--muted); }

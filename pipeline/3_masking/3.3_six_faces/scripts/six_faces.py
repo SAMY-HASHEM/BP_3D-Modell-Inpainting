@@ -35,8 +35,9 @@ AROUND = 0.5  # the model's surface within this share of the cube's size around 
 FRAME = 1.7   # the photo shows this many times the cube's size
 
 
-def photograph_cube(mesh, colours, box, size=384):
-    """The six photos of one cube: [(name, picture, right, up)]."""
+def photograph_cube(mesh, colours, box, size=384, outline=True, faces=None):
+    """The six photos of one cube: [(name, picture, right, up)]. outline: the cube's edges drawn (blue). faces: other
+    cameras than FACES ({name: (right, up, towards the camera)})."""
     import nvdiffrast.torch as dr
     import torch
     v, f = np.asarray(mesh.vertices), np.asarray(mesh.faces)
@@ -51,7 +52,7 @@ def photograph_cube(mesh, colours, box, size=384):
     if not len(f):
         f = np.zeros((1, 3), int)
     ft = torch.tensor(f, dtype=torch.int32, device="cuda")
-    for name, (right, up, toward) in FACES.items():
+    for name, (right, up, toward) in (faces or FACES).items():
         R = np.array([right, up, toward], float)
         span = np.abs((corners - centre) @ R[:2].T).max() * FRAME
         p = (v - centre) @ R.T / span
@@ -68,7 +69,7 @@ def photograph_cube(mesh, colours, box, size=384):
         d = ImageDraw.Draw(picture)
         xy = (corners - centre) @ R.T / span
         px = np.stack([(xy[:, 0] + 1) * size / 2, (1 - xy[:, 1]) * size / 2], 1)
-        for a, b in cube_area.BOX_EDGES:
+        for a, b in cube_area.BOX_EDGES if outline else ():
             d.line([tuple(px[a]), tuple(px[b])], fill=(110, 180, 230), width=3)
         out.append((name, picture, R[0], R[1]))
     return out

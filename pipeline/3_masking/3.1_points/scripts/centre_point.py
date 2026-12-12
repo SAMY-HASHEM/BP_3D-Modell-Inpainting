@@ -312,9 +312,11 @@ def write_json(path, data):
 # The Studio's two steps (Samy, Dec 7): 3 Centre point (the points alone, confirmed), then 4 Area cube (the cube around
 # each confirmed point, confirmed), then Make. points.json's "confirmed": {"points": bool, "cubes": bool}; a point moved
 # alone, added or removed takes both back; a cube changed (its point moved with it: point and cube are one body, Samy,
-# Dec 7) or the mask's settings changed take only the cubes back. Kept by the mask judge
+# Dec 7) or the mask's settings changed take only the cubes back. Then (Samy, Dec 7) 5 Six faces (before and after
+# from every side of every cube, confirmed) and 6 Mask (the mask made and shown red, confirmed); a step taken back takes
+# every step after it back too. Kept by the mask judge
 # (it rewrites the whole file), so a Make that has to be redone starts from what was confirmed.
-STEPS = ("points", "cubes")
+STEPS = ("points", "cubes", "faces", "mask")
 
 
 def unconfirm(result, step):
@@ -326,7 +328,7 @@ def unconfirm(result, step):
 
 
 def confirm(out, step, on=True):
-    """The user confirmed (on) or took back (not on) the points or the cubes. The cubes only after the points."""
+    """The user confirmed (on) or took back (not on) a step (STEPS); each only after the one before it."""
     if step not in STEPS:
         raise ValueError(f"confirm one of {', '.join(STEPS)}")
     path = os.path.join(out, "points.json")
@@ -335,12 +337,32 @@ def confirm(out, step, on=True):
         unconfirm(result, step)
     else:
         confirmed = dict(result.get("confirmed") or {})
-        if step == "cubes" and not confirmed.get("points"):
-            raise ValueError("confirm the centre points first (3)")
+        before = STEPS[STEPS.index(step) - 1] if STEPS.index(step) else None
+        if before and not confirmed.get(before):
+            raise ValueError({"points": "confirm the centre points first (3)", "cubes": "confirm the area cubes first (4)",
+                              "faces": "confirm the six faces first (5)"}[before])
         confirmed[step] = True
         result["confirmed"] = confirmed
     write_json(path, result)
     return result
+
+
+def boxes_key(boxes):
+    """A fingerprint of the cubes (rounded: a cube saved again unchanged is the same cube): what the six faces and the
+    mask were made for."""
+    import hashlib
+    def r(v):
+        return None if v is None else np.round(np.asarray(v, float), 4).tolist()
+    plain = [{k: r(b.get(k)) for k in ("centre", "size", "turn", "corners")} for b in boxes]
+    return hashlib.sha1(json.dumps(plain, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def mask_key(result):
+    """The cubes and the mask's settings: what a mask was made from (make_mask: the same key, the mask is not made
+    again; a confirmation rewriting points.json does not count)."""
+    import hashlib
+    return hashlib.sha1((boxes_key([o["box"] for o in result["points"]]) +
+                         json.dumps(result.get("mask"), sort_keys=True)).encode()).hexdigest()[:16]
 
 
 def size_of(box):

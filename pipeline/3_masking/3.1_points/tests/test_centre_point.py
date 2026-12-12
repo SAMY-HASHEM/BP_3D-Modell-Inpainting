@@ -82,6 +82,10 @@ class Move(unittest.TestCase):
         self.assertEqual(cp.size_of({"size": [1, 2, 3], "corners": None}), [1, 2, 3])
 
 
+def pc(r):  # the first two steps' marks
+    return {k: r["confirmed"].get(k, False) for k in ("points", "cubes")}
+
+
 class Confirm(Move):  # 3 Centre point, then 4 Area cube: each confirmed; a change takes back what it touches
     def test_the_cubes_only_after_the_points(self):
         with self.assertRaises(ValueError):
@@ -90,32 +94,44 @@ class Confirm(Move):  # 3 Centre point, then 4 Area cube: each confirmed; a chan
             cp.confirm(self.folder, "mask")
         cp.confirm(self.folder, "points")
         r = cp.confirm(self.folder, "cubes")
-        self.assertEqual(r["confirmed"], {"points": True, "cubes": True})
+        self.assertEqual(pc(r), {"points": True, "cubes": True})
 
     def test_a_cube_changed_takes_back_only_the_cubes(self):
         cp.confirm(self.folder, "points"); cp.confirm(self.folder, "cubes")
         r = cp.move(self.folder, 0, centre=[0, 0, 0], box={"size": [2, 1, 1]})  # the point where it was
-        self.assertEqual(r["confirmed"], {"points": True, "cubes": False})
+        self.assertEqual(pc(r), {"points": True, "cubes": False})
         cp.confirm(self.folder, "cubes")
         r = cp.move(self.folder, 0, mask={"grow": 4})
-        self.assertEqual(r["confirmed"], {"points": True, "cubes": False})
+        self.assertEqual(pc(r), {"points": True, "cubes": False})
         cp.confirm(self.folder, "cubes")
         r = cp.move(self.folder, 0, centre=[0.5, 0, 0], box={"centre": [0.5, 0.1, 0]})  # point and cube moved as one body
-        self.assertEqual(r["confirmed"], {"points": True, "cubes": False})
+        self.assertEqual(pc(r), {"points": True, "cubes": False})
         cp.move(self.folder, 0, centre=[0, 0, 0], box={"centre": [0, 0.1, 0]})
         cp.confirm(self.folder, "cubes")
         r = cp.move(self.folder, 0, box={"size": [2, 1, 1]})  # the same cube again: nothing changed
-        self.assertEqual(r["confirmed"], {"points": True, "cubes": True})
+        self.assertEqual(pc(r), {"points": True, "cubes": True})
 
     def test_a_point_moved_added_or_removed_takes_back_both(self):
         for change in (lambda: cp.move(self.folder, 1, centre=[1.2, 0, 0]), lambda: cp.add(self.folder, [2, 0, 0]),
                        lambda: cp.remove(self.folder, 0)):
             cp.confirm(self.folder, "points"); cp.confirm(self.folder, "cubes")
-            self.assertEqual(change()["confirmed"], {"points": False, "cubes": False})
+            self.assertEqual(pc(change()), {"points": False, "cubes": False})
+
+    def test_the_faces_and_the_mask_after_the_cubes(self):  # 5 Six faces, 6 Mask (Dec 7)
+        with self.assertRaises(ValueError):
+            cp.confirm(self.folder, "faces")
+        for step in cp.STEPS:
+            cp.confirm(self.folder, step)
+        r = cp.move(self.folder, 0, box={"size": [3, 1, 1]})  # a cube changed: the faces and the mask are old now
+        self.assertEqual(r["confirmed"], {"points": True, "cubes": False, "faces": False, "mask": False})
+        for step in cp.STEPS[1:]:
+            cp.confirm(self.folder, step)
+        r = cp.confirm(self.folder, "mask", on=False)
+        self.assertEqual(r["confirmed"], {"points": True, "cubes": True, "faces": True, "mask": False})
 
     def test_taken_back(self):
         cp.confirm(self.folder, "points"); cp.confirm(self.folder, "cubes")
-        self.assertEqual(cp.confirm(self.folder, "points", on=False)["confirmed"], {"points": False, "cubes": False})
+        self.assertEqual(pc(cp.confirm(self.folder, "points", on=False)), {"points": False, "cubes": False})
 
 
 class Split(unittest.TestCase):

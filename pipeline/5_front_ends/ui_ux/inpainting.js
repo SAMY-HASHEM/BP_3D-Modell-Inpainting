@@ -523,10 +523,15 @@ const pointMatOn = new THREE.MeshBasicMaterial({ color: 0xff9d3b, depthTest: fal
 // the two steps of the placement (Samy, Dec 7), as the server keeps them (points.json "confirmed"):
 // "point"  3 Centre point: only the points, dragged over the model, added, removed; then confirmed
 // "cube"   4 Area cube: the cube around each confirmed point, moved, sized, turned, shaped; then confirmed
-// "done"   both confirmed: on to 5 Make;  "none": no placement to work on
+// "faces"  5 Six faces: every cube from its six faces, before and after (painted), shown in node 5; then confirmed
+// "mask"   6 Mask: the mask made (the mask judge), shown red in the 3D view (now in node 6); then confirmed
+// "done"   all confirmed: on to 7 Make;  "none": no placement to work on
 const PHASE = { now: "none" };
-const phaseOf = edit => { if (!edit || edit.stage !== "placed" || !edit.points) return "none";
-  const c = edit.points.confirmed || {}; return !c.points ? "point" : !c.cubes ? "cube" : "done"; };
+const PLACED = ["placed", "facing", "masking"];  // the points are there (and the worker may be on 5 or 6)
+const phaseOf = edit => { if (!edit || !PLACED.includes(edit.stage) || !edit.points) return "none";
+  const c = edit.points.confirmed || {};
+  return !c.points ? "point" : !c.cubes ? "cube" : !c.faces ? "faces" : !c.mask ? "mask" : "done"; };
+const STEP_NODE = { point: "node-place", cube: "node-cube", faces: "node-faces", mask: "node-mask", done: "node-mask" };
 const R2D = 180 / Math.PI;
 let edits = [], epPicture = null, lastState = null, opened = null;
 function hostOf(edit) { return loaded[String(edit.model || "").startsWith("edits/") ? "02_character" : "01_base_body"] || null; }
@@ -557,7 +562,7 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
     ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(o.centre);
     const rig = new THREE.Group(); rig.matrixAutoUpdate = false;  // the body (point + cube) on its bone
     rig.add(box, ball); g.add(rig);
-    box.visible = PHASE.now === "cube" || PHASE.now === "done";  // the cubes from 4 on
+    box.visible = !["point", "none"].includes(PHASE.now);  // the cubes from 4 on
     return { box, ball, rig, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || null } };
   });
   host.object.add(g);
@@ -575,13 +580,14 @@ function activate(i) {  // the chosen point (3) or cube (4): the one the tools w
 }
 function tools() {  // what can be used in the step the placement is at; the move tool on the chosen cube only in 4
   const p = PHASE.now, c = EDIT.cubes[EDIT.active];
-  for (const el of view.querySelectorAll("[data-phase]")) el.hidden = el.dataset.phase !== (p === "done" ? "cube" : p);
+  const set = p === "point" ? "point" : p === "none" ? "" : "cube";  // 5, 6 and after: the cube's tools, locked
+  for (const el of view.querySelectorAll("[data-phase]")) el.hidden = el.dataset.phase !== set;
   for (const b of view.querySelectorAll("[data-boxmode], #epcubereset, #epuse, #epgrow, #eproom")) b.disabled = p !== "cube";
   $("#epadd").disabled = p !== "point";
   $("#epremove").disabled = p !== "point" || EDIT.cubes.length < 2;
   $("#epreset").disabled = p !== "point" || !c || !c.ai.centre;
   $("#epreset").title = c && !c.ai.centre ? "A point you added: the AI has none here (X removes it)" : "The chosen point back to the AI's place (A)";
-  for (const k of EDIT.cubes) k.box.visible = p === "cube" || p === "done";
+  for (const k of EDIT.cubes) k.box.visible = !["point", "none"].includes(p);
   if (p !== "point") adding(false);
   if (p !== "cube" && EDIT.shaping) { EDIT.shaping = false; EDIT.boxmode = "translate";
     for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o.dataset.boxmode === "translate"); }
@@ -925,32 +931,40 @@ async function confirmStep(step, on = true) {
   if (!EDIT.id) return;
   try { await api("api/edit_confirm", { project: current, edit: EDIT.id, step, on }); await refresh(); }
   catch (e) { alert(e.message); return; }
-  window.studio?.focus(on ? (step === "points" ? "node-cube" : "node-make") : (step === "points" ? "node-place" : "node-cube"));
+  window.studio?.focus(on ? { points: "node-cube", cubes: "node-faces", faces: "node-mask", mask: "node-make" }[step]
+                          : { points: "node-place", cubes: "node-cube", faces: "node-faces", mask: "node-mask" }[step]);
 }
 $("#epconfirm").onclick = async () => {
-  if (!["point", "cube"].includes(PHASE.now)) return;
+  const step = { point: "points", cube: "cubes", mask: "mask" }[PHASE.now]; if (!step) return;
   $("#epconfirm").disabled = true;
-  await confirmStep(PHASE.now === "point" ? "points" : "cubes");
+  await confirmStep(step);
   $("#epconfirm").disabled = false;
 };
-$("#epunlock").onclick = () => confirmStep("cubes", false);
+$("#epunlock").onclick = () => confirmStep("mask", false);
 // the one 3D view goes to the node of the step: 3 Centre point until the points are confirmed, then 4 Area cube; the
 // node holding it is the wide one. In the browser's full screen it stays there (taken out and put in, it is asked again).
+// (5 Six faces has no 3D: the view stays in 4 then; 6 Mask: the view in 6, with the mask in red)
+let lastPhase = null;
 function homeView() {
-  const toCube = PHASE.now === "cube" || PHASE.now === "done", slot = $(toCube ? "#slot-cube" : "#slot-point");
-  $("#node-place").classList.toggle("xwide", !toCube); $("#node-cube").classList.toggle("xwide", toCube);
-  $("#cubewait").hidden = toCube;
+  const p = PHASE.now, at = p === "cube" || p === "faces" ? "cube" : p === "mask" || p === "done" ? "mask" : "point";
+  const slot = $("#slot-" + at);
+  for (const [id, k] of [["node-place", "point"], ["node-cube", "cube"], ["node-mask", "mask"]]) $("#" + id).classList.toggle("xwide", k === at);
+  $("#cubewait").hidden = p !== "point" && p !== "none"; $("#maskwait").hidden = at === "mask";
+  // a step node that had the whole window hands it to the next step's node (else the work would be behind it)
+  if (p !== lastPhase) {
+    const was = lastPhase, lifted = window.studio?.lifted?.(); lastPhase = p;
+    if (was && lifted && Object.values(STEP_NODE).includes(lifted) && STEP_NODE[p] && lifted !== STEP_NODE[p]) window.studio.full(STEP_NODE[p]);
+  }
   if (view.parentElement === slot) return;
-  const fs = document.fullscreenElement === view, from = view.closest(".node"), to = slot.closest(".node");
+  const fs = document.fullscreenElement === view;
   slot.append(view);
-  // the node it left had the whole window: the next step gets it, else the view would be behind it (found in the test)
-  if (from && window.studio?.lifted?.() === from.id) window.studio.full(to.id);
   if (fs) view.requestFullscreen?.().catch(() => {});
   setTimeout(() => { resize(); wake(); window.studio?.layout(); }, 30);
 }
 $("#epgo").onclick = async () => {
   if (!EDIT.id || PHASE.now !== "done") return; $("#epgo").disabled = true;
-  try { await api("api/edit_go", { project: current, edit: EDIT.id, mask: maskNow() }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
+  // the mask's settings are not sent again: they were saved with the gear, and the mask made from them is confirmed (6)
+  try { await api("api/edit_go", { project: current, edit: EDIT.id }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
   $("#epgo").disabled = false;
 };
 $("#epother").onclick = () => { EDIT.other = EDIT.id; dropEdit(); drawEditPanel(lastState); };
@@ -974,14 +988,14 @@ function drawEditPanel(st) {
   if (!show) { dropEdit(); return; }
   const last = edits[edits.length - 1];
   const stage = st.importing ? "importing" : !last || last.id === EDIT.other ? "ask" : last.stage;
-  $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = stage !== "placed";
+  $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = !PLACED.includes(stage);
   const asking = last && !["ask", "done", "importing"].includes(stage);  // the part asked for, while it is worked on
   $("#partnow").hidden = !asking;
   if (asking) $("#partnow").replaceChildren(h("b", {}, last.part), " → ", last.change,
     last.files && last.files.part_picture_png ? h("div", { class: "pics" }, pic(last.files.part_picture_png, "your picture")) : "");
   $("#epnone").hidden = stage !== "ask" && stage !== "done";
-  PHASE.now = phaseOf(stage === "placed" ? last : null); homeView();
-  if (stage === "placed" && last && opened !== last.id) { opened = last.id; window.studio?.focus(view.closest(".node").id); }
+  PHASE.now = phaseOf(PLACED.includes(stage) ? last : null); homeView();
+  if (PLACED.includes(stage) && last && opened !== last.id) { opened = last.id; window.studio?.focus(view.closest(".node").id); }
   $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
   for (const el of $("#epask").querySelectorAll("input,button")) el.disabled = stage === "importing";
   const ready = st.ready || {};
@@ -992,7 +1006,7 @@ function drawEditPanel(st) {
   if (stage === "asked" || stage === "finding") $("#epwork").textContent = pj
     ? `The prompt judge: ${pj.say}. Now the expected photo and the points…` : `Reading the request: how many objects, points and cubes…`;
   if (stage === "working") $("#epwork").textContent = `Making the ${last.part} new: the mask judge fits every cube to the expected photo, then VoxHammer and the result judge (about 20 minutes; the chat says each step).`;
-  if (stage === "placed") {
+  if (PLACED.includes(stage)) {
     const P = last.points, n = P.points.length;
     const how = { found: `Found in ${P.found_in} of ${P.of} photos.`, skeleton: `Not on the model yet: the skeleton's ${P.region} says where.`,
                   none: `Not found: put the point${n > 1 ? "s" : ""} by hand.` }[P.how] || "";
@@ -1002,10 +1016,14 @@ function drawEditPanel(st) {
         pj ? `The prompt judge: ${pj.objects} object${pj.objects > 1 ? "s" : ""}, so ${pj.objects} point${pj.objects > 1 ? "s" : ""}. ` : "",
         how + ` Drag a point over the model if it is not on the ${last.part}; P adds one, X removes the chosen one. Then confirm the point${s}.`,
         P.expected && n !== P.expected ? h("span", { class: "find" }, h("br"), `${n} found for ${P.expected} expected: add or remove by hand.`) : ""]
-      : [`${n} area cube${s}, one around each of your point${s}. Move, size, turn or shape ${n > 1 ? "them" : "it"} until ${n > 1 ? "they hold the" : "it holds the"} ${last.part} (a mask may be bigger, never smaller); the gear: what in ${n > 1 ? "them" : "it"} is made new. Then confirm the cube${s}.`]));
-    $("#epconfirmtext").textContent = phase === "point" ? `Confirm the point${s}` : `Confirm the cube${s}`;
-    $("#epconfirm").title = phase === "point" ? `The centre point${s} are right: on to 4 Area cube (C)` : `The cube${s} are right: on to 5 Make (C)`;
-    $("#epconfirmrow").hidden = phase === "done"; $("#epconfirmed").hidden = phase !== "done";
+      : phase === "cube" ? [`${n} area cube${s}, one around each of your point${s}. Move, size, turn or shape ${n > 1 ? "them" : "it"} until ${n > 1 ? "they hold the" : "it holds the"} ${last.part} (a mask may be bigger, never smaller); the gear: what in ${n > 1 ? "them" : "it"} is made new. Then confirm the cube${s}.`]
+      : phase === "faces" ? [`The cube${s} confirmed. `, stage === "facing" ? `Every cube's six faces are being photographed and painted the way the ${last.part} should look after: see 5 Six faces.` : `The six faces, before and after, are in 5 Six faces: check and confirm them there.`]
+      : maskWords(last, stage)));
+    $("#epconfirmtext").textContent = { point: `Confirm the point${s}`, cube: `Confirm the cube${s}`, mask: "Confirm the mask" }[phase] || "";
+    $("#epconfirm").title = { point: `The centre point${s} are right: on to 4 Area cube (C)`, cube: `The cube${s} are right: the six faces are made (C)`,
+                              mask: "The mask is right: on to 7 Make (C)" }[phase] || "";
+    $("#epconfirmrow").hidden = !(phase === "point" || phase === "cube" || (phase === "mask" && stage === "placed" && last.mask_fresh));
+    $("#epconfirmed").hidden = phase !== "done";
     if (EDIT.id !== last.id) { const m = P.mask || {}; $("#epuse").value = m.use || "part_space"; $("#epgrow").value = m.grow ?? 1; $("#eproom").value = m.room ?? 0; sliders(); }
     drawEditIn3d(last);
     activate(EDIT.active);
@@ -1017,13 +1035,95 @@ function drawEditPanel(st) {
                     onclick: () => confirmStep("points", false) }, "Change the points"));
   }
   $("#pointdone").hidden = PHASE.now === "point" || PHASE.now === "none";
+  const cubesDone = ["faces", "mask", "done"].includes(PHASE.now);  // node 4, once its cubes are confirmed
+  if (cubesDone) { const n = last.points.points.length;
+    $("#cubedone").replaceChildren(`✓ ${n} area cube${n > 1 ? "s" : ""} confirmed: the six faces in `, h("b", {}, "5 Six faces"), ".",
+      h("button", { type: "button", title: "Change the cubes again (the six faces and the mask are then made again)",
+                    onclick: () => confirmStep("cubes", false) }, "Change the cubes")); }
+  $("#cubedone").hidden = !cubesDone;
   if (PHASE.now === "none") tools();
+  drawFaces(last, stage); drawMask3d(last);
   drawMake(last, stage);
+}
+function maskWords(last, stage) {  // 6: what the card says about the mask
+  if (stage === "masking") return ["Making the mask: the mask judge checks every cube against the expected photo (it may grow them), then the mask is made…"];
+  const m = last.mask, mj = last.mask_judge;
+  if (!last.mask_fresh || !m) return [mj && mj.verdict === "redo" ? `The mask judge: ${mj.say}. Change the cubes in 4 (and confirm again).`
+                                                                  : "The mask is not made for these cubes. Change the cubes in 4 and confirm them again."];
+  const posed = POSE.moved.size ? " (shown on the model as it came: Poses, As it came, to see it on the skin)" : "";
+  return [`The mask: ${(m.voxels || 0).toLocaleString()} voxels; ${USE[m.use] || m.use} made new. Red is made new, everything else stays exactly${posed}.`,
+          mj && mj.say ? h("br") : "", mj && mj.say ? `The mask judge: ${mj.say}.` : "", h("br"), "Right? Confirm the mask."];
+}
+// ---- 5 Six faces (Samy, Dec 7): every cube from its six faces, before | after, side by side
+let facesKey = "";
+function drawFaces(last, stage) {
+  const p = PHASE.now, F = last && last.faces, painting = stage === "facing";
+  const coming = painting && !!F && F.made === null;  // being painted now: faces.json grows face by face
+  const shown = !!F && ["faces", "mask", "done"].includes(p) && (F.fresh || coming);
+  $("#faceswait").hidden = shown || painting || p === "faces";
+  $("#faceswork").hidden = !(p === "faces" && (painting || !F || !F.fresh));
+  if (p === "faces") {
+    const made = coming ? F.cubes.reduce((a, c) => a + c.faces.length, 0) : 0, n = last.points.points.length;
+    $("#faceswork").replaceChildren(painting
+      ? `Photographing every cube from its six faces and painting each the way the ${last.part} should look after: ${made} of ${6 * n} made…`
+      : "The six faces are not made for these cubes.", painting ? "" : h("button", { type: "button", onclick: () => paintFaces(1) }, "Make them"));
+  }
+  $("#facesbody").hidden = !shown;
+  for (const b of ["#facesconfirm", "#facesagain", "#facesback"]) $(b).hidden = p !== "faces";
+  $("#facesconfirm").disabled = painting || !F || !F.fresh || stage !== "placed";
+  $("#facesagain").disabled = painting || stage !== "placed";
+  const done = p === "mask" || p === "done";
+  $("#facesdone").hidden = !done;
+  if (done) $("#facesdone").replaceChildren("✓ The six faces confirmed: the mask in ", h("b", {}, "6 Mask"), ".",
+    h("button", { type: "button", title: "Look at the six faces again (the mask is then made again after they are confirmed)",
+                  onclick: () => confirmStep("faces", false) }, "Change it"));
+  if (!shown) { if (facesKey) { $("#facesgrid").replaceChildren(); facesKey = ""; } return; }
+  const key = JSON.stringify(F.cubes);
+  if (key === facesKey) return;
+  facesKey = key;
+  $("#facesgrid").replaceChildren(...F.cubes.map(c => h("div", { class: "facecube" },
+    h("h4", {}, F.cubes.length > 1 ? `Cube ${c.index + 1}` : "The cube", h("span", { class: "muted" }, "  before · after")),
+    ...c.faces.map(f => h("div", { class: "facerow" }, h("span", { class: "facename" }, f.face),
+      pic(f.before, "before"), pic(f.after, "after"))))));
+}
+async function paintFaces(seed) {
+  if (!EDIT.id) return;
+  try { await api("api/edit_faces", { project: current, edit: EDIT.id, seed }); refresh(); } catch (e) { alert(e.message); }
+}
+$("#facesconfirm").onclick = () => confirmStep("faces");
+$("#facesagain").onclick = () => paintFaces(((lastState?.edits || []).at(-1)?.faces?.seed || 1) + 1);
+$("#facesback").onclick = () => confirmStep("cubes", false);
+// ---- 6 Mask in 3D (Samy, Dec 7): the mask file (3.6: the remade part red, the kept part grey, the voxels) on the
+// model; only the red part is drawn, over the model. It is the model as it came (not posed).
+const MASK3D = { url: null, object: null, host: null };
+function dropMask3d() {
+  if (MASK3D.object) { MASK3D.object.parent?.remove(MASK3D.object); MASK3D.object.traverse(m => { m.geometry?.dispose(); }); }
+  Object.assign(MASK3D, { url: null, object: null, host: null }); wake();
+}
+function drawMask3d(last) {
+  const want = ["mask", "done"].includes(PHASE.now) && last && last.mask_fresh && last.files && last.files.mask_blender_glb && EDIT.host;
+  if (!want) { if (MASK3D.url) dropMask3d(); return; }
+  const url = last.files.mask_blender_glb;
+  if (MASK3D.url === url && MASK3D.host === EDIT.host) { if (MASK3D.object) MASK3D.object.visible = !POSE.moved.size; return; }
+  dropMask3d(); MASK3D.url = url; MASK3D.host = EDIT.host;
+  loader.load(url, g => {
+    if (MASK3D.url !== url) return;
+    const red = new THREE.MeshBasicMaterial({ color: 0xd8423a, transparent: true, opacity: 0.85, polygonOffset: true,
+                                              polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    // the remade surface red; the mask's voxels (the space made new too: "the part and the space around it") faint
+    const space = new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.16, depthWrite: false });
+    g.scene.traverse(m => { if (!m.isMesh) return;
+      const name = (m.name + " " + (m.parent?.name || "")).toLowerCase();
+      if (name.includes("remade")) { m.material = red; m.renderOrder = 15; }
+      else if (name.includes("voxels")) { m.material = space; m.renderOrder = 16; }
+      else m.visible = false; });
+    MASK3D.object = g.scene; g.scene.visible = !POSE.moved.size; MASK3D.host.object.add(g.scene); wake(1000);
+  }, undefined, e => console.warn("could not load the mask", e));
 }
 const USE = { part_space: "the part and the space around it", space: "only the empty space", replace: "what the new part covers",
               all: "everything in the cube", part: "only the part" };
 function drawMake(last, stage) {  // 4 Make: the goal and the mask once confirmed; then the work, then the judges' word
-  const ready = stage === "placed" && PHASE.now === "done";
+  const ready = stage === "placed" && PHASE.now === "done";  // 3 to 6 confirmed
   $("#makebody").hidden = !ready;
   $("#makewait").hidden = ready || ["working", "done"].includes(stage);
   $("#makework").hidden = stage !== "working";
