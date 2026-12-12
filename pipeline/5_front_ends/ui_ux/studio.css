@@ -469,3 +469,10 @@ body.simple #epcard, body.simple #epsettings, body.simple #epnone { display: non
 #sp-change .row[hidden] { display: none; }
 /* while the target is shown, the prompt's options step back: the pictures and Go come first */
 #sp-change:has(#sp-target:not([hidden])) #sp-kind, #sp-change:has(#sp-target:not([hidden])) #sp-ref { display: none; }
+
+/* walk mode (Dec 10): the hint along the bottom of the 3D view, the hand cursor while looking around */
+#walkhint { position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 4; padding: 7px 14px;
+  border-radius: 8px; background: rgba(20, 23, 27, .88); border: 1px solid var(--accent); font-size: 12.5px; white-space: nowrap; }
+#walkhint b { color: var(--accent); }
+#view.walking canvas { cursor: grab; }
+#view.walking canvas:active { cursor: grabbing; }

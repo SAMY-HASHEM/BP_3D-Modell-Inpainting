@@ -56,6 +56,7 @@ const wake = (ms = 600) => { busyUntil = Math.max(busyUntil, performance.now() +
 controls.addEventListener("change", () => wake());
 for (const ev of ["pointerdown", "pointermove", "wheel", "keydown"]) view.addEventListener(ev, () => wake(), { passive: true });
 renderer.setAnimationLoop(now => {
+  if (typeof walkStep === "function") walkStep(now);
   const moving = controls.update();
   if (!moving && now > busyUntil && now - lastDraw < 500 && !bonesOn) return;
   if (bonesOn) followBones();
@@ -1314,7 +1315,7 @@ const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmo
                r: "[data-boxmode=rotate], #pt-red", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
                y: "#pt-yellow", u: "#ptundo", b: "#ptswitch", ",": "#epgear",
                n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
-               f: "#viewfull", "?": "#keyshelp", m: "#sp-make" };
+               f: "#viewfull", "?": "#keyshelp", m: "#sp-make", v: "#walk" };
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   const home = view.closest(".node");
@@ -1351,10 +1352,79 @@ $("#keyshelp").onclick = () => {
   if (PHASE.now === "point") rows.unshift(["Drag", "Grab a point and drag it over the model"]);
   rows.push(["1–9", PHASE.now === "point" ? "Choose a point" : "Choose a cube"], ["H", "Fold the AI's text"],
             ["Esc", "Close a card; stop adding; leave the whole window"],
-            ["Tab", "Pose mode (a joint chosen)"], ["R", "In pose mode: turn the joint; X/Y/Z: that axis"]);
+            ["Tab", "Pose mode (a joint chosen)"], ["R", "In pose mode: turn the joint; X/Y/Z: that axis"],
+            ["← ↑ → ↓", "Walk: always (PgUp / PgDn: up, down; Shift: faster)"],
+            ["W A S D, Q E", "In walk mode (V): walk, down, up; drag beside the model: look around"]);
   box.replaceChildren(h("b", {}, "Hotkeys (pointer over the 3D view)"),
     h("table", {}, ...rows.map(([k, t]) => h("tr", {}, h("td", {}, k), h("td", {}, t)))));
 };
+// ---- walk (Samy, Dec 10): move through and around the model, as in a game, to reach the spot to paint.
+// The arrows (and PgUp/PgDn) always walk; V turns walk mode on: W A S D walk, Q/E down/up, a drag beside the model looks
+// around from where you stand, the wheel walks forward/back, Shift is 3x faster. A drag on the model still paints.
+// The camera and the point it turns around move together, so leaving walk mode the view turns around what is in front.
+const WALK = { on: false, held: new Set(), last: 0, look: null, speed: 1, fast: false };
+const WALK_KEYS = { w: "f", arrowup: "f", s: "b", arrowdown: "b", a: "l", arrowleft: "l", d: "r", arrowright: "r",
+                    q: "dn", e: "up", pagedown: "dn", pageup: "up" };
+const walkFwd = new THREE.Vector3(), walkSide = new THREE.Vector3(), walkMove = new THREE.Vector3();
+function viewActive() { const home = view.closest(".node");
+  return SIMPLE || (overNode && overNode === home) || home?.classList.contains("full") || document.fullscreenElement === view; }
+function walkSpeed() {  // a model-sized pace: across the whole model in about 3 seconds
+  const box = new THREE.Box3().setFromObject(parts);
+  return box.isEmpty() ? 0.4 : Math.max(0.05, box.getSize(new THREE.Vector3()).length()) / 3; }
+function setWalk(on) {
+  WALK.on = on; WALK.held.clear(); WALK.look = null;
+  controls.enableRotate = controls.enablePan = controls.enableZoom = !on;
+  $("#walk").classList.toggle("on", on); $("#walkhint").hidden = !on; view.classList.toggle("walking", on); wake();
+}
+$("#walk").onclick = () => setWalk(!WALK.on);
+addEventListener("keydown", e => {
+  WALK.fast = e.shiftKey;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  if (!viewActive() || selected || POSE.turn) return;
+  const k = e.key.toLowerCase();
+  if (WALK.on && k === "escape") { setWalk(false); e.stopImmediatePropagation(); e.preventDefault(); return; }
+  const dir = WALK_KEYS[k];
+  if (!dir || (!WALK.on && !/^(arrow|page)/.test(k))) return;
+  e.stopImmediatePropagation(); e.preventDefault();  // in walk mode W A S D Q E walk instead of choosing their tools
+  if (!WALK.held.size) { WALK.last = performance.now(); WALK.speed = walkSpeed(); }
+  WALK.held.add(dir); wake();
+}, { capture: true });
+addEventListener("keyup", e => { WALK.fast = e.shiftKey; const d = WALK_KEYS[e.key.toLowerCase()]; if (d) WALK.held.delete(d); });
+addEventListener("blur", () => WALK.held.clear());
+function walkStep(now) {  // called each frame: a step along where the camera looks (so you can walk up to a head)
+  if (!WALK.held.size) return;
+  const dt = Math.min(0.1, (now - WALK.last) / 1000); WALK.last = now;
+  camera.getWorldDirection(walkFwd); walkSide.crossVectors(walkFwd, camera.up).normalize();
+  const H = WALK.held; walkMove.set(0, 0, 0);
+  if (H.has("f")) walkMove.add(walkFwd); if (H.has("b")) walkMove.sub(walkFwd);
+  if (H.has("r")) walkMove.add(walkSide); if (H.has("l")) walkMove.sub(walkSide);
+  if (H.has("up")) walkMove.y += 1; if (H.has("dn")) walkMove.y -= 1;
+  if (walkMove.lengthSq()) {
+    walkMove.normalize().multiplyScalar(WALK.speed * (WALK.fast ? 3 : 1) * dt);
+    camera.position.add(walkMove); controls.target.add(walkMove);
+  }
+  wake();
+}
+view.addEventListener("pointerdown", e => {  // a drag the brush, a point or a cube did not take: look around
+  if (!WALK.on || e.target !== renderer.domElement || PAINT.stroke) return;
+  WALK.look = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId);
+});
+view.addEventListener("pointermove", e => {
+  if (!WALK.look) return;
+  if (!e.buttons) { WALK.look = null; return; }
+  const dx = e.clientX - WALK.look[0], dy = e.clientY - WALK.look[1]; WALK.look = [e.clientX, e.clientY];
+  const look = new THREE.Spherical().setFromVector3(controls.target.clone().sub(camera.position));
+  look.theta += dx * 0.003; look.phi = Math.min(Math.PI - 0.05, Math.max(0.05, look.phi - dy * 0.003));  // grab the world: it follows the hand
+  controls.target.copy(camera.position).add(new THREE.Vector3().setFromSpherical(look)); wake();
+});
+for (const ev of ["pointerup", "pointercancel"]) view.addEventListener(ev, () => { WALK.look = null; });
+view.addEventListener("contextmenu", e => { if (WALK.on) e.preventDefault(); });
+view.addEventListener("wheel", e => {  // in walk mode the wheel walks forward and back (it zooms otherwise)
+  if (!WALK.on) return; e.preventDefault();
+  camera.getWorldDirection(walkFwd);
+  walkMove.copy(walkFwd).multiplyScalar(-Math.sign(e.deltaY) * walkSpeed() * 0.12 * (e.shiftKey ? 3 : 1));
+  camera.position.add(walkMove); controls.target.add(walkMove); wake();
+}, { passive: false });
 const ray = new THREE.Raycaster(); let downAt = null;
 renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", e => {
