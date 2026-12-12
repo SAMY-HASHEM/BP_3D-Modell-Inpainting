@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T05:53:41 from the folders and pipeline/scenario.json (commit 2b66c27 2026-11-30 Part search: the photos straight from the front and from behind vote three times).
+Built 2026-11-30T06:39:14 from the folders and pipeline/scenario.json (commit 09a6fe5 2026-11-30 Masking: a cape or backpack masks only below the neck too (the rig's neck joint); a cube may carry se).
 
 ```mermaid
 flowchart TD
