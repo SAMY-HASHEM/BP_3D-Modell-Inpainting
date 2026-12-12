@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T12:17:24 from the folders and pipeline/scenario.json (commit ce0ebf1 2026-12-07 Six faces: before only what is inside the cube (cut at its walls, straight through each face); after ).
+Built 2026-12-07T14:33:05 from the folders and pipeline/scenario.json (commit ab149d9 2026-12-07 Node 2: the model and the change in one (the new part as a picture or a .glb, the prompt, replace or ).
 
 ```mermaid
 flowchart TD
@@ -99,7 +99,7 @@ flowchart TD
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
 | 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-29 |
-| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-29 |
+| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-12-07 |
 | 2.2a views | views12.py | — | — | yes | 2026-11-26 |
 | 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
 | 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, photo_check.py, picture_check.py | — | yes | 2026-12-02 |

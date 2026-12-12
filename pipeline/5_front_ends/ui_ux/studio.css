@@ -402,3 +402,7 @@ fieldset.kind { border: 1px solid var(--line); border-radius: 8px; padding: 6px 
 fieldset.kind legend { color: var(--muted); font-size: 13px; padding: 0 4px; }
 fieldset.kind label { flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--text, inherit); }
 #epimprove:disabled { opacity: .55; cursor: not-allowed; }
+
+/* the upload's "Rig it" choice (Dec 7) */
+label.check { flex-direction: row; align-items: flex-start; gap: 8px; }
+label.check input { width: auto; margin-top: 3px; }

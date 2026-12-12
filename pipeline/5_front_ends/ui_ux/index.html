@@ -55,7 +55,7 @@
       <p class="hint">What do you start with?</p>
       <div class="choices one">
         <button type="button" class="choice" id="pickmodel"><span class="n">3D MODEL</span><b>I have a 3D model</b>
-          <span>Upload it and edit it right away (.glb, .gltf, .obj, .ply, .stl, .fbx). Without a skeleton it is rigged first.</span></button>
+          <span>Upload it and edit it right away (.glb, .gltf, .obj, .ply, .stl, .fbx). Rigging only if you want it.</span></button>
         <button type="button" class="choice" id="pickmake"><span class="n">PICTURE</span><b>I have a picture</b>
           <span>Pictures of the character (front, back, side): a 3D model is made from them and rigged first.</span></button>
       </div>
@@ -76,8 +76,9 @@
         <label>Name <input id="modelname" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="e.g. knight" autocomplete="off"></label>
         <label>The model (.glb, .gltf, .obj, .ply, .stl, .fbx)
           <input id="modelfile" type="file" accept=".glb,.gltf,.obj,.ply,.stl,.fbx" required></label>
-        <p class="muted">A .gltf with separate texture files: export it as one .glb. A skeleton in the file is kept; without
-          one the model goes through the rigging (made for humanoids, about 6 minutes).</p>
+        <label class="check"><input type="checkbox" id="modelrig"> Rig it: give it a skeleton, for the poses (T, A…).
+          For a character (humanoid) only, about 6 minutes more. A skeleton already in the file is always kept.</label>
+        <p class="muted">A .gltf with separate texture files: export it as one .glb.</p>
         <p class="muted error" id="modelerror"></p>
         <button type="submit" class="run" id="modelgo">Upload &#9654;</button>
       </form>

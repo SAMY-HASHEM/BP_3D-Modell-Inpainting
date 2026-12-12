@@ -619,9 +619,9 @@ FACE_FILE = re.compile(r"^(pair_\d{1,2}_(front|back|left|right|top|bottom)_(befo
 EDIT_ID = re.compile(r"^\d\d_[a-z0-9_]{1,30}$")
 
 
-def new_model_project(name, model):
+def new_model_project(name, model, rig=False):
     """A new project from the user's own 3D model: sources/model.<ext> and the request to import it (the worker reads
-    it, joins its meshes and rigs it when it has no skeleton: 2.0 import)."""
+    it, joins its meshes and, only when rig (the user's choice at upload, Dec 7), rigs it when it has no skeleton)."""
     name = (name or "").strip().lower().replace(" ", "_")
     if not NAME.match(name):
         raise ValueError("a name with letters, digits, - and _ only (at most 40)")
@@ -642,7 +642,7 @@ def new_model_project(name, model):
         f.write(data)
     save(os.path.join(folder, "inpainting.json"), {"name": name, "start": "model", "sources": [], "parts": []})
     save(os.path.join(folder, "import_request.json"), {"file": os.path.relpath(path, PROJECT), "file_name": model.get("name"),
-                                                      "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+                                                      "rig": bool(rig), "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
     return name
 
 
@@ -1004,7 +1004,7 @@ class Page(BaseHTTPRequestHandler):
                 return self.answer({"saved": True})
             if urllib.parse.urlparse(self.path).path == "/api/new":
                 if data.get("model"):  # the scenario's second choice: an own 3D model
-                    return self.answer({"name": new_model_project(data.get("name"), data.get("model"))})
+                    return self.answer({"name": new_model_project(data.get("name"), data.get("model"), data.get("rig"))})
                 return self.answer({"name": new_project(data.get("name"), data.get("files"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit":
                 return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"), data.get("kind"))})

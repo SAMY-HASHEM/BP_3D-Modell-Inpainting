@@ -823,15 +823,18 @@ def do_import(name):
     request = json.load(open(request_path))
     os.remove(request_path)  # once: a failed import is said in the chat, not tried again and again
     let_go()
+    rig_it = request.get("rig", True)  # the user's choice at upload (Dec 7); an older request: rigged as before
     inpainting_says(name, f"Your model **{request.get('file_name') or 'model'}** is here. I'm reading it: its meshes, its "
-                          "colours, and whether it has a skeleton. Without one it goes through the rigging (about 6 minutes).")
+                          "colours, and whether it has a skeleton. " + ("Without one it goes through the rigging (about 6 "
+                          "minutes), as you asked." if rig_it else "You chose no rigging: a skeleton in the file is kept, "
+                          "else it stays without one (no poses)."))
     print(time.strftime("%H:%M:%S"), "import", name, flush=True)
-    busy_with(name, "import", "Importing your model: its meshes and colours", expect=240)
+    busy_with(name, "import", "Importing your model: its meshes and colours", expect=600 if rig_it else 90)
 
     def said(text):
         print("  ", text, flush=True)
         progress(text)
-    ready = import_model(os.path.join(PROJECT, request["file"]), folder, report=said)
+    ready = import_model(os.path.join(PROJECT, request["file"]), folder, rig_it=rig_it, report=said)
     base = os.path.join(folder, "base_3d")
     shown = next(p for p in (os.path.join(base, str(ready.get("skeleton") or "")), os.path.join(base, "rig_rigged.glb"),
                              os.path.join(base, "shape.glb")) if os.path.isfile(p))  # at shape.glb's size and place
