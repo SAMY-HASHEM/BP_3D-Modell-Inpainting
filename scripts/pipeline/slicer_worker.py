@@ -264,7 +264,7 @@ def match_skin(out, glb):
     px = np.concatenate([p[..., :3][p[..., 3] > 200] for p in pics])
     lum = px.mean(1)
     target = np.median(px[(lum > np.percentile(lum, 40)) & (lum < np.percentile(lum, 95))], 0)
-    scene = trimesh.load(glb, force="scene")
+    scene = trimesh.load(glb, file_type="glb", force="scene")  # the name may end in .tmp
     for g in scene.geometry.values():
         mat = g.visual.material
         tex = getattr(mat, "baseColorTexture", None)
