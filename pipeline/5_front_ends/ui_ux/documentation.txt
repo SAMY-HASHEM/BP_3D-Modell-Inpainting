@@ -4,21 +4,22 @@ UI / UX: THE INPAINTING STUDIO
 What it is
 ----------
 The new user interface: the whole website as one window. The pipeline as nodes, as in ComfyUI, but it only ever
-flows one way, left to right (the sketch: design/main- panal.png, the data rows on the left, arrows into the total
-workflow on the right). Started Dec 1; first a skeleton with placeholders, to be worked out together.
+flows one way, left to right (the sketch: design/main- panal.png). The flow (Samy, Dec 1):
 
-    1 Input    rows of data + prompt (a picture or a 3D model each); "Add data" for more
-    2 Edit     the board the artist works on, with a drawing tablet or a mouse:
-                 Pen        draws; a drawing tablet's pressure makes the line thicker
-                 Highlight  paints over an area
-                 Point      a numbered point on the part meant
-                 Box        an area box
-                 Critique   a numbered note pinned to a place, as an art critic would write it
-                 Undo / Clear, and the prompt below the board
-    3 Output   the result (3D model, pictures, the judges' verdict): a placeholder, Run is not connected yet
+    1 Start        what do you start with: a 3D model you have, or a picture (a 3D model is made from it first)
+    2 The assets   each in its own window:
+                     3D model   upload it; then its state (importing, rigged) and "Another model…"
+                     Picture    (the other way in) the pictures, a name, "Make the 3D model"; a drawing board on the
+                                picture (pen with a drawing tablet's pressure, highlight, point, box, an art critic's notes)
+                     The part   which part to change, what it should become, a picture of it (optional), Find it
+    3 Place        the 3D model and part go in here: the model in 3D with the AI's centre point (yellow) and its area
+                   cube (blue); move the point (click on the model) and move, size or turn the cube, then Make it
+      Chat         every step said, the AI's questions; write and send pictures here
+    (what comes after Place: to be said by Samy)
 
-The floor pans (drag the empty space) and zooms (the mouse wheel); a node is moved by its title, but never past the
-node before or after it, so the flow stays left to right. Fit shows everything.
+The floor pans (drag the empty space) and zooms (the mouse wheel on it); a node moves by its title, but never into
+another column, so the flow stays left to right; the wires may join (the model and the part both go into Place).
+Each node can take the whole screen (⛶). Fit shows everything.
 
 Where it runs
 -------------
@@ -27,9 +28,11 @@ Or open index.html straight in a browser.
 
 Files
 -----
-index.html   the window: the three nodes
+index.html   the window: the nodes
 studio.css   the look: graphite, one soft sand accent (the logo's), big controls, nothing pure black or white
-studio.js    panning and zooming, the wires, the input rows, the drawing tools
+studio.js    the floor, the nodes and their columns, the wires, the way in (model or picture), the drawing board
+inpainting.js  the Inpainting page's work (from web/inpainting.html): projects, chat, the part, the point and cube, 3D
+FEATURES.txt   every feature of the old pages, ticked as it works here
 logo.png     from design/
 
 Not yet

@@ -1,6 +1,8 @@
 // Inpainting Studio: the window itself. One floor, the pipeline as nodes flowing one way, left to right (the sketch,
-// design/main- panal.png). This file: the floor (pan, zoom), the nodes (moved by their title, never past each other),
-// the wires, the Edit node's tabs, full screen for a node, the menu, and the drawing board.
+// design/main- panal.png): Start -> the assets (the 3D model or the picture; the part) -> Place -> Chat. This file: the
+// floor (pan, zoom), the nodes in their columns (moved by their title, never into another column), the wires (they may
+// join: the model and the part both go into Place), the way chosen (3D model or picture), full screen for a node, the
+// menu, and the drawing board.
 // The Inpainting page's work (projects, chat, edit, 3D) is in inpainting.js.
 "use strict";
 
@@ -12,7 +14,11 @@ const keep = { get: k => { try { return localStorage.getItem(k); } catch { retur
 /* ---------------------------------------------------------------- the floor: pan, zoom */
 const stage = $("#stage"), world = $("#world"), wires = $("#wires");
 const view = { x: 0, y: 0, k: 1 };
-const ORDER = ["node-input", "node-edit", "node-output"];  // the one direction: each feeds the next
+// the wires: from -> to (always out on the right of one, in on the left of the other: one direction)
+const EDGES = [["node-start", "node-model"], ["node-start", "node-picture"], ["node-start", "node-part"],
+               ["node-model", "node-place"], ["node-picture", "node-place"], ["node-part", "node-place"],
+               ["node-place", "node-chat"]];
+const shown = node => node && !node.hidden;
 
 function place() {
   world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
@@ -59,10 +65,12 @@ for (const node of $$(".node")) {
   head.addEventListener("pointermove", e => {
     if (!drag) return;
     let left = drag.left + (e.clientX - drag.x) / view.k;
-    const i = ORDER.indexOf(node.id);
-    const before = i > 0 ? $("#" + ORDER[i - 1]) : null, after = i < ORDER.length - 1 ? $("#" + ORDER[i + 1]) : null;
-    if (before) left = Math.max(left, before.offsetLeft + before.offsetWidth + 60);
-    if (after) left = Math.min(left, after.offsetLeft - node.offsetWidth - 60);
+    const col = +node.dataset.col;  // never into the column before or after: the flow stays left to right
+    for (const o of $$(".node")) {
+      if (!shown(o) || o === node) continue;
+      if (+o.dataset.col < col) left = Math.max(left, o.offsetLeft + o.offsetWidth + 60);
+      if (+o.dataset.col > col) left = Math.min(left, o.offsetLeft - node.offsetWidth - 60);
+    }
     node.style.left = left + "px";
     node.style.top = drag.top + (e.clientY - drag.y) / view.k + "px";
     drawWires();
@@ -75,7 +83,7 @@ for (const node of $$(".node")) {
 }
 
 function fit() {
-  const nodes = $$(".node");
+  const nodes = $$(".node").filter(shown);
   const left = Math.min(...nodes.map(n => n.offsetLeft)), top = Math.min(...nodes.map(n => n.offsetTop));
   const right = Math.max(...nodes.map(n => n.offsetLeft + n.offsetWidth));
   const bottom = Math.max(...nodes.map(n => n.offsetTop + n.offsetHeight));
@@ -98,8 +106,9 @@ function portCentre(port) {
 }
 function drawWires() {
   const parts = [];
-  for (let i = 0; i < ORDER.length - 1; i++) {
-    const a = portCentre($(`#${ORDER[i]} .port.out`)), b = portCentre($(`#${ORDER[i + 1]} .port.in`));
+  for (const [from, to] of EDGES) {
+    if (!shown($("#" + from)) || !shown($("#" + to))) continue;
+    const a = portCentre($(`#${from} .port.out`)), b = portCentre($(`#${to} .port.in`));
     const bend = Math.max(60, (b.x - a.x) / 2);
     parts.push(`<path d="M${a.x},${a.y} C${a.x + bend},${a.y} ${b.x - bend},${b.y} ${b.x - 9},${b.y}"/>`);
     parts.push(`<polygon class="arrow" points="${b.x - 12},${b.y - 7} ${b.x},${b.y} ${b.x - 12},${b.y + 7}"/>`);
@@ -108,15 +117,20 @@ function drawWires() {
 }
 new ResizeObserver(drawWires).observe(world);
 
-/* ---------------------------------------------------------------- the Edit node's tabs; a node on the whole screen */
-function tab(name) {
-  for (const b of $$("#node-edit .tab")) b.classList.toggle("on", b.dataset.tab === name);
-  for (const p of $$("#node-edit .pane")) p.hidden = p.dataset.pane !== name;
-  if (name === "chat") { const badge = $("#chatbadge"); badge.hidden = true; badge.textContent = ""; }
-  if (name === "draw") sizeInk();
-  keep.set("studio.tab", name);
+/* ---------------------------------------------------------------- the way in: a 3D model or a picture; a node on the whole screen */
+function path(way) {  // "model" or "picture": only that asset's window (and its wires) is shown
+  for (const node of $$(".node[data-path]")) node.hidden = node.dataset.path !== way;
+  for (const b of [$("#pickmodel"), $("#pickmake")]) b.classList.toggle("on", (b.id === "pickmodel") === (way === "model"));
+  drawWires();
 }
-for (const b of $$("#node-edit .tab")) b.addEventListener("click", () => tab(b.dataset.tab));
+function focus(id) {  // a node brought into the middle of the window
+  const node = $("#" + id); if (!shown(node)) return;
+  const r = stage.getBoundingClientRect();
+  view.x = r.width / 2 - (node.offsetLeft + node.offsetWidth / 2) * view.k;
+  view.y = Math.max(20, r.height / 2 - (node.offsetTop + node.offsetHeight / 2) * view.k);
+  place();
+}
+$("#node-chat").addEventListener("pointerdown", () => { const badge = $("#chatbadge"); badge.hidden = true; badge.textContent = ""; });
 
 for (const b of $$(".nodefull")) {
   b.addEventListener("click", () => {
@@ -229,7 +243,7 @@ ink.addEventListener("pointerup", () => {
 $("#undo").addEventListener("click", () => { marks.pop(); redraw(); });
 $("#clear").addEventListener("click", () => { marks.length = 0; redraw(); });
 addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "z" && !$("#node-edit [data-pane=draw]").hidden && !e.target.closest("input, textarea")) {
+  if ((e.ctrlKey || e.metaKey) && e.key === "z" && $("#drawwrap").open && !e.target.closest("input, textarea")) {
     e.preventDefault(); marks.pop(); redraw();
   }
 });
@@ -252,9 +266,10 @@ addEventListener("error", e => fault(`${e.message} (${(e.filename || "").split("
 addEventListener("unhandledrejection", e => fault(String(e.reason && e.reason.message || e.reason)));
 
 /* ---------------------------------------------------------------- for inpainting.js; start */
-window.studio = { tab, board, wires: drawWires, fit };
+$("#drawwrap").addEventListener("toggle", () => { sizeInk(); drawWires(); });
+window.studio = { path, focus, board, wires: drawWires, fit };
 requestAnimationFrame(() => {
-  tab(keep.get("studio.tab") || "chat");
+  path("model");
   fit();
   document.fonts?.ready.then(() => { if (!touched) fit(); });
 });

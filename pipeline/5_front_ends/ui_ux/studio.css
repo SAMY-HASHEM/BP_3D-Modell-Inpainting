@@ -124,7 +124,7 @@ input[type=range] { accent-color: var(--accent); width: 100%; height: 28px; }
 .data:hover { border-color: var(--accent); color: var(--text); }
 .data span { font-size: 13px; }
 #composer textarea { flex: 1; min-height: 78px; }
-#node-input.drop { outline: 2px dashed var(--accent); outline-offset: 4px; }
+#node-chat.drop { outline: 2px dashed var(--accent); outline-offset: 4px; }
 #composer.busy textarea { opacity: .55; }
 #attached { margin-bottom: 10px; }
 #attached:empty { display: none; }
@@ -254,3 +254,36 @@ dialog label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 1
   #brand span, #status { display: none; }
   .choices { grid-template-columns: 1fr; }
 }
+
+/* ---- the flow (Dec 1): Start -> the assets -> Place -> Chat */
+.node[hidden] { display: none; }
+#node-start { width: 380px; }
+.choices.one { grid-template-columns: 1fr; margin: 0; }
+.choices.one .choice { min-height: 0; padding: 16px 18px; background: var(--deep); }
+.choice.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.asset { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 17px; }
+.asset .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); flex: none; }
+#modelnow { margin-bottom: 14px; padding-bottom: 14px; }
+#modelnow:not([hidden]) + #modelform:not([hidden]) { border-top: 1px solid var(--line); padding-top: 14px; }
+#modelform[hidden], #modelnow[hidden] { display: none; }
+#partwait { margin: 0; }
+details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size: 14px; }
+#drawwrap { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
+#drawwrap #board { height: 380px; }
+
+/* Place: the 3D view, the point and cube tools under it */
+#node-place #view { height: 560px; }
+#node-place #editpanel { margin-top: 12px; }
+#node-place.full #editpanel { flex: none; }
+#editpanel .eprow button { min-height: 42px; }
+
+/* Chat */
+#node-chat { width: 540px; }
+#node-chat #messages { height: 560px; }
+#node-chat.full #messages { height: auto; flex: 1; }
+#composer { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+#composer .row { margin-bottom: 0; align-items: flex-end; }
+#composer .data { width: 52px; min-height: 52px; }
+#composer textarea { min-height: 52px; }
+#send { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; min-height: 52px; padding: 0 18px; }
+#chatbadge { margin-left: 4px; }
