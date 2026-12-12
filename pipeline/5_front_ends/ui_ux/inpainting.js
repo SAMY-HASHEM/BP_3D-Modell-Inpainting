@@ -1195,9 +1195,9 @@ function drawFaces(last, stage) {
   facesKey = key;
   $("#facesgrid").replaceChildren(...F.cubes.map(c => h("div", { class: "facecube" },
     h("h4", {}, F.cubes.length > 1 ? `Cube ${c.index + 1}` : "The cube", h("span", { class: "muted" }, "  before · after")),
-    ...c.faces.map(f => h("div", { class: "facerow" }, h("span", { class: "facename" }, f.face,
-      ["top", "bottom"].includes(f.face) ? h("small", { title: "Seen from above-front / below-front: straight down or up, the picture model cannot paint it" }, h("br"), "tilted 50°") : ""),
-      pic(f.before, "before"), pic(f.after, f.good === false ? "after ⚠ the picture model did not keep to the part (best of 3)" : "after"))))));
+    ...c.faces.map(f => h("div", { class: "facerow" }, h("span", { class: "facename" }, f.face),
+      pic(f.before, "before: inside the cube"),
+      pic(f.after, f.good === false ? `after ⚠ the photo judge: ${f.say || "off"} (best of 3)` : "after: what it should look like"))))));
 }
 async function paintFaces(seed) {
   if (!EDIT.id) return;

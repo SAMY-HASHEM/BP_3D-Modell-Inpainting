@@ -856,7 +856,7 @@ def do_edit(name, edit):
     points_path = os.path.join(folder, "points.json")
     n = len(json.load(open(points_path))["points"]) if os.path.isfile(points_path) else 1
     busy_with(name, *{"points": ("find", "Finding the part on the model", None, 270),
-                      "faces": ("faces", "Painting the six faces", 6 * n, 100 * 6 * n),
+                      "faces": ("faces", "Painting the whole figure from the six sides", 6, 6 * 110 + 60),
                       "mask": ("mask", "Making the mask", None, 60)}.get(until, ("make", "Making it new (VoxHammer)", None, 900)))
 
     def report(text):
@@ -914,18 +914,22 @@ def step_faces(name, folder, job, report):
     old = face_pairs.read_json(os.path.join(folder, "faces.json")) if os.path.isfile(os.path.join(folder, "faces.json")) else {}
     seed = job.get("seed") or old.get("seed") or 1
     n = len(json.load(open(os.path.join(folder, "points.json")))["points"])
-    inpainting_says(name, f"3.3 the six faces of {'every' if n > 1 else 'the'} cube: each painted the way the "
-                          f"{request['part']} should look after ({6 * n} pictures, about {round(6 * n * 100 / 60)} minutes: some 100 s each)…")
+    inpainting_says(name, f"3.3 the six faces of {'every' if n > 1 else 'the'} cube: before, only what is inside the cube, "
+                          f"seen through each face; after, the whole figure painted from that side the way the {request['part']} "
+                          "should look, checked by the photo judge, and cut to the cube's square (6 paintings, about 12 minutes)…")
     def said(t):  # each face: the log only, and the loading bar (cube 2, back: painting the after (2 of 6))
         print("  ", t, flush=True)
-        m = re.search(r"cube (\d+), (\w+): painting the after \((\d+) of (\d+)\)", t)
+        m = re.search(r"painting the whole figure from ([\w ]+?) \((\d+) of (\d+)\)( again)?", t)
         if m:
-            c, k, per = int(m.group(1)), int(m.group(3)), int(m.group(4))
-            progress(f"Painting cube {c}, {m.group(2)} ({(c - 1) * per + k} of {n * per})", done=(c - 1) * per + k - 1, of=n * per)
+            k, of = int(m.group(2)), int(m.group(3))
+            progress(f"Painting the whole figure from {m.group(1)}{' (again: the judge said it was off)' if m.group(4) else ''}",
+                     done=k - 1, of=of)
+        elif "photo judge checks" in t:
+            progress("The photo judge checks the paintings")
     faces = face_pairs.make(folder, seed, said)
     chat_pictures(name, f"The six faces, before and after, from every side of {'every' if n > 1 else 'the'} cube "
                         f"({faces['painted']} painted, {faces['seconds']} s"
-                        + (f"; {len(faces['poor'])} did not keep to the part even after {face_pairs.TRIES} tries, marked"
+                        + (f"; {len(faces['poor'])} face(s) the photo judge still found off after {face_pairs.TRIES} tries, marked"
                            if faces.get("poor") else "") +
                         "). Look at them in **5 Six faces**: the after pictures say what is masked. Right: confirm them, "
                         "and the mask is made (6).",
