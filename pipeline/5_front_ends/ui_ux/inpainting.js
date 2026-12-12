@@ -127,6 +127,7 @@ $("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; la
 let shown = 0;  // which project the 3D view shows: goes up at every switch, so a load still under way for the old project is thrown away
 function clear3d() {  // the 3D view empty: every model, the skeleton, the move tool, one by one
   shown++; LOADS.clear(); loading("", undefined);  // another project: its downloads' bars go
+  if (typeof spShown !== "undefined") { spShown = ""; spWant = null; }  // the simple panel sets the new project's view afresh
   if (typeof dropEdit === "function" && typeof EDIT !== "undefined") dropEdit();
   if (typeof gizmo !== "undefined") gizmo.detach(); selected = null; $("#modes").classList.remove("show");
   for (const id in loaded) { const o = loaded[id].object; parts.remove(o);
@@ -147,7 +148,7 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     loading(url);
     if (epoch !== shown || loaded[part.id] !== have) return;  // another project by now, or a newer file came first
     if (have) parts.remove(have.object);
-    loaded[part.id] = { url, object: g.scene, home: g.scene.position.clone(), on: have ? have.on : true, name: part.name,
+    loaded[part.id] = { url, object: g.scene, home: g.scene.position.clone(), on: have ? have.on : !(SIMPLE && spWant) || spWant.includes(part.id), name: part.name,
                         place: part.place, manual: part.manual || null, opacity: have ? have.opacity : 1 };
     // every material set solid (or to the see-through the layer had) as soon as it is loaded: a file's own material
     // marked see-through was drawn in the wrong order and parts of the model were not seen until the Skeleton
@@ -159,7 +160,7 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     setTimeout(poseTab, 0);
     parts.add(g.scene);
     if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; layoutIs(); }
-    arrange(); legend(); if (!have) fit();
+    arrange(); legend(); if (!have && loaded[part.id].on) fit();
     let faces = 0;
     for (const id in loaded) loaded[id].object.traverse(m => { if (m.isMesh && m.geometry) faces += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
     renderer.setPixelRatio(faces > 400000 ? 1 : Math.min(devicePixelRatio, 2)); resize(); wake(1000);
@@ -1147,7 +1148,7 @@ document.addEventListener("pointerover", e => { overNode = e.target.closest?.(".
 // ---- THE SIMPLE PANEL (Samy, Dec 7, as in the video): paint on the model, say how it changes, Make. A draft edit holds
 // the paint (made as soon as a model is open); Make runs the whole chain (api/edit_start); the result loops back as the
 // model of the next draft, and the history starts a draft from any earlier step.
-let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null, spShown = "";
+let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null, spShown = "", spWant = null;
 $("#view").append($("#paintbar"));  // the brushes live in the 3D view, beside the model: never folded away with a card
 function setSimple(on) {
   SIMPLE = on; store.set("studio.simple", on ? "1" : "0");
@@ -1155,7 +1156,7 @@ function setSimple(on) {
   $("#simple").hidden = !on; $("#stage").hidden = on;
   $("#modeswitch").textContent = on ? "Nodes" : "Simple"; $("#fitall").hidden = on;
   $("#modeswitch").title = on ? "Every step as nodes (cube, six faces, mask: each checked by hand)" : "The simple panel: paint, say it, Make";
-  if (!on) { for (const id in loaded) loaded[id].on = true; spShown = ""; arrange(); }  // the nodes show every model
+  if (!on) { for (const id in loaded) loaded[id].on = true; spShown = ""; spWant = null; arrange(); }  // the nodes show every model
   if (lastState) drawEditPanel(lastState); else homeView();
   setTimeout(() => { resize(); wake(); window.studio?.layout(); }, 30);
 }
@@ -1293,11 +1294,17 @@ function drawSimple(st) {
   // after, side by side), to look at before choosing
   const hostId = e => String(e?.model || "").startsWith("edits/") ? "02_character" : "01_base_body";
   const want = stuck ? [hostId(last), "03_try"] : open ? [hostId(open)] : null;
-  if (want && want.every(id => loaded[id])) {
-    let changed = !sideBySide; sideBySide = true; chosenLayout = true;
-    for (const id in loaded) { const on = want.includes(id); if (loaded[id].on !== on) { loaded[id].on = on; changed = true; } }
-    const key = want.join();
-    if (changed || spShown !== key) { spShown = key; layoutIs(); arrange(); fit(); wake(); }
+  // Set only when what should be seen changes (another edit, a result arriving, a wanted model loaded), never on every
+  // refresh: it used to be forced each second, so a model shown or hidden by hand flipped back, and each flip re-fitted
+  // the camera (Samy, Dec 11: "showing / not showing the models is glitching"). Until a wanted model is there, the
+  // view stays as it is (its loading bar shows).
+  if (want && want.some(id => loaded[id])) {
+    const key = want.join() + "|" + want.filter(id => loaded[id]).join();
+    if (spShown !== key) {
+      spShown = key; spWant = want; sideBySide = true; chosenLayout = true;
+      for (const id in loaded) loaded[id].on = want.includes(id);
+      layoutIs(); arrange(); legend(); fit(); wake();
+    }
   }
   // the history: the model, then every made step; click one to edit on from it
   const steps = [{ id: "base", label: "The model", sub: "as uploaded", ok: true }]
