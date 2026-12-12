@@ -27,20 +27,21 @@ import slicer_page as page  # noqa: E402
 NO_LIGHT = ("Completely flat, even, shadowless lighting like an unlit base-colour texture: no shadows, no highlights, "
             "no shine, no reflections, no rim light, no dark or bright sides; every surface shows only its own colour. "
             "Plain flat #808080 grey background, no shadow on the floor, no text.")
-APOSE = ("Show only this woman, alone: remove the cat, the rifle, the pistol and its holster, every weapon. "
-         "She stands in a wide A-pose seen exactly {side}: standing straight, the head straight, arms straight down "
-         "and away from the body at 45 degrees, hands open, the legs straight and wide apart, the feet one and a half "
-         "shoulder widths apart, flat on the ground, a clear gap between the legs all the way up. Keep her face, hair, "
-         "body and every piece of her outfit exactly as they are, whole, nothing cut by the picture's edge. ")
+APOSE = ("Show only this character, alone: remove anything held in the hands (weapons, tools) and any animal or "
+         "object next to it. It stands in a wide A-pose seen exactly {side}: standing straight, the head straight, arms "
+         "straight down and away from the body at 45 degrees, hands open, the legs straight and wide apart, the feet "
+         "one and a half shoulder widths apart, flat on the ground, a clear gap between the legs all the way up. Keep "
+         "its face, hair, headwear, body and every piece of its outfit exactly as they are, whole, nothing cut by the "
+         "picture's edge. ")
 
 
 KEEP = ("Every detail of the outfit stays exactly as it is in this picture, in the same place: every strap, belt and "
         "buckle, every chain, stud and seam, every fold. Nothing is added from other views and nothing is left out. ")
-SIDE = ("The same character in the same wide A-pose, seen exactly from her left side in profile (the camera turned 90 "
-        "degrees): she looks to the left of the picture, her body seen from the side, the arm nearest to the camera in "
+SIDE = ("The same character in the same wide A-pose, seen exactly from its left side in profile (the camera turned 90 "
+        "degrees): it looks to the left of the picture, its body seen from the side, the arm nearest to the camera in "
         "front of the body, the legs one behind the other only as far as the wide stance shows from the side. The same "
         "height, the same size and the same position of head and feet in the picture as here. Every piece of the "
-        "outfit as it looks from the side, matching the second picture (her back). ")
+        "outfit as it looks from the side, matching the second picture (its back). ")
 
 
 def new(name, pictures):
@@ -80,7 +81,7 @@ def apose(name):
     i_front = page.add_made(name, front)
     best = None
     for seed in (1, 2, 3):  # the back must be the front's pose: its outline mirrored on the front's
-        back = sp.edit(back_in, APOSE.format(side="from behind, her back to the camera") + KEEP +
+        back = sp.edit(back_in, APOSE.format(side="from behind, its back to the camera") + KEEP +
                        "Exactly the same pose, leg spread, arm angles, size and position as the second picture. " + NO_LIGHT,
                        seed=seed, reference=front)
         score = matches(front, back)
@@ -97,11 +98,11 @@ def apose(name):
     print("front", i_front + 1, "back", i_back + 1, f"match {best[0]:.0%}")
 
 
-BASE = ("Turn her into a smooth bare mannequin body with exactly her body: remove all the clothes, the coat, the "
-        "belts, the straps, the tights, the shoes, the hair, the jewellery and every accessory. Exactly the same body "
+BASE = ("Turn the character into a smooth bare mannequin body with exactly its body: remove all the clothes, the "
+        "hat and headwear, the belts, the straps, the shoes, the hair, the jewellery and every accessory. Exactly the same body "
         "shape and size 1 to 1: the same shoulders, chest, waist, hips, bottom, thighs, legs and feet, the same height, "
         "the same wide A-pose, the same size and position in the picture, the same camera. Where clothes were wide, "
-        "the body under them is a normal slim body of the same build. A smooth bald head with her face shape, smooth "
+        "the body under them is a normal body of the same build. A smooth bald head with its face shape, smooth "
         "hands and bare feet standing flat. Like a shop mannequin it has no anatomical details: a smooth rounded chest "
         "without any points, a smooth plain crotch, no muscle lines. Uncoloured: one even matte light-grey clay "
         "material all over, like an untextured 3D model. ")
@@ -168,7 +169,7 @@ def sides(name):
     pic = lambda i: Image.open(os.path.join(page.PROJECT, plan["sources"][made[i]])).convert("RGB")
     off, apose_side = side(name, pic(0), pic(1), SIDE + KEEP, "A-pose")
     i_a = page.add_made(name, apose_side)
-    off_b, base_side = side(name, apose_side, pic(3), BASE + "Seen exactly from her left side in profile, the same as "
+    off_b, base_side = side(name, apose_side, pic(3), BASE + "Seen exactly from its left side in profile, the same as "
                             "this picture: the same pose, height, size and position. ", "base", tries=2)
     i_b = page.add_made(name, base_side)
     sp.stop()
@@ -636,6 +637,29 @@ def section_mask(name, model_path, sections, room=2, grid=64, smooth=1.0):
         g = lab == 1 + np.argmax(ndimage.sum(g, lab, range(1, k + 1)))
     keep = g.reshape(-1)
     return model[keep], idx[keep]
+
+
+def size_check(before_path, after_path, steps=24, limit=0.04):
+    """How much bigger the new model is than the old one, height by height (the user, Nov 25: "the new part is
+    bigger, the head swims inside it"): at each height the body's width (across the torso, arms left out by keeping
+    near the middle) and depth, before and after, in shares of the model's height. Returns the rows and the heights
+    where the new one is bigger than `limit` (outfit room included) in width or depth."""
+    import trimesh
+    a = trimesh.load(before_path, force="mesh"); b = trimesh.load(after_path, force="mesh")
+    lo, hi = a.bounds
+    H = hi[1] - lo[1]
+    rows_, big = [], []
+    for k in range(steps):
+        y = lo[1] + (k + 0.5) / steps * H
+        def size(m):
+            v = m.vertices[np.abs(m.vertices[:, 1] - y) < 0.004 * H]
+            v = v[np.abs(v[:, 0] - (lo[0] + hi[0]) / 2) < 0.12 * H] if len(v) else v
+            return (np.ptp(v[:, 0]) / H, np.ptp(v[:, 2]) / H) if len(v) > 10 else (0.0, 0.0)
+        (wa, da), (wb, db) = size(a), size(b)
+        rows_.append(((k + 0.5) / steps, wa, da, wb, db))
+        if wb - wa > limit or db - da > limit:
+            big.append(round((k + 0.5) / steps, 2))
+    return rows_, big
 
 
 if __name__ == "__main__":
