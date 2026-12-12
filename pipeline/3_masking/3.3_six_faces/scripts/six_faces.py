@@ -35,9 +35,10 @@ AROUND = 0.5  # the model's surface within this share of the cube's size around 
 FRAME = 1.7   # the photo shows this many times the cube's size
 
 
-def photograph_cube(mesh, colours, box, size=384, outline=True, faces=None):
+def photograph_cube(mesh, colours, box, size=384, outline=True, faces=None, cull=False):
     """The six photos of one cube: [(name, picture, right, up)]. outline: the cube's edges drawn (blue). faces: other
-    cameras than FACES ({name: (right, up, towards the camera)})."""
+    cameras than FACES ({name: (right, up, towards the camera)}). cull: only the triangles that face the camera (the
+    body around the cube is cut open: seen from the far side, its inside covered the part, Dec 7)."""
     import nvdiffrast.torch as dr
     import torch
     v, f = np.asarray(mesh.vertices), np.asarray(mesh.faces)
@@ -51,11 +52,18 @@ def photograph_cube(mesh, colours, box, size=384, outline=True, faces=None):
     out = []
     if not len(f):
         f = np.zeros((1, 3), int)
-    ft = torch.tensor(f, dtype=torch.int32, device="cuda")
+    ft_all = torch.tensor(f, dtype=torch.int32, device="cuda")
     for name, (right, up, toward) in (faces or FACES).items():
         R = np.array([right, up, toward], float)
         span = np.abs((corners - centre) @ R[:2].T).max() * FRAME
         p = (v - centre) @ R.T / span
+        ft = ft_all
+        keep = np.ones(len(f), bool)
+        if cull:
+            a, b, c_ = p[f[:, 0], :2], p[f[:, 1], :2], p[f[:, 2], :2]
+            keep &= (b[:, 0] - a[:, 0]) * (c_[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c_[:, 0] - a[:, 0]) > 0
+        if not keep.all():
+            ft = torch.tensor(f[keep] if keep.any() else f[:1], dtype=torch.int32, device="cuda")
         clip = torch.tensor(np.stack([p[:, 0], p[:, 1], -p[:, 2] * 0.25, np.ones(len(p))], 1), dtype=torch.float32, device="cuda")
         rast, _ = dr.rasterize(ctx, clip[None], ft, (size, size))
         hit = rast[0, ..., 3].cpu().numpy() > 0

@@ -17,8 +17,9 @@ else it is painted again with another seed (TRIES in all), the best one kept.
     python pipeline/3_masking/3.3_six_faces/scripts/face_pairs.py <edit folder> [--seed 1]
 
 Writes into the edit folder: faces.json (every cube, every face: its pictures, the camera's right and up in the model,
-the instruction; "key": the cubes it was made for) and faces/: pair_<cube>_<face>_{before,after}.jpg (with the
-outline), pair_<cube>_<face>_{before,after}_clean.png, pairs_<cube>.jpg (the six pairs on one sheet).
+the instruction, the fit; "key": the cubes it was made for) and faces/: pair_<cube>_<face>_{before,after}.jpg (with
+the outline), pair_<cube>_<face>_{before,after}_clean.png, pair_<cube>_<face>_after_raw.png (as the picture model
+painted it, before the outside was put back), pairs_<cube>.jpg (the six pairs on one sheet).
 A face whose cube and instruction did not change is not painted again.
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
@@ -49,6 +50,10 @@ CAMERAS = dict(six_faces.FACES, top=((1, 0, 0), (0, np.cos(_t), -np.sin(_t)), (0
                bottom=((1, 0, 0), (0, np.cos(_t), np.sin(_t)), (0, -np.sin(_t), np.cos(_t))))
 TRIES = 3     # paintings at most for one face, when the fit is bad
 INSIDE, COVERED = 0.97, 0.6  # a good painting: this much of it on or near the part, this much of the part covered
+# Outside the cube nothing can change (the mask is inside it), so the after picture keeps the before there (keep_outside):
+# the picture model recoloured the model all over (the sword, Dec 7: the whole shirt steel-blue; the boots: the grey leg
+# skin-coloured, from the reference picture). What it paints out over the empty background stays: a blade reaching out
+# of the cube shows that the cube is too small. How much it had recoloured outside is kept as "recoloured".
 
 
 def read_json(path):
@@ -111,23 +116,62 @@ def flat_background(after, before, near=16):
     return Image.fromarray(a.astype(np.uint8))
 
 
-def fit(before, after):
-    """How well a painting keeps to the part: (inside, covered). inside: the share of what is painted that lies on or
-    near (12 of 256 pixels) the part in the before photo; covered: the share of the part still painted over. A whole
-    figure drawn into the picture, or a boot somewhere else, has little inside or covers little."""
-    from scipy import ndimage
+def cube_outline(box, right, up, toward, size):
+    """The cube's outline in a face photo (as six_faces frames it): a picture of size x size, True inside."""
+    from scipy.spatial import ConvexHull
+    corners = cube_area.corners_of(box)
+    centre = corners.mean(0)
+    R = np.array([right, up, toward], float)
+    span = np.abs((corners - centre) @ R[:2].T).max() * six_faces.FRAME
+    xy = (corners - centre) @ R.T / span
+    px = np.stack([(xy[:, 0] + 1) * size / 2, (1 - xy[:, 1]) * size / 2], 1)
+    hull = px[ConvexHull(px).vertices]
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).polygon([tuple(p) for p in hull], fill=255)
+    return np.asarray(m) > 0
 
-    def shape(img):
-        a = np.asarray(img.convert("RGB").resize((256, 256))).astype(int)
-        return ~((np.abs(a - GREY) <= 12).all(2))
-    b, a = shape(before), shape(after)
+
+def keep_outside(before, after, inside_cube):
+    """The after picture with the before outside the cube's outline (a soft edge), except what is painted out over the
+    empty background. inside_cube: True inside the outline, the pictures' size."""
+    from PIL import ImageFilter
+    from scipy import ndimage
+    A = np.asarray(after.convert("RGB")).astype(np.float32)
+    B = np.asarray(before.convert("RGB").resize(after.size)).astype(np.float32)
+    grow = max(2, after.width // 64)
+    cube = Image.fromarray((ndimage.binary_dilation(inside_cube, iterations=grow) * 255).astype(np.uint8))
+    alpha = np.asarray(cube.filter(ImageFilter.GaussianBlur(grow / 2)), np.float32) / 255
+    over_background = (np.abs(B - GREY) <= 3).all(2) & ~(np.abs(A - GREY) <= 12).all(2)
+    alpha = np.maximum(alpha, over_background)[..., None]
+    return Image.fromarray((B * (1 - alpha) + A * alpha).round().clip(0, 255).astype(np.uint8))
+
+
+def fit(before, after, inside_cube=None):
+    """How well a painting keeps to the part: (inside, covered, kept). inside: the share of what is painted that lies
+    on or near (12 of 256 pixels) the part in the before photo; covered: the share of the part still painted over; kept:
+    the share of the model outside the cube's outline (inside_cube: True inside it, 256 x 256) whose colour stayed. A
+    whole figure drawn into the picture, or a boot somewhere else, has little inside or covers little; the whole model
+    recoloured keeps little."""
+    from scipy import ndimage
+    A = np.asarray(after.convert("RGB").resize((256, 256))).astype(int)
+    B = np.asarray(before.convert("RGB").resize((256, 256))).astype(int)
+    b, a = ~((np.abs(B - GREY) <= 12).all(2)), ~((np.abs(A - GREY) <= 12).all(2))
     near = ndimage.binary_dilation(b, iterations=12)
-    return round(float(1 - (a & ~near).sum() / max(1, a.sum())), 3), round(float((b & a).sum() / max(1, b.sum())), 3)
+    inside = round(float(1 - (a & ~near).sum() / max(1, a.sum())), 3)
+    covered = round(float((b & a).sum() / max(1, b.sum())), 3)
+    kept = 1.0
+    if inside_cube is not None:
+        out = b & ~ndimage.binary_dilation(inside_cube, iterations=6)  # the model outside the cube (a little room)
+        if out.sum() > 200:
+            kept = round(float((np.abs(A - B).mean(2)[out] <= 40).mean()), 3)
+    return inside, covered, kept
 
 
 def clean_photos(mesh, colours, box, size=SIZE):
-    """six_faces' photos of one cube without the outline (top and bottom tilted): [(face, picture, right, up, toward)]."""
-    photos = six_faces.photograph_cube(mesh, colours, box, size, outline=False, faces=CAMERAS)
+    """six_faces' photos of one cube without the outline (top and bottom tilted), only the triangles that face the
+    camera (the body around the cube is cut open: seen from the far side its dark inside confused the picture model,
+    the gloves Dec 7): [(face, picture, right, up, toward)]."""
+    photos = six_faces.photograph_cube(mesh, colours, box, size, outline=False, faces=CAMERAS, cull=True)
     return [(name, picture, right, up, np.cross(right, up)) for name, picture, right, up in photos]
 
 
@@ -191,9 +235,10 @@ def make(folder, seed=1, report=print, paint=None):
             name = f"pair_{k + 1}_{FILE_NAME[face]}"
             text = face_instruction(request, judged, face)
             fid = f"{k}:{face}"
-            key = hashlib.sha1(json.dumps([boxes_key([box]), text, seed, TILT, TRIES]).encode()).hexdigest()[:16]
+            key = hashlib.sha1(json.dumps([boxes_key([box]), text, seed, TILT, TRIES, "cull", "outside"]).encode()).hexdigest()[:16]
             files = {w: f"faces/{name}_{w}.jpg" for w in ("before", "after")}
             files.update({w + "_clean": f"faces/{name}_{w}_clean.png" for w in ("before", "after")})
+            files["after_raw"] = f"faces/{name}_after_raw.png"
             was = done_before.get(fid)
             how = (was or {}).get("fit")
             if not (was and was.get("key") == key and all(os.path.isfile(os.path.join(folder, f)) for f in files.values())):
@@ -206,17 +251,22 @@ def make(folder, seed=1, report=print, paint=None):
                 for t in range(TRIES):  # another seed while the painting does not keep to the part
                     s_ = seed + 100 * t
                     after = paint(picture, text, s_, reference)
-                    after = flat_background(after.convert("RGB").resize(picture.size, Image.LANCZOS), picture)
-                    inside, covered = fit(picture, after)
+                    raw = flat_background(after.convert("RGB").resize(picture.size, Image.LANCZOS), picture)
+                    after = keep_outside(picture, raw, cube_outline(box, right, up, toward, picture.width))
+                    inside, covered, kept = fit(picture, raw, cube_outline(box, right, up, toward, 256))
+                    inside, covered, _ = fit(picture, after)
                     good = inside >= INSIDE and covered >= COVERED
-                    if best is None or (good, inside * covered) > (best[1]["good"], best[1]["inside"] * best[1]["covered"]):
-                        best = (after, {"inside": inside, "covered": covered, "good": good, "seed": s_, "tries": t + 1})
+                    score = inside * covered
+                    if best is None or (good, score) > (best[1]["good"], best[1]["score"]):
+                        best = (after, {"inside": inside, "covered": covered, "recoloured": round(1 - kept, 3),
+                                        "good": good, "score": round(score, 3), "seed": s_, "tries": t + 1}, raw)
                     best[1]["tries"] = t + 1
                     if good:
                         break
                     report(f"   {face}: the painting does not keep to the part (inside {inside}, covered {covered}): again")
-                after, how = best
+                after, how, raw = best
                 after.save(os.path.join(folder, files["after_clean"]))
+                raw.save(os.path.join(folder, files["after_raw"]))  # as the picture model painted it
                 outline(picture, box, right, up, toward).save(os.path.join(folder, files["before"]), quality=92)
                 outline(after, box, right, up, toward).save(os.path.join(folder, files["after"]), quality=92)
                 painted += 1

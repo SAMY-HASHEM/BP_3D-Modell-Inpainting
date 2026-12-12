@@ -25,7 +25,10 @@ flows one way, left to right (the sketch: design/main- panal.png). The flow (Sam
                    by the picture model the way it should look after the inpainting): what changes from every side is
                    what the mask is for. Made by the worker when the cubes are confirmed (3.3 face_pairs.py, about
                    100 s a face; a face whose cube did not change is not painted again); Paint again (another seed);
-                   Confirm the six faces
+                   Confirm the six faces. Top and bottom are seen tilted 50° (from above-front, below-front): straight
+                   on, the picture model drew a boot from the front or a whole figure. Every painting is checked (it
+                   must stay on the part and cover it), else painted again with another seed (3 at most), a face still
+                   poor marked ⚠
     6 Mask         (Samy, Dec 7) the faces confirmed: the mask judge (3.5) checks the cubes against the expected photo
                    (it may grow them) and the mask is made (3.4, 3.6); the 3D view comes here and shows it: the surface
                    that is remade red, the space made new faint red; Confirm the mask (C). Shown on the model as it
