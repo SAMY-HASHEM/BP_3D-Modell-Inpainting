@@ -627,7 +627,7 @@ def edits_state(name):
         out.append({"id": edit, "part": request.get("part"), "change": request.get("change"), "stage": stage,
                     "model": os.path.relpath(request.get("model", ""), os.path.join(ROOT, name)),
                     "points": points and {k: points.get(k) for k in ("points", "mask", "how", "found_in", "of", "region",
-                                                                     "expected", "found_objects", "moved")},
+                                                                     "expected", "found_objects", "moved", "confirmed")},
                     "prompt_judge": _json(os.path.join(here, "prompt_judge.json")),
                     "mask_judge": _json(os.path.join(here, "mask_judge.json")),
                     "mask": _json(os.path.join(here, "mask.json")), "result": result, "files": files})
@@ -670,10 +670,15 @@ def edit_box(name, edit, index=0, centre=None, box=None, mask=None):
     from centre_point import move
     folder = edit_folder(name, edit)
     if box is not None:
-        box = {k: v for k, v in box.items() if k in ("centre", "size", "turn")}
+        # corners too: a cube shaped by hand (E: its side arrows, its corner dots) is its 8 corners; None: a plain cube
+        # again (they were dropped here until Dec 7, so a shaped cube was never saved)
+        box = {k: v for k, v in box.items() if k in ("centre", "size", "turn", "corners")}
         for k in ("centre", "size", "turn"):
             if k in box and (len(box[k]) != 3 or not all(isinstance(v, (int, float)) for v in box[k])):
                 raise ValueError(f"the cube's {k} is three numbers")
+        if box.get("corners") is not None and (len(box["corners"]) != 8 or not all(
+                len(c) == 3 and all(isinstance(v, (int, float)) for v in c) for c in box["corners"])):
+            raise ValueError("a shaped cube is 8 corners of three numbers")
         if "size" in box and min(box["size"]) <= 0:
             raise ValueError("the cube needs a size")
     if mask is not None:
@@ -683,6 +688,28 @@ def edit_box(name, edit, index=0, centre=None, box=None, mask=None):
             raise ValueError(f"the mask's use is one of {', '.join(USES)}")
     with LOCK:
         return move(folder, int(index or 0), centre, box, mask)
+
+
+def edit_point(name, edit, add=None, remove=None):
+    """3 Centre point: the user added a point (add: where, in the model's coordinates) or removed one (remove: which)."""
+    import centre_point
+    folder = edit_folder(name, edit)
+    with LOCK:
+        if add is not None:
+            if len(add) != 3 or not all(isinstance(v, (int, float)) for v in add):
+                raise ValueError("a point is three numbers")
+            return centre_point.add(folder, add)
+        if remove is not None:
+            return centre_point.remove(folder, int(remove))
+    raise ValueError("add or remove a point")
+
+
+def edit_confirm(name, edit, step, on=True):
+    """3 Centre point / 4 Area cube: the points or the cubes confirmed (on) or taken back to be changed."""
+    import centre_point
+    folder = edit_folder(name, edit)
+    with LOCK:
+        return centre_point.confirm(folder, step, bool(on))
 
 
 def edit_go(name, edit):
@@ -839,6 +866,12 @@ class Page(BaseHTTPRequestHandler):
             if urllib.parse.urlparse(self.path).path == "/api/edit_box":
                 return self.answer({"points": edit_box(data.get("project", ""), data.get("edit"), data.get("index", 0),
                                                        data.get("centre"), data.get("box"), data.get("mask"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_point":
+                return self.answer({"points": edit_point(data.get("project", ""), data.get("edit"), data.get("add"),
+                                                         data.get("remove"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_confirm":
+                return self.answer({"points": edit_confirm(data.get("project", ""), data.get("edit"), data.get("step"),
+                                                           data.get("on", True))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_go":
                 if data.get("mask") is not None:
                     edit_box(data.get("project", ""), data.get("edit"), 0, None, None, data.get("mask"))

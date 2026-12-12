@@ -281,8 +281,13 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 #drawwrap { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px; }
 #drawwrap #board { height: 380px; }
 
-/* Place: the 3D view, the point and cube tools under it */
-#node-place #view { height: 700px; }
+/* 3 Centre point and 4 Area cube: the one 3D view, in whichever of the two is being worked on (Dec 7) */
+.viewslot #view { height: 700px; }
+.node.full .viewslot { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.viewslot:empty { display: none; }
+#view.grab canvas { cursor: grab; }
+#view.dragging canvas { cursor: grabbing; }
+#pointdone, #cubewait { margin: 0 0 4px; }
 
 /* Chat */
 #node-chat { width: 540px; }
@@ -295,7 +300,7 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 #send { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; min-height: 52px; padding: 0 18px; }
 #chatbadge { margin-left: 4px; }
 
-/* 3 Mask placement: the confirm; 4 Make */
+/* 3 Centre point, 4 Area cube: the confirms; 5 Make */
 .confirmed { color: var(--ok); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 0; }
 .confirmed b { color: var(--ok); }
 #node-make { width: 520px; }
@@ -334,7 +339,7 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 #keys table { width: 100%; border-collapse: collapse; }
 #keys td { padding: 3px 0; vertical-align: top; }
 #keys td:first-child { width: 64px; color: var(--accent); font-weight: 600; }
-#node-place .legend { left: 70px; right: 70px; }
+#view .legend { left: 70px; right: 70px; }
 #onebyone { top: 72px; }
 #posehint { top: 72px; }
 
@@ -342,7 +347,7 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 .node.full:fullscreen { left: 0 !important; top: 0 !important; right: 0; bottom: 0; width: 100vw; height: 100vh;
   border-radius: 0; border: 0; box-shadow: none; padding: 10px; background: var(--panel); }
 .node.full:fullscreen::backdrop { background: var(--deep); }
-#node-place.full:fullscreen > h2 { display: none; }  /* node 3: only the 3D view; F or Esc: back */
-#node-place.full:fullscreen #view { border-radius: 0; }
+#node-place.full:fullscreen > h2, #node-cube.full:fullscreen > h2 { display: none; }  /* only the 3D view; F or Esc: back */
+.node.full:fullscreen #view { border-radius: 0; }
 #view:fullscreen { border: 0; border-radius: 0; }
 #view:fullscreen::backdrop { background: var(--deep); }

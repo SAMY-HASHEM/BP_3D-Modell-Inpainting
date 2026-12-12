@@ -12,10 +12,20 @@ flows one way, left to right (the sketch: design/main- panal.png). The flow (Sam
                      Picture    (the other way in) the pictures, a name, "Make the 3D model"; a drawing board on the
                                 picture (pen with a drawing tablet's pressure, highlight, point, box, an art critic's notes)
                      The part   which part to change, what it should become, a picture of it (optional), Find it
-    3 Place        the 3D model and part go in here: the model in 3D with the AI's centre point (yellow) and its area
-                   cube (blue); move the point (click on the model) and move, size or turn the cube, then Make it
+    3 Centre point the 3D model and part go in here: the model in 3D with only the AI's centre point(s) (yellow), one
+                   for each object (two boots: two points). Grab a point and drag it over the model (it stays as deep
+                   inside the part as the AI put it, and its cube, not shown yet, goes with it); P then a click on the
+                   model adds one, X removes the chosen one, A puts it back where the AI had it; Confirm the points (C)
+    4 Area cube    (Samy, Dec 7) the cube (blue) around each confirmed point, as the AI fitted it to the part and moved
+                   with the point; move (G), size (S), turn (R) or shape it (E: side arrows, corner dots), A: the AI's
+                   cube again around your point, the gear: what in it is made new, grow, room above; moving a cube
+                   leaves its confirmed point where it is; Confirm the cubes (C)
+    5 Make         the goal (the expected photos), the confirmed mask, Make it: the six faces of every cube (3.3) and the
+                   mask judge (3.5, the vision AI's second opinion) correct the cubes, then VoxHammer and the judges
       Chat         every step said, the AI's questions; write and send pictures here
-    (what comes after Place: to be said by Samy)
+    The one 3D view moves from 3 to 4 when the points are confirmed (and back with "Change the points"); a node that had
+    the whole window hands it on. The confirmations are kept by the server in points.json ("confirmed": points, cubes):
+    a point moved, added or removed takes both back, a cube or the mask's settings changed only the cubes.
 
 The floor pans (drag the empty space) and zooms (the mouse wheel on it); a node moves by its title, but never into
 another column, so the flow stays left to right; the wires may join (the model and the part both go into Place).
@@ -37,5 +47,5 @@ logo.png     from design/
 
 Not yet
 -------
-The drawing board's marks are not sent yet (they stay on the page). What comes after Place: Samy says next. The flow
+The drawing board's marks are not sent yet (they stay on the page). The flow
 page's features (web/app.html, flow_page.py) are still to move in: FEATURES.txt, parts B and C.

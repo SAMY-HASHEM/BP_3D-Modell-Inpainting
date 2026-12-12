@@ -230,7 +230,7 @@ function chooseBall(s) {
 }
 // a click near a ball chooses it (the balls are small: the nearest within 16 pixels on the screen)
 renderer.domElement.addEventListener("pointerup", e => {
-  if (!bonesOn || POSE.turn || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || EDIT.pointing) return;
+  if (!bonesOn || POSE.turn || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || EDIT.adding) return;
   const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3();
   let best = null, dist = 16;
   for (const b of boneViews) for (const s of b.balls) {
@@ -513,11 +513,19 @@ async function refresh() {
 }
 // ---- edit a part (the scenario after the meeting point): the prompt and its judge, the points and their cubes (one
 // per object: two boots, two cubes), the user moves them, Make it; the masking environment's judge then corrects them
-const EDIT = { id: null, key: "", group: null, cubes: [], host: null, active: 0, other: null, pointing: false };
+const EDIT = { id: null, key: "", group: null, cubes: [], host: null, active: 0, other: null, adding: false, shaping: false, boxmode: "translate" };
 const boxMat = new THREE.MeshBasicMaterial({ color: 0x6fa8dc, transparent: true, opacity: 0.14, depthWrite: false });
 const boxMatOn = new THREE.MeshBasicMaterial({ color: 0x8cb8cf, transparent: true, opacity: 0.24, depthWrite: false });
 const boxEdge = new THREE.LineBasicMaterial({ color: 0x8cb8cf, transparent: true, opacity: 0.95 });
 const pointMat = new THREE.MeshBasicMaterial({ color: 0xf5d250, depthTest: false, transparent: true });
+const pointMatOn = new THREE.MeshBasicMaterial({ color: 0xff9d3b, depthTest: false, transparent: true });  // the chosen point
+// the two steps of the placement (Samy, Dec 7), as the server keeps them (points.json "confirmed"):
+// "point"  3 Centre point: only the points, dragged over the model, added, removed; then confirmed
+// "cube"   4 Area cube: the cube around each confirmed point, moved, sized, turned, shaped; then confirmed
+// "done"   both confirmed: on to 5 Make;  "none": no placement to work on
+const PHASE = { now: "none" };
+const phaseOf = edit => { if (!edit || edit.stage !== "placed" || !edit.points) return "none";
+  const c = edit.points.confirmed || {}; return !c.points ? "point" : !c.cubes ? "cube" : "done"; };
 const R2D = 180 / Math.PI;
 let edits = [], epPicture = null, lastState = null, opened = null;
 function hostOf(edit) { return loaded[String(edit.model || "").startsWith("edits/") ? "02_character" : "01_base_body"] || null; }
@@ -526,7 +534,8 @@ function dropEdit() {
   shapeDrag = null; controls.enabled = true;
   if (EDIT.group) { EDIT.group.parent?.remove(EDIT.group); EDIT.group.traverse(m => m.geometry?.dispose()); }
   Object.assign(EDIT, { id: null, key: "", group: null, cubes: [], host: null });
-  pointing(false); cubeButtons();
+  pointDrag = null; view.classList.remove("dragging", "grab");
+  adding(false); cubeButtons();
 }
 function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-through), in the edited model's coordinates
   const P = edit && edit.points, host = edit && hostOf(edit);
@@ -546,7 +555,8 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pointMat);
     ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(o.centre);
     g.add(box, ball);
-    return { box, ball, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || o.centre } };
+    box.visible = PHASE.now === "cube" || PHASE.now === "done";  // the cubes from 4 on
+    return { box, ball, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || null } };
   });
   host.object.add(g);
   const handles = new THREE.Group(); handles.visible = false; g.add(handles);
@@ -555,22 +565,37 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
   P.points.forEach((o, i) => { if (o.box.corners) setShape(cubes[i], o.box.corners.map(v => new THREE.Vector3(...v))); });
   activate(EDIT.active);
 }
-function activate(i) {  // the cube the gizmo moves
+function activate(i) {  // the chosen point (3) or cube (4): the one the tools work on
   EDIT.active = i;
-  EDIT.cubes.forEach((c, k) => c.box.material = k === i ? boxMatOn : boxMat);
-  if (EDIT.shaping) { if (gizmo.object && EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach(); updateHandles(); cubeButtons(); return; }
-  if (EDIT.cubes[i] && !$("#epplace").hidden && !isConfirmed()) { gizmo.attach(EDIT.cubes[i].box); $("#modes").classList.remove("show"); }
-  cubeButtons();
+  EDIT.cubes.forEach((c, k) => { c.box.material = k === i ? boxMatOn : boxMat; c.ball.material = k === i ? pointMatOn : pointMat; });
+  tools(); cubeButtons(); wake();
 }
-function cubeButtons() {
+function tools() {  // what can be used in the step the placement is at; the move tool on the chosen cube only in 4
+  const p = PHASE.now, c = EDIT.cubes[EDIT.active];
+  for (const el of view.querySelectorAll("[data-phase]")) el.hidden = el.dataset.phase !== (p === "done" ? "cube" : p);
+  for (const b of view.querySelectorAll("[data-boxmode], #epcubereset, #epuse, #epgrow, #eproom")) b.disabled = p !== "cube";
+  $("#epadd").disabled = p !== "point";
+  $("#epremove").disabled = p !== "point" || EDIT.cubes.length < 2;
+  $("#epreset").disabled = p !== "point" || !c || !c.ai.centre;
+  $("#epreset").title = c && !c.ai.centre ? "A point you added: the AI has none here (X removes it)" : "The chosen point back to the AI's place (A)";
+  for (const k of EDIT.cubes) k.box.visible = p === "cube" || p === "done";
+  if (p !== "point") adding(false);
+  if (p !== "cube" && EDIT.shaping) { EDIT.shaping = false; EDIT.boxmode = "translate";
+    for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o.dataset.boxmode === "translate"); }
+  const mine = gizmo.object && EDIT.cubes.some(k => k.box === gizmo.object);
+  if (p === "cube" && c && !EDIT.shaping) { gizmo.attach(c.box); gizmo.setMode(EDIT.boxmode || "translate"); $("#modes").classList.remove("show"); }
+  else if (mine) gizmo.detach();
+  updateHandles();
+}
+function cubeButtons() {  // with more than one: Point 1, Point 2 (3) or Cube 1, Cube 2 (4); 1-9 choose
   const row = $("#epcubes"); if (!row) return;
+  const what = PHASE.now === "point" ? "Point" : "Cube";
   row.replaceChildren(...EDIT.cubes.map((c, k) => h("button", { type: "button", class: k === EDIT.active ? "on" : "",
-    title: "Move, size or turn this cube", onclick: () => activate(k) }, `Cube ${k + 1}`)));
+    title: `Choose ${what.toLowerCase()} ${k + 1} (${k + 1})`, onclick: () => activate(k) }, `${what} ${k + 1}`)));
   row.hidden = EDIT.cubes.length < 2;
 }
-gizmo.addEventListener("objectChange", () => {  // a point goes with its cube
-  const c = EDIT.cubes.find(c => c.box === gizmo.object);
-  if (c && gizmo.mode === "translate") c.ball.position.copy(c.box.position).add(c.offset); updateHandles(); });
+gizmo.addEventListener("objectChange", () => {  // 4: the cube moves alone; its point was confirmed in 3 and stays
+  if (EDIT.cubes.some(c => c.box === gizmo.object)) updateHandles(); });
 gizmo.addEventListener("dragging-changed", e => { if (!e.value && EDIT.cubes.some(c => c.box === gizmo.object)) saveCube(EDIT.active); });
 // ---- the cube shaped by hand (the Blender add-on's arrows and dots, Dec 2): its 8 corners in cube_area's order
 const SIGNS = [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1], [1, -1, -1], [1, -1, 1], [1, 1, 1], [1, 1, -1]];
@@ -601,7 +626,7 @@ function setShape(c, corners) {  // the cube drawn from its 8 corners (any shape
 }
 function updateHandles() {  // the active cube's arrows (sides) and dots (corners), only with the Shape tool
   const H = EDIT.handles; if (!H) return;
-  const c = EDIT.cubes[EDIT.active], on = !!(EDIT.shaping && c && !isConfirmed() && !$("#epplace").hidden);
+  const c = EDIT.cubes[EDIT.active], on = !!(EDIT.shaping && c && PHASE.now === "cube" && !$("#epplace").hidden);
   H.visible = on; if (!on) return;
   if (!H.children.length) {
     for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), handleMat); m.userData.corner = i; m.renderOrder = 30; H.add(m); }
@@ -674,34 +699,91 @@ async function saveCube(i, centre) {
   catch (e) { alert(e.message); }
 }
 for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
-  const c = EDIT.cubes[EDIT.active]; if (!c) return; pointing(false);
+  const c = EDIT.cubes[EDIT.active]; if (!c || PHASE.now !== "cube") return;
   EDIT.shaping = b.dataset.boxmode === "shape";
-  if (EDIT.shaping) gizmo.detach(); else { gizmo.attach(c.box); gizmo.setMode(b.dataset.boxmode); }
+  if (!EDIT.shaping) EDIT.boxmode = b.dataset.boxmode;
   for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o === b);
-  updateHandles(); };
-// put the point here: the next click on the model moves the active cube's point there, and its cube with it;
-// a click on a cube (not on the model) makes that cube the active one
-function pointing(on) { EDIT.pointing = on; $("#view").classList.toggle("pointing", on); $("#eppoint")?.classList.toggle("on", on); }
-$("#eppoint").onclick = () => pointing(!EDIT.pointing);
+  tools(); };
+// ---- 3 Centre point by hand (Samy, Dec 7): grab a point and drag it over the model. It stays as deep under the surface
+// as it was (the AI's point is in the middle of the part, not on its skin), and its cube (not shown yet) goes with it.
+// A click on a point chooses it. P, then a click on the model: a point added there; X: the chosen one removed.
+let pointDrag = null, dragEvent = null;
+function hostMeshes() { const out = []; EDIT.host.object.traverse(m => { if (m.isMesh && !EDIT.group.getObjectById(m.id)) out.push(m); }); return out; }
+function ballAt(e) { const hit = rayAt(e).intersectObjects(EDIT.cubes.map(c => c.ball), false)[0];
+  return hit ? EDIT.cubes.findIndex(c => c.ball === hit.object) : -1; }
+view.addEventListener("pointerdown", e => {
+  if (PHASE.now !== "point" || !EDIT.host || e.button !== 0 || EDIT.adding) return;
+  const i = ballAt(e); if (i < 0) return;
+  e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
+  activate(i);
+  const c = EDIT.cubes[i], meshes = hostMeshes(), rc = rayAt(e);
+  const ballWorld = c.ball.getWorldPosition(new THREE.Vector3()), surface = rc.intersectObjects(meshes, false)[0];
+  const inset = surface ? Math.max(0, rc.ray.origin.distanceTo(ballWorld) - surface.distance) : 0;
+  c.offset = c.ball.position.clone().sub(c.box.position);  // the cube may have been moved in 4 before
+  pointDrag = { c, i, meshes, inset, from: c.ball.position.clone(), moved: false, at: [e.clientX, e.clientY] };
+  view.classList.add("dragging");
+}, { capture: true });
+view.addEventListener("pointermove", e => {
+  if (!pointDrag) {  // a hand over a point that can be grabbed
+    if (PHASE.now === "point" && EDIT.host && !EDIT.adding && !e.buttons) view.classList.toggle("grab", ballAt(e) >= 0);
+    return;
+  }
+  e.stopPropagation();
+  const far = (ev, d) => Math.hypot(ev.clientX - d.at[0], ev.clientY - d.at[1]) > 3;
+  if (!pointDrag.moved && !far(e, pointDrag)) return;  // a click chooses the point; only a real drag moves it
+  if (dragEvent) { dragEvent = e; return; }  // a big model: one look along the ray per frame, not one per mouse move
+  dragEvent = e;
+  requestAnimationFrame(dragNow);
+}, { capture: true });
+function dragNow() {  // the point under the pointer's last place, as deep as it was
+  const ev = dragEvent; dragEvent = null; if (!pointDrag || !ev) return;
+  const rc = rayAt(ev), hit = rc.intersectObjects(pointDrag.meshes, false)[0]; if (!hit) return;
+  const world = rc.ray.at(hit.distance + pointDrag.inset, new THREE.Vector3());
+  const p = EDIT.host.object.worldToLocal(world), c = pointDrag.c;
+  c.ball.position.copy(p); c.box.position.copy(p).sub(c.offset);
+  pointDrag.moved = true; wake();
+}
+for (const ev of ["pointerup", "pointercancel"]) view.addEventListener(ev, e => {
+  if (!pointDrag) return;
+  e.stopPropagation();
+  if (ev === "pointerup" && (pointDrag.moved || dragEvent)) { dragEvent = e; dragNow(); }  // where it was let go, not a frame behind
+  const d = pointDrag; pointDrag = null; dragEvent = null; controls.enabled = true; view.classList.remove("dragging");
+  if (d.moved) savePoint(d.i);
+}, { capture: true });
+async function savePoint(i) {  // only the point: the server moves its cube by as much
+  const c = EDIT.cubes[i]; if (!EDIT.id || !c) return;
+  try { remember(await api("api/edit_box", { project: current, edit: EDIT.id, index: i, centre: c.ball.position.toArray() })); refresh(); }
+  catch (e) { alert(e.message); }
+}
+function adding(on) { EDIT.adding = !!on; view.classList.toggle("pointing", !!on); $("#epadd")?.classList.toggle("on", !!on); }
+$("#epadd").onclick = () => adding(!EDIT.adding);
+$("#epremove").onclick = async () => {
+  if (PHASE.now !== "point" || EDIT.cubes.length < 2) return;
+  try { await api("api/edit_point", { project: current, edit: EDIT.id, remove: EDIT.active });
+        EDIT.active = Math.max(0, EDIT.active - 1); EDIT.key = ""; refresh(); }
+  catch (e) { alert(e.message); }
+};
 // ---- the icons' hotkeys (Samy, Dec 2): each icon has its key in its corner; they work while the pointer is over
-// node 3 or node 3 has the whole window, never while typing; the part-move keys (W E R) and the pose keys (Tab, R,
-// X Y Z) win while those are on
-const placeNode = $("#node-place"); let overPlace = false;
-placeNode.addEventListener("pointerenter", () => overPlace = true);
-placeNode.addEventListener("pointerleave", () => overPlace = false);
+// the node that holds the 3D view (3, or 4 once the points are confirmed) or that node has the whole window, never
+// while typing; the part-move keys (W E R) and the pose keys (Tab, R, X Y Z) win while those are on
+let overNode = null;
+document.addEventListener("pointerover", e => { overNode = e.target.closest?.(".node") || null; });
 const usable = b => b && !b.disabled && !b.closest("[hidden]");
-const press = sel => { const b = typeof sel === "string" ? $(sel) : sel; if (usable(b)) { b.click(); return true; } return false; };
-const KEYS = { p: "#eppoint", g: "[data-boxmode=translate]", s: "[data-boxmode=scale]", r: "[data-boxmode=rotate]",
-               e: "[data-boxmode=shape]", a: "#epreset", ",": "#epgear", n: "#epother", c: "#epconfirm", h: "#epfold",
-               l: "#layout", o: "#one", k: "#bones", ".": "#fit", f: "#viewfull", "?": "#keyshelp" };
+const press = sel => { const all = typeof sel === "string" ? document.querySelectorAll(sel) : [sel];
+  for (const b of all) if (usable(b)) { b.click(); return true; } return false; };
+const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmode=translate]", s: "[data-boxmode=scale]",
+               r: "[data-boxmode=rotate]", e: "[data-boxmode=shape]", a: "#epreset, #epcubereset", ",": "#epgear",
+               n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
+               f: "#viewfull", "?": "#keyshelp" };
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
-  if (!overPlace && !placeNode.classList.contains("full") && document.fullscreenElement !== view) return;
+  const home = view.closest(".node");
+  if (!(overNode && overNode === home) && !home?.classList.contains("full") && document.fullscreenElement !== view) return;
   if (selected || POSE.turn) return;
   const k = e.key.toLowerCase();
   if (e.altKey) { if (k === "r" && press("#posereset")) e.preventDefault(); return; }
-  if (POSE.mode && (k === "r" || k === "tab")) return;
-  if (k === "escape") { $("#epsettings").hidden = true; $("#keys").hidden = true; return; }
+  if (POSE.mode && ["r", "tab", "x", "y", "z"].includes(k)) return;
+  if (k === "escape") { $("#epsettings").hidden = true; $("#keys").hidden = true; adding(false); return; }
   if (/^[1-9]$/.test(k)) { if (press($("#epcubes").children[+k - 1])) e.preventDefault(); return; }
   if (KEYS[k] && press(KEYS[k])) e.preventDefault();
 });
@@ -723,8 +805,11 @@ document.addEventListener("fullscreenchange", () => {
 $("#keyshelp").onclick = () => {
   const box = $("#keys"); box.hidden = !box.hidden; $("#keyshelp").classList.toggle("on", !box.hidden);
   if (box.hidden) return;
-  const rows = [...document.querySelectorAll("#node-place [data-key]")].map(b => [b.dataset.key, b.getAttribute("aria-label") || b.title.replace(/ \(.*\)$/, "")]);
-  rows.push(["1–9", "Choose a cube"], ["H", "Fold the AI's text"], ["Esc", "Close a card; leave the whole window"],
+  const rows = [...view.querySelectorAll("[data-key]")].filter(b => !b.closest("[hidden]"))
+    .map(b => [b.dataset.key, b.getAttribute("aria-label") || b.title.replace(/ \(.*\)$/, "")]);
+  if (PHASE.now === "point") rows.unshift(["Drag", "Grab a point and drag it over the model"]);
+  rows.push(["1–9", PHASE.now === "point" ? "Choose a point" : "Choose a cube"], ["H", "Fold the AI's text"],
+            ["Esc", "Close a card; stop adding; leave the whole window"],
             ["Tab", "Pose mode (a joint chosen)"], ["R", "In pose mode: turn the joint; X/Y/Z: that axis"]);
   box.replaceChildren(h("b", {}, "Hotkeys (pointer over the 3D view)"),
     h("table", {}, ...rows.map(([k, t]) => h("tr", {}, h("td", {}, k), h("td", {}, t)))));
@@ -735,21 +820,30 @@ renderer.domElement.addEventListener("pointerup", e => {
   if (!EDIT.host || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || gizmo.dragging) return;
   const r = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  if (!EDIT.pointing) {
-    const hit = ray.intersectObjects(EDIT.cubes.map(c => c.box), false)[0];
+  if (!EDIT.adding) {
+    if (PHASE.now !== "cube") return;  // 3: a point is chosen by the pointer going down on it (it may be dragged)
+    const hit = ray.intersectObjects(EDIT.cubes.filter(c => c.box.visible).map(c => c.box), false)[0];
     if (hit) activate(hit.object.userData.cube);
     return;
   }
-  const meshes = []; EDIT.host.object.traverse(m => { if (m.isMesh && !EDIT.group.getObjectById(m.id)) meshes.push(m); });
-  const hit = ray.intersectObjects(meshes, false)[0]; if (!hit) return;
-  const c = EDIT.cubes[EDIT.active], p = EDIT.host.object.worldToLocal(hit.point.clone());
-  c.box.position.copy(p).sub(c.offset); c.ball.position.copy(p);
-  pointing(false); saveCube(EDIT.active, p.toArray());
+  const hit = ray.intersectObjects(hostMeshes(), false)[0]; if (!hit) return;
+  const p = EDIT.host.object.worldToLocal(hit.point.clone());
+  adding(false);
+  api("api/edit_point", { project: current, edit: EDIT.id, add: p.toArray() })
+    .then(r => { EDIT.active = r.points.points.length - 1; EDIT.key = ""; refresh(); }).catch(e => alert(e.message));
 });
-$("#epreset").onclick = async () => {
-  const c = EDIT.cubes[EDIT.active]; if (!c) return;
-  const ai = c.ai.box, box = { centre: ai.centre, size: ai.size, turn: ai.turn || [0, 0, 0], corners: null };
-  try { await api("api/edit_box", { project: current, edit: EDIT.id, index: EDIT.active, centre: c.ai.centre, box }); EDIT.key = ""; refresh(); }
+const plainBox = (b, shift = [0, 0, 0]) => ({  // a cube as the AI made it, moved by `shift`
+  centre: b.centre.map((v, k) => v + shift[k]), size: b.size, turn: b.turn || [0, 0, 0],
+  corners: b.corners ? b.corners.map(c => c.map((v, k) => v + shift[k])) : null });
+$("#epreset").onclick = async () => {  // 3: the chosen point (and its cube) back where the AI put them
+  const c = EDIT.cubes[EDIT.active]; if (!c || !c.ai.centre || PHASE.now !== "point") return;
+  try { await api("api/edit_box", { project: current, edit: EDIT.id, index: EDIT.active, centre: c.ai.centre, box: plainBox(c.ai.box) }); EDIT.key = ""; refresh(); }
+  catch (e) { alert(e.message); }
+};
+$("#epcubereset").onclick = async () => {  // 4: the chosen cube as the AI made it, around your (confirmed) point
+  const c = EDIT.cubes[EDIT.active]; if (!c || PHASE.now !== "cube") return;
+  const at = c.ball.position.toArray(), shift = c.ai.centre ? at.map((v, k) => v - c.ai.centre[k]) : [0, 0, 0];
+  try { await api("api/edit_box", { project: current, edit: EDIT.id, index: EDIT.active, centre: at, box: plainBox(c.ai.box, shift) }); EDIT.key = ""; refresh(); }
   catch (e) { alert(e.message); }
 };
 function sliders() { $("#epgrowv").textContent = `${$("#epgrow").value} voxel${$("#epgrow").value === "1" ? "" : "s"}`;
@@ -768,26 +862,37 @@ $("#epask").addEventListener("submit", async e => {
   } catch (err) { alert(err.message); }
   $("#epfind").disabled = false;
 });
-// ---- the placement confirmed (Samy, Dec 2): the point and cube locked; moved again, it has to be confirmed again
-let confirmed = {};  // edit id -> the place (EDIT.key) that was confirmed
-try { confirmed = JSON.parse(store.get("studio.confirmed") || "{}"); } catch { confirmed = {}; }
-const isConfirmed = () => !!EDIT.id && confirmed[EDIT.id] === EDIT.key;
-function lockPlacement() {
-  const on = isConfirmed();
-  for (const b of document.querySelectorAll("#epplace [data-boxmode], #eppoint, #epreset, #epuse, #epgrow, #eproom")) b.disabled = on;
-  $("#epconfirmrow").hidden = on; $("#epconfirmed").hidden = !on;
-  if (on) { pointing(false); if (EDIT.cubes.some(c => c.box === gizmo.object)) gizmo.detach(); }
-  else if (EDIT.cubes[EDIT.active] && !$("#epplace").hidden && !EDIT.shaping) gizmo.attach(EDIT.cubes[EDIT.active].box);
-  updateHandles();
-}
-$("#epconfirm").onclick = () => {
+// ---- each step confirmed (Samy, Dec 2; two steps since Dec 7): 3 the points, then 4 the cubes. Kept by the server
+// (points.json), so every browser sees the same; a point moved takes both back, a cube changed only the cubes
+async function confirmStep(step, on = true) {
   if (!EDIT.id) return;
-  confirmed[EDIT.id] = EDIT.key; store.set("studio.confirmed", JSON.stringify(confirmed));
-  lockPlacement(); drawEditPanel(lastState); window.studio?.focus("node-make");
+  try { await api("api/edit_confirm", { project: current, edit: EDIT.id, step, on }); await refresh(); }
+  catch (e) { alert(e.message); return; }
+  window.studio?.focus(on ? (step === "points" ? "node-cube" : "node-make") : (step === "points" ? "node-place" : "node-cube"));
+}
+$("#epconfirm").onclick = async () => {
+  if (!["point", "cube"].includes(PHASE.now)) return;
+  $("#epconfirm").disabled = true;
+  await confirmStep(PHASE.now === "point" ? "points" : "cubes");
+  $("#epconfirm").disabled = false;
 };
-$("#epunlock").onclick = () => { delete confirmed[EDIT.id]; store.set("studio.confirmed", JSON.stringify(confirmed)); lockPlacement(); drawEditPanel(lastState); };
+$("#epunlock").onclick = () => confirmStep("cubes", false);
+// the one 3D view goes to the node of the step: 3 Centre point until the points are confirmed, then 4 Area cube; the
+// node holding it is the wide one. In the browser's full screen it stays there (taken out and put in, it is asked again).
+function homeView() {
+  const toCube = PHASE.now === "cube" || PHASE.now === "done", slot = $(toCube ? "#slot-cube" : "#slot-point");
+  $("#node-place").classList.toggle("xwide", !toCube); $("#node-cube").classList.toggle("xwide", toCube);
+  $("#cubewait").hidden = toCube;
+  if (view.parentElement === slot) return;
+  const fs = document.fullscreenElement === view, from = view.closest(".node"), to = slot.closest(".node");
+  slot.append(view);
+  // the node it left had the whole window: the next step gets it, else the view would be behind it (found in the test)
+  if (from && window.studio?.lifted?.() === from.id) window.studio.full(to.id);
+  if (fs) view.requestFullscreen?.().catch(() => {});
+  setTimeout(() => { resize(); wake(); window.studio?.layout(); }, 30);
+}
 $("#epgo").onclick = async () => {
-  if (!EDIT.id || !isConfirmed()) return; $("#epgo").disabled = true;
+  if (!EDIT.id || PHASE.now !== "done") return; $("#epgo").disabled = true;
   try { await api("api/edit_go", { project: current, edit: EDIT.id, mask: maskNow() }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
   $("#epgo").disabled = false;
 };
@@ -818,7 +923,9 @@ function drawEditPanel(st) {
   if (asking) $("#partnow").replaceChildren(h("b", {}, last.part), " → ", last.change,
     last.files && last.files.part_picture_png ? h("div", { class: "pics" }, pic(last.files.part_picture_png, "your picture")) : "");
   $("#epnone").hidden = stage !== "ask" && stage !== "done";
-  if (stage === "placed" && last && opened !== last.id) { opened = last.id; window.studio?.focus("node-place"); } $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
+  PHASE.now = phaseOf(stage === "placed" ? last : null); homeView();
+  if (stage === "placed" && last && opened !== last.id) { opened = last.id; window.studio?.focus(view.closest(".node").id); }
+  $("#epwork").hidden = !["importing", "asked", "finding", "working"].includes(stage);
   for (const el of $("#epask").querySelectorAll("input,button")) el.disabled = stage === "importing";
   const ready = st.ready || {};
   $("#epstate").textContent = st.importing ? "your model is being imported" :
@@ -832,20 +939,34 @@ function drawEditPanel(st) {
     const P = last.points, n = P.points.length;
     const how = { found: `Found in ${P.found_in} of ${P.of} photos.`, skeleton: `Not on the model yet: the skeleton's ${P.region} says where.`,
                   none: `Not found: put the point${n > 1 ? "s" : ""} by hand.` }[P.how] || "";
+    const s = n > 1 ? "s" : "", phase = PHASE.now;
     $("#epsay").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"),
-      pj ? `The prompt judge: ${pj.objects} object${pj.objects > 1 ? "s" : ""}, so ${pj.objects} point${pj.objects > 1 ? "s" : ""} and ${pj.objects} cube${pj.objects > 1 ? "s" : ""}. ` : "",
-      how + " Move the point or the cube if they are not right (a mask may be bigger, never smaller), then confirm.",
-      P.expected && n !== P.expected ? h("span", { class: "find" }, h("br"), `${n} found for ${P.expected} expected: add or move by hand.`) : "");
+      ...(phase === "point" ? [
+        pj ? `The prompt judge: ${pj.objects} object${pj.objects > 1 ? "s" : ""}, so ${pj.objects} point${pj.objects > 1 ? "s" : ""}. ` : "",
+        how + ` Drag a point over the model if it is not on the ${last.part}; P adds one, X removes the chosen one. Then confirm the point${s}.`,
+        P.expected && n !== P.expected ? h("span", { class: "find" }, h("br"), `${n} found for ${P.expected} expected: add or remove by hand.`) : ""]
+      : [`${n} area cube${s}, one around each of your point${s}. Move, size, turn or shape ${n > 1 ? "them" : "it"} until ${n > 1 ? "they hold the" : "it holds the"} ${last.part} (a mask may be bigger, never smaller); the gear: what in ${n > 1 ? "them" : "it"} is made new. Then confirm the cube${s}.`]));
+    $("#epconfirmtext").textContent = phase === "point" ? `Confirm the point${s}` : `Confirm the cube${s}`;
+    $("#epconfirm").title = phase === "point" ? `The centre point${s} are right: on to 4 Area cube (C)` : `The cube${s} are right: on to 5 Make (C)`;
+    $("#epconfirmrow").hidden = phase === "done"; $("#epconfirmed").hidden = phase !== "done";
     if (EDIT.id !== last.id) { const m = P.mask || {}; $("#epuse").value = m.use || "part_space"; $("#epgrow").value = m.grow ?? 1; $("#eproom").value = m.room ?? 0; sliders(); }
     drawEditIn3d(last);
-    lockPlacement();
+    activate(EDIT.active);
   } else if (EDIT.group) dropEdit();
+  if (PHASE.now !== "point" && PHASE.now !== "none" && last) {  // node 3, once its points are confirmed
+    const n = last.points.points.length;
+    $("#pointdone").replaceChildren(`✓ ${n} centre point${n > 1 ? "s" : ""} confirmed: the cube${n > 1 ? "s" : ""} in `, h("b", {}, "4 Area cube"), ".",
+      h("button", { type: "button", title: "Move, add or remove the points again (the cubes then have to be confirmed again too)",
+                    onclick: () => confirmStep("points", false) }, "Change the points"));
+  }
+  $("#pointdone").hidden = PHASE.now === "point" || PHASE.now === "none";
+  if (PHASE.now === "none") tools();
   drawMake(last, stage);
 }
 const USE = { part_space: "the part and the space around it", space: "only the empty space", replace: "what the new part covers",
               all: "everything in the cube", part: "only the part" };
 function drawMake(last, stage) {  // 4 Make: the goal and the mask once confirmed; then the work, then the judges' word
-  const ready = stage === "placed" && isConfirmed();
+  const ready = stage === "placed" && PHASE.now === "done";
   $("#makebody").hidden = !ready;
   $("#makewait").hidden = ready || ["working", "done"].includes(stage);
   $("#makework").hidden = stage !== "working";
