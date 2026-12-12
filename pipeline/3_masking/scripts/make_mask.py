@@ -112,8 +112,11 @@ def down_to(folder, bottom, report=print):
             box["corners"] = None
             grown += 1
     if grown:
-        write_json(points_path, result)
-        report(f"3.1 a thing hung on the neck: the cube reaches down to {bottom:.2f}, where it ends on the expected photo")
+        result["mask"] = dict(result.get("mask") or {}, use="all")  # the chest's own surface made new too: the tie lies
+        write_json(points_path, result)                            # flat on it (with only the empty space in front
+        # of it masked the necktie was a collar again, Dec 1)
+        report(f"3.1 a thing hung on the neck: the cube reaches down to {bottom:.2f}, where it ends on the expected photo; "
+               "all of it made new")
 
 
 def top_of_head(folder, report=print, bottom=None):

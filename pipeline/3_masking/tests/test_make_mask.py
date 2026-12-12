@@ -92,6 +92,7 @@ class DownTo(unittest.TestCase):
         box = json.load(open(os.path.join(folder, "points.json")))["points"][0]["box"]
         self.assertAlmostEqual(box["centre"][1] - box["size"][1] / 2, 0.2)
         self.assertAlmostEqual(box["centre"][1] + box["size"][1] / 2, 0.7)  # the top stays
+        self.assertEqual(json.load(open(os.path.join(folder, "points.json")))["mask"]["use"], "all")
         make_mask.down_to(folder, -5, lambda *a: None)  # never more than DOWN_MAX of the height below
         box = json.load(open(os.path.join(folder, "points.json")))["points"][0]["box"]
         self.assertAlmostEqual(box["centre"][1] - box["size"][1] / 2, 0.2 - make_mask.DOWN_MAX * 2)
