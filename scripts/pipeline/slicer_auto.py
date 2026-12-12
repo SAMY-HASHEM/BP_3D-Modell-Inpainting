@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "inpainting"))
 import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
 import slicer_page as page  # noqa: E402
-import slicer_steps as st  # noqa: E402
+import mask_file, picture_steps, views12, voxel_mask  # noqa: E402  (the nodes' steps)
 
 PROJECT = page.PROJECT
 PY = sys.executable
@@ -58,7 +58,7 @@ def object_reference(name, points, obj, margin=0.25):
     made = plan["made"]
     apose = Image.open(os.path.join(PROJECT, plan["sources"][made[0]])).convert("RGB")
     base_front = Image.open(os.path.join(PROJECT, plan["sources"][made[2]])).convert("RGB")
-    xy = st.to_picture(name, base_front, "front")(points)[:, :2]
+    xy = voxel_mask.to_picture(name, base_front, "front")(points)[:, :2]
     x0, y0 = xy.min(0); x1, y1 = xy.max(0)
     w, h = x1 - x0, y1 - y0
     pad = margin * max(w, h, 0.08 * apose.height)
@@ -109,18 +109,18 @@ def inject(name, current, obj, k, reference, seed):
     import slicer_pictures as sp
     folder = os.path.join(page.ROOT, name, "objects", f"{k:02d}_{obj['name']}")
     os.makedirs(folder, exist_ok=True)
-    before = st.photograph(current, views=[(0, 0)])[0][0]
+    before = views12.photograph(current, views=[(0, 0)])[0][0]
     before.save(os.path.join(folder, "before.png"))
-    pts, _ = st.section_mask(name, current, obj["sections"])
+    pts, _ = voxel_mask.section_mask(name, current, obj["sections"])
     reference = object_reference(name, pts, obj)
     reference.save(os.path.join(folder, "reference.png"))
-    after = sp.edit(before, DRESS.format(thing=obj["thing"]) + st.NO_LIGHT, seed=seed, reference=reference)
+    after = sp.edit(before, DRESS.format(thing=obj["thing"]) + picture_steps.NO_LIGHT, seed=seed, reference=reference)
     after = after.resize(before.size)
     after.save(os.path.join(folder, "after.png"))
     sp.stop()
     np.save(os.path.join(folder, "mask_points.npy"), pts)
     try:  # the mask for Blender, and on Sciebo (the user: "upload the masking")
-        st.mask_glb(current, pts, os.path.join(folder, "mask_blender.glb"))
+        mask_file.mask_glb(current, pts, os.path.join(folder, "mask_blender.glb"))
         sys.path.insert(0, os.path.join(PROJECT, "scripts", "server"))
         from cloud import Cloud
         cloud, where = Cloud(), f"{name}_masks"
@@ -155,14 +155,14 @@ def main():
     folder = os.path.join(page.ROOT, name)
     wait_for_gpu()
     if not os.path.isdir(folder):
-        st.new(name, spec["pictures"])
+        picture_steps.new(name, spec["pictures"])
     plan = page.state(name)
     if len(plan.get("made") or []) < 2:
-        st.apose(name)
+        picture_steps.apose(name)
     if len(page.state(name).get("made") or []) < 4:
-        st.base(name)
+        picture_steps.base(name)
     if len(page.state(name).get("made") or []) < 6:
-        st.sides(name)
+        picture_steps.sides(name)
     current = os.path.join(folder, "base_3d", "shape.glb")
     if not os.path.exists(os.path.join(folder, "base_3d", "rig.npz")):
         say(name, "Step 3: the base body in 3D (TRELLIS.2 from front, side and back) and its skeleton…")
