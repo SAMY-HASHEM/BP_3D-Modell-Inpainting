@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T02:37:19 from the folders and pipeline/scenario.json (commit d050102 2026-11-30 Masking: a hat gets room 0.15 above the head by default (without it Furia's top hat was a flat block;).
+Built 2026-11-30T02:38:32 from the folders and pipeline/scenario.json (commit 5dc486a 2026-11-30 Masking: a thing put on the back (a cape, a backpack) masks only the body's back half).
 
 ```mermaid
 flowchart TD
