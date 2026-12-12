@@ -149,9 +149,11 @@
         </div>
         <div class="tools3d">
           <button id="one" title="Show the parts one at a time">One by one</button>
-          <button id="bones" title="Show the skeleton: bones and joints">Skeleton</button>
+          <button id="bones" title="Show the skeleton: bones and joints (click a ball, Tab, R: rotate it, as in Blender)">Skeleton</button>
+          <button id="posereset" title="Every joint back as it was" hidden>Reset pose</button>
         </div>
         <div id="onebyone"><button id="prevpart" title="The part before">&#9664;</button><span id="partname"></span><button id="nextpart" title="The next part">&#9654;</button></div>
+        <div id="posehint" hidden></div>
         <div class="empty" id="empty">No 3D model yet.<br>It appears here as soon as it is there.</div>
         <div class="legend" id="legend"></div>
         <div id="modes" aria-label="Move tools"><button data-mode="translate" class="on" title="Move (W)">Move</button>
