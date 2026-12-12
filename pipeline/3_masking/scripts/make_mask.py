@@ -19,6 +19,7 @@ import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.
 import argparse
 import json
 import os
+import re
 
 import numpy as np
 
@@ -80,6 +81,41 @@ def top_of_head(folder, report=print):
     report(f"3.1 a thing put on the head: only the head's top {int(TOP * 100)} % in the mask, the face stays")
 
 
+BACK_WORDS = {"back", "backpack", "spine"}  # a thing put on these goes behind the body: a cape, a backpack
+
+
+def back_half(folder, report=print):
+    """For something put on the back: the part's points and the cube only behind the body's middle (glTF: the front
+    is +z), so the front stays out of the mask (Furia's cape: the cube went through the whole body, 44 % of the model
+    was made again and the face and the shirt's front came out smeared dark red, Nov 30)."""
+    path = os.path.join(folder, "part_points.npy")
+    if not os.path.isfile(path):
+        return
+    points = np.load(path)
+    if len(points) < 10:
+        return
+    middle = float((points[:, 2].min() + points[:, 2].max()) / 2)
+    keep = points[:, 2] <= middle
+    np.save(path, points[keep])
+    pieces = os.path.join(folder, "part_piece.npy")
+    if os.path.isfile(pieces):
+        piece = np.load(pieces)
+        if len(piece) == len(keep):
+            np.save(pieces, piece[keep])
+    points_path = os.path.join(folder, "points.json")
+    result = read_json(points_path) if os.path.isfile(points_path) else None
+    for one in (result or {}).get("points", []):
+        box = one.get("box")
+        if not box or any(box.get("turn", [0, 0, 0])):
+            continue
+        back, front = box["centre"][2] - box["size"][2] / 2, box["centre"][2] + box["size"][2] / 2
+        if back < middle < front:
+            box["centre"][2], box["size"][2] = (back + middle) / 2, middle - back
+    if result:
+        write_json(points_path, result)
+    report("3.1 a thing put on the back: only the body's back half in the mask, the front stays")
+
+
 def run(folder, project=None, until=None, ai=True, report=print, settings=None):
     """The masking environment for the edit in `folder`. Returns {"stopped": "points", ...} or the mask's judge.
     settings: mask settings that replace the AI's ({"use", "grow", "room"}; a test may set them)."""
@@ -97,6 +133,8 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         if judged.get("kind") == "add" and centre_point.region_of(judged.get("find") or request["part"]) == "head":
             top_of_head(folder, report)
             centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # free space above the head for the hat
+        if judged.get("kind") == "add" and BACK_WORDS & set(re.findall(r"[a-z]+", (judged.get("find") or request["part"]).lower())):
+            back_half(folder, report)
         if settings:
             centre_point.move(folder, 0, mask=settings)
             result = read_json(points_path)
