@@ -22,8 +22,10 @@ import os
 import numpy as np
 
 SIZE = 1024
-KEEP = (" Everything else on the figure stays exactly as it is: the same body, the same colours (a grey figure stays "
-        "grey, keep every colour exactly), the same pose, size and position, and this camera angle. ")
+KEEP = (" Everything else on the figure stays exactly as it is: the same body, the same colours exactly as in this "
+        "photo (the same skin and surface colour everywhere else, not greyer and not more colourful), the same pose, "
+        "size and position, and this camera angle. ")
+# (it said "a grey figure stays grey": the night's knee boots on a beige body came back grey on the front photo)
 
 
 def read_json(path):
