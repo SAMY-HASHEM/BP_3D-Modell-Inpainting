@@ -81,11 +81,26 @@ def pieces(vertices, points, gap=2):
     return label[tuple(cells.T)] - 1, count
 
 
+def colours_used(vertices, points, paint):
+    """colours(), with yellow that touches no red left out when there is red: yellow is what may change AROUND what
+    goes, so a yellow piece on its own (a few dots an eraser missed, Samy's robot, Dec 7) gets no cube and no mask."""
+    label = colours(points, paint)
+    red, yellow = label == 1, label == 2
+    if red.any() and yellow.any():
+        both = red | yellow
+        piece, _ = pieces(vertices, points[both])
+        with_red = set(piece[red[both]].tolist())
+        alone = np.zeros(len(points), bool)
+        alone[np.flatnonzero(both)] = ~np.isin(piece, list(with_red))
+        label[alone & yellow] = 0
+    return label
+
+
 def cubes_from_paint(vertices, faces, paint, room_share=ROOM_SHARE):
     """One cube around every painted piece (red and yellow), a little bigger than it. Returns [(centre, box), ...],
     the centre in the red if there is red (where the new thing goes), else in the yellow."""
     points = samples(vertices, faces)
-    label = colours(points, paint)
+    label = colours_used(vertices, points, paint)
     out = []
     changing = points[(label == 1) | (label == 2)]
     if not len(changing):
@@ -111,7 +126,7 @@ def mask(vertices, faces, boxes, paint, room=0.0):
     from scipy import ndimage
     place = Placement(vertices, room)
     points = samples(vertices, faces)
-    label = colours(points, paint)
+    label = colours_used(vertices, points, paint)
 
     def grid_of(p):
         g = np.zeros((GRID,) * 3, bool)
