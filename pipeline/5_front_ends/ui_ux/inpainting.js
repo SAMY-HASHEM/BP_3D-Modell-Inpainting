@@ -144,6 +144,7 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     // bounds are those of the raw pose, not of the pose drawn)
     opacity(loaded[part.id], loaded[part.id].opacity);
     g.scene.traverse(m => { if (m.isSkinnedMesh) m.frustumCulled = false; });
+    setTimeout(poseTab, 0);
     parts.add(g.scene);
     if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; }
     arrange(); legend(); if (!have) fit();
@@ -284,6 +285,67 @@ addEventListener("pointerdown", e => {  // while turning: a click keeps it, a ri
   e.preventDefault(); e.stopPropagation(); endTurn(e.button === 0);
 }, { capture: true });
 addEventListener("contextmenu", e => { if (POSE.turn) e.preventDefault(); });
+// ---- common poses (a side tab, Dec 2): each arm (and for X each leg) aimed, upper part then lower part. The joints
+// are found by their names (our rig: upper_arm_l; an uploaded model: L_Arm_Upper_019, ...), left and right by where
+// the shoulders really are; the front is +z (glTF).
+function limbs(root) {
+  const all = []; root.traverse(o => { if (o.isBone) all.push(o); });
+  const side = n => /(^|[_.\s-])(l|left)([_.\s-]|\d|$)/i.test(n) || /^l_/i.test(n) || /left/i.test(n) ? "l"
+                  : /(^|[_.\s-])(r|right)([_.\s-]|\d|$)/i.test(n) || /^r_/i.test(n) || /right/i.test(n) ? "r" : null;
+  const find = (s, test) => all.find(b => side(b.name) === s && !/roll|twist|end/i.test(b.name) && test(b.name.toLowerCase()));
+  const out = {};
+  for (const s of ["l", "r"]) out[s] = {
+    upperArm: find(s, n => /arm/.test(n) && /upper|up/.test(n) && !/fore|lower/.test(n)),
+    lowerArm: find(s, n => (/arm/.test(n) && /lower|fore/.test(n)) || /forearm/.test(n)),
+    hand: find(s, n => /hand/.test(n) && !/middle|index|ring|pinky|little|thumb/.test(n)),
+    upperLeg: find(s, n => (/leg/.test(n) && /upper|up/.test(n)) || /thigh/.test(n)),
+    lowerLeg: find(s, n => (/leg/.test(n) && /lower/.test(n)) || /shin|calf/.test(n)),
+    foot: find(s, n => /foot/.test(n)) };
+  return out;
+}
+function aim(bone, next, dir) {  // the bone turned so that it points (towards next) along dir (world)
+  if (!bone || !next) return;
+  if (!bone.userData.rest) bone.userData.rest = bone.quaternion.clone();
+  bone.updateWorldMatrix(true, true);
+  const from = next.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3())).normalize();
+  const turn = new THREE.Quaternion().setFromUnitVectors(from, dir.clone().normalize());
+  const world = turn.multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+  const parent = bone.parent ? bone.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+  bone.quaternion.copy(parent.invert().multiply(world));
+  bone.updateWorldMatrix(false, true);
+  POSE.moved.add(bone);
+}
+const POSES = {  // the arm's direction (x: outwards to its own side, y: up, z: forward), and the legs' (X only)
+  A: { arm: [Math.SQRT1_2, -Math.SQRT1_2, 0] }, T: { arm: [1, 0, 0] }, X: { arm: [Math.SQRT1_2, Math.SQRT1_2, 0], leg: [0.34, -0.94, 0] },
+  I: { arm: [0.08, -1, 0] }, F: { arm: [0, 0, 1] }, U: { arm: [0.08, 1, 0] } };
+function setPose(name) {
+  for (const id in loaded) {
+    const root = loaded[id].object, L = limbs(root);
+    if (!L.l.upperArm && !L.r.upperArm) continue;
+    for (const b of POSE.moved) if (b.userData.rest) b.quaternion.copy(b.userData.rest);  // from the rest pose
+    root.updateWorldMatrix(true, true);
+    if (name === "rest") continue;
+    const P = POSES[name];
+    for (const s of ["l", "r"]) {
+      const limb = L[s], sh = limb.upperArm && limb.upperArm.getWorldPosition(new THREE.Vector3());
+      const other = L[s === "l" ? "r" : "l"].upperArm, oth = other && other.getWorldPosition(new THREE.Vector3());
+      const out = sh && oth ? Math.sign(sh.x - oth.x) || (s === "l" ? 1 : -1) : (s === "l" ? 1 : -1);  // its own side
+      const arm = new THREE.Vector3(P.arm[0] * out, P.arm[1], P.arm[2]);
+      aim(limb.upperArm, limb.lowerArm, arm); aim(limb.lowerArm, limb.hand, arm);
+      const leg = P.leg ? new THREE.Vector3(P.leg[0] * out, P.leg[1], P.leg[2]) : null;
+      if (leg) { aim(limb.upperLeg, limb.lowerLeg, leg); aim(limb.lowerLeg, limb.foot, leg); }
+    }
+  }
+  if (name === "rest") POSE.moved.clear();
+  $("#posereset").hidden = !POSE.moved.size; wake(1000);
+}
+$("#posetabbtn").onclick = () => { $("#poselist").hidden = !$("#poselist").hidden; };
+for (const b of document.querySelectorAll("[data-pose]")) b.onclick = () => setPose(b.dataset.pose);
+function poseTab() {  // shown when a model has arms to pose
+  let has = false;
+  for (const id in loaded) { const L = limbs(loaded[id].object); if (L.l.upperArm || L.r.upperArm) has = true; }
+  $("#posetab").hidden = !has;
+}
 $("#posereset").onclick = () => {
   for (const b of POSE.moved) if (b.userData.rest) b.quaternion.copy(b.userData.rest);
   POSE.moved.clear(); $("#posereset").hidden = true; wake();
@@ -569,7 +631,7 @@ view.addEventListener("pointerdown", e => {
     const side = SIDES[hit.object.userData.side];
     normal = side.reduce((a, k) => a.add(start[k]), new THREE.Vector3()).multiplyScalar(0.25).sub(c.box.position).normalize();
   }
-  shapeDrag = { handle: hit.object, c, start, toLocal, plane, from: hit.point.clone().applyMatrix4(toLocal), normal };
+  shapeDrag = { handle: hit.object, c, start, toLocal, plane, from: hit.point.clone().applyMatrix4(toLocal), normal, free: e.shiftKey };
   updateHandles();
 }, { capture: true });
 view.addEventListener("pointermove", e => {
@@ -578,7 +640,17 @@ view.addEventListener("pointermove", e => {
   const p = rayAt(e).ray.intersectPlane(shapeDrag.plane, new THREE.Vector3()); if (!p) return;
   const d = p.applyMatrix4(shapeDrag.toLocal).sub(shapeDrag.from), corners = shapeDrag.start.map(v => v.clone());
   const h = shapeDrag.handle.userData;
-  if (h.corner !== undefined) corners[h.corner].add(d);  // a dot: that corner anywhere
+  if (h.corner !== undefined && shapeDrag.free) corners[h.corner].add(d);  // Shift + a dot: that corner alone, anywhere
+  else if (h.corner !== undefined) {  // a dot: stretched from that corner, the three sides that meet there move with it
+    const signs = SIGNS[h.corner];
+    for (let a = 0; a < 3; a++) {
+      const hi = [], lo = [];
+      SIGNS.forEach((s, k) => (s[a] > 0 ? hi : lo).push(k));
+      const mid = idx => idx.reduce((v, k) => v.add(shapeDrag.start[k]), new THREE.Vector3()).multiplyScalar(0.25);
+      const axis = mid(hi).sub(mid(lo)).normalize(), t = d.dot(axis);
+      for (const k of (signs[a] > 0 ? hi : lo)) corners[k].addScaledVector(axis, t);
+    }
+  }
   else { const t = d.dot(shapeDrag.normal); for (const k of SIDES[h.side]) corners[k].addScaledVector(shapeDrag.normal, t); }  // an arrow: that side in or out
   setShape(shapeDrag.c, corners); updateHandles();
 }, { capture: true });

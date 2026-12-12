@@ -226,6 +226,11 @@ input[type=range] { accent-color: var(--accent); width: 100%; height: 28px; }
 #posehint { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; padding: 8px 14px;
             background: rgba(42,45,50,.94); border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; white-space: nowrap; }
 #posehint b { color: var(--accent); }
+#posetab { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); z-index: 4; display: flex; gap: 8px; align-items: center; }
+.sidetab { writing-mode: vertical-rl; transform: rotate(180deg); min-height: 0; padding: 14px 8px; letter-spacing: .08em; }
+#poselist { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(42,45,50,.94);
+            border: 1px solid var(--line); border-radius: 10px; }
+#poselist button { text-align: left; min-height: 38px; }
 #modes.show { display: flex; }
 #modes button.on { border-color: var(--accent); color: var(--accent); }
 .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
