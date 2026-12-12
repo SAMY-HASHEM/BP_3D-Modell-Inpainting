@@ -19,7 +19,7 @@
 #             The project's ComfyUI listens on 127.0.0.1:8198: others run theirs on 8188 and 8189 on the uni server
 #
 # Ollama 0.13.0 of the uni server (installed for everyone) can't pull qwen3.6:27b, and the server can't reach
-# ollama.com (Nov 18): the judges use qwen3-vl:30b, which is there (JUDGE_MODEL in pipeline/4_judge/scripts/judge.py).
+# ollama.com (Nov 18): the judges use qwen3-vl:30b, which is there (JUDGE_MODEL in pipeline/1_model_generation/1.4_shape/scripts/judge.py).
 #
 # Not in here: the picture AI (ComfyUI + Qwen-Image-Edit, ./download_models.sh qwen). Without it a part needs its own
 # pictures and is put on the top of the object; a part from words can't be made on the server.
