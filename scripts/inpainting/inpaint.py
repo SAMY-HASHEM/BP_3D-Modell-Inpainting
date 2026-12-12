@@ -405,7 +405,10 @@ def inpaint(pipeline, model_path, picture_path, points, out, grow=2, seed=42, st
         free_zone = None
         if free > 0:
             grown = F.max_pool3d(mask[None, None].float(), 2 * free + 1, 1, free)[0, 0] > 0
-            free_zone = grown & ~mask & ~old_occupied
+            # not next to what is kept (2 voxels): grown round the neck, the bodysuit swallowed it and the head sank in
+            # (the gunner, Nov 25); free space stays where an outfit really stands off the body
+            kept_near = F.max_pool3d((old_occupied & ~mask)[None, None].float(), 5, 1, 2)[0, 0] > 0
+            free_zone = grown & ~mask & ~old_occupied & ~kept_near
             report(f"    free zone: {int(free_zone.sum()):,} empty voxels around the mask where the new part may grow")
         cell_mask = F.max_pool3d((mask if free_zone is None else mask | free_zone)[None, None].float(), cell, cell)[0, 0] > 0
         if keep_shape or keep_structure:
