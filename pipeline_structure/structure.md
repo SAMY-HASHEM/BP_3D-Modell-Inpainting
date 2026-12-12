@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-11T15:58:56 from the folders and pipeline/scenario.json (commit 1f41d9c 2026-12-11 Simple panel: + New opens an upload window (name, model, rig it); before it jumped to node 1, hidden ).
+Built 2026-12-11T16:30:12 from the folders and pipeline/scenario.json (commit 3c92a0d 2026-12-11 Studio: the SH logo (S and H woven, Samy's sketch); compact sizes as claude.ai (14px, 32px controls, ).
 
 ```mermaid
 flowchart TD
@@ -101,14 +101,14 @@ flowchart TD
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
 | 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-29 |
-| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-12-07 |
-| 2.2a views | views12.py | — | — | yes | 2026-11-26 |
+| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-12-11 |
+| 2.2a views | views12.py | — | — | yes | 2026-12-11 |
 | 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
 | 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, photo_check.py, picture_check.py | — | yes | 2026-12-07 |
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
-| 2.3b inversion | inpaint.py, inversion.py, keep_outside.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-12-07 |
+| 2.3b inversion | inpaint.py, inversion.py, keep_outside.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-12-11 |
 | 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-12-07 |
 | 2.4 colours | — | — | — | yes | 2026-11-26 |
 

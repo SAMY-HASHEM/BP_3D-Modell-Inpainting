@@ -10,6 +10,15 @@ const $ = s => document.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) k.startsWith("on") ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v);
   for (const k of kids) e.append(k); return e; };
+function toast(text, actions = [], ms = 9000) {  // a short note at the bottom: what just happened, maybe with Undo
+  let box = document.getElementById("toasts");
+  if (!box) { box = h("div", { id: "toasts", role: "status", "aria-live": "polite" }); document.body.append(box); }
+  const t = h("div", { class: "toast" }, h("span", {}, text));
+  for (const [label, fn] of actions) t.append(h("button", { type: "button", onclick: () => { t.remove(); fn(); } }, label));
+  t.append(h("button", { type: "button", class: "x", "aria-label": "Close", title: "Close", onclick: () => t.remove() }, "✕"));
+  box.append(t); while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => t.remove(), ms);
+}
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -1227,7 +1236,9 @@ async function spDecide(e, keep) {  // Keep it / Try again: your choice is saved
   try {
     await api("api/edit_decide", { project: current, edit: e.id, keep });
     spShown = ""; await spDraft(keep ? null : (e.from && e.from !== "newest" ? e.from : null));
-  } catch (err) { alert(err.message); }
+    toast(keep ? "Kept: it is the model now. Paint the next change on it (the history goes back to any step)."
+               : "Not kept: back to the model before it. Paint and say it again.");
+  } catch (err) { toast(err.message); }
 }
 async function spDraft(from) {  // a draft to paint on: from an earlier step (its id, or "base"), else the newest result
   if (spDrafting === current) return; spDrafting = current;
@@ -1242,6 +1253,7 @@ $("#sp-make").onclick = async () => {
     const picture = spRef?.length ? await Promise.all(spRef.map(async f => ({ name: f.name, data: await readAs(f) }))) : null;
     const kind = ($("#sp-kind").querySelector("input[name=spkind]:checked") || {}).value || null;
     await api("api/edit_start", { project: current, edit: last.id, prompt: $("#sp-prompt").value, picture, kind });
+    toast("Started: the AI reads your prompt and paints the target (a few minutes). You check it before VoxHammer runs.");
     await refresh();
   } catch (e) { alert(e.message); }
   document.body.classList.remove("sending"); $("#sp-make").disabled = false;
@@ -1800,10 +1812,15 @@ function drawMake(last, stage) {  // 4 Make: the goal and the mask once confirme
 async function deleteNow() {
   if (!current) return;
   const name = current;
-  try { await api("api/delete", { project: name, what: "project" }); }
-  catch (err) { alert(err.message); return; }
+  let done;
+  try { done = (await api("api/delete", { project: name, what: "project" })).done; }
+  catch (err) { toast(`Could not delete "${name}": ${err.message}`); return; }
   store.set("inpainting.project", ""); await start(true);
-  const s = $("#status"); if (s) s.textContent = `Deleted "${name}" (in playground/outputs/inpainting/.trash)`;
+  const trashed = String(done || "").split("/").pop();
+  toast(`"${name}" deleted (it is in the trash).`, [["Undo", async () => {  // golden rule 6: a step back at once
+    try { const r = await api("api/restore", { trashed }); store.set("inpainting.project", r.project); await start(true);
+          toast(`"${r.project}" is back.`); }
+    catch (err) { toast(err.message); } }]]);
 }
 $("#modeldel").onclick = deleteNow;
 $("#del").onclick = async e => {
@@ -1854,6 +1871,7 @@ $("#modelform").addEventListener("submit", async e => {
     store.set("inpainting.project", r.name); wantOther = false;
     $("#modelerror").textContent = "";
     if ($("#newdlg").open) $("#newdlg").close();
+    toast(`"${r.name}" is uploaded: it is being imported now (about 1–2 minutes; the bar shows it).`);
     await start(true); window.studio?.focus("node-place");
   } catch (err) { $("#modelerror").textContent = err.message; }
   $("#modelgo").disabled = false;
@@ -1888,4 +1906,30 @@ async function start(again) {
 }
 resize(); start();
 setSimple(SIMPLE);  // the simple panel or the nodes, as last time (the simple panel the first time)
+const USAGE = {
+  "sp-change": ["Paint the area in the 3D view (the Tools window: red goes, yellow may change, green stays).",
+                "Say how it should change, e.g. \"a knight helmet with a visor\". Up to 5 reference pictures (or a .glb) show the design.",
+                "How: let the AI decide, replace what is painted, or add onto it. Then Make (M).",
+                "The AI shows the target pictures first: Go if they are right, Change it if not. VoxHammer then takes about 20 minutes.",
+                "When it is done it stands beside the model: Keep it, or Try again. The judges only advise."],
+  "sp-history": ["Every finished change is a step. Click one to paint the next change on it, e.g. step 0 to start again from the model as uploaded.",
+                 "kept: it is the model now · not kept: kept only to look at · waiting for you: decide in the panel above."],
+  "node-start": ["A 3D model you have: upload it and edit at once. Pictures of a character: a 3D model is made from them first."],
+  "node-model": ["Upload the model: a name, the file, and Rig it only for a character you want to pose.",
+                 "Then say which part changes and what it becomes; a picture or .glb shows the design. Where: paint it yourself or let the AI find it."],
+  "node-picture": ["Pictures of the character (front, back, side): a 3D model is made from them, then rigged."],
+  "node-place": ["Paint the area on the model (R red goes, Y yellow may change, G green stays, E eraser), or drag the AI's centre points.",
+                 "Confirm (C) when it is right."],
+  "node-cube": ["A cube around each point: G move, S size, R turn, E shape a side; A back to the AI's cube. Confirm (C)."],
+  "node-faces": ["Each cube from its six sides, before and after: check the change fits from every side, then confirm."],
+  "node-mask": ["The mask in red: what is made new. The settings (,) change what counts. Confirm."],
+  "node-make": ["VoxHammer makes it (about 20 minutes), the judges check it, and the result appears in the 3D view."],
+  "node-chat": ["Every step is said here with its pictures. Ask the AI anything about the project."],
+};
+for (const [id, lines] of Object.entries(USAGE)) {
+  const home = document.getElementById(id); if (!home) continue;
+  const box = h("details", { class: "usage" }, h("summary", {}, "How to use"), ...lines.map(t => h("p", {}, t)));
+  const head = home.querySelector(":scope > h2, :scope > h3");
+  if (head && home.classList.contains("node")) head.after(box); else home.append(box);
+}
 window.__studio = { fit, parts, camera, controls, loaded };  // for the browser tests: the 3D view's state

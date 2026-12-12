@@ -427,6 +427,21 @@ def add_made(name, picture):
         return len(sources)
 
 
+def restore(trashed):
+    """Undo a deleted project (Dec 12, golden rule 6: easy reversal): .trash/<name>_<stamp> back as <name>."""
+    import shutil
+    trashed = os.path.basename(str(trashed or ""))
+    here = os.path.join(ROOT, ".trash", trashed)
+    name = re.sub(r"_\d{8}-\d{6}$", "", trashed)
+    if not trashed or not os.path.isdir(here) or name == trashed:
+        raise ValueError("that project is not in the trash")
+    with LOCK:
+        if os.path.exists(os.path.join(ROOT, name)):
+            raise ValueError(f"there is a project {name!r} again: rename it first")
+        shutil.move(here, os.path.join(ROOT, name))
+    return name
+
+
 def delete(name, what, target=None):
     """Delete from the page: a whole project, a part's pictures and model, or one numbered picture. Nothing is gone
     at once: it is moved to playground/outputs/inpainting/.trash/ (a project) or playground/outputs/inpainting/<name>/trash/ (the rest)."""
@@ -1284,6 +1299,8 @@ class Page(BaseHTTPRequestHandler):
             if VIEW_ONLY:  # nothing is changed, made or deleted from this page
                 return self.answer({"error": "view only: this page shows the projects, nothing can be changed here"}, 403)
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            if urllib.parse.urlparse(self.path).path == "/api/restore":
+                return self.answer({"project": restore(data.get("trashed"))})
             if urllib.parse.urlparse(self.path).path == "/api/delete":
                 return self.answer({"done": delete(data.get("project", ""), data.get("what"), data.get("target"))})
             if urllib.parse.urlparse(self.path).path == "/api/place":
