@@ -51,6 +51,18 @@ class BackHalf(unittest.TestCase):
         self.assertAlmostEqual(box["centre"][2] - box["size"][2] / 2, -1.1, places=5)  # the back stays
         self.assertLess(box["centre"][2] + box["size"][2] / 2, 0.01)  # the front at the middle
 
+    def test_below_the_neck_with_a_rig(self):
+        import json
+        folder = tempfile.mkdtemp()
+        np.save(os.path.join(folder, "part_points.npy"), np.random.default_rng(0).random((1000, 3)) * 2 - 1)
+        json.dump({"points": [{"box": {"centre": [0, 0, 0], "size": [2.2, 2.2, 2.2], "turn": [0, 0, 0]}}]},
+                  open(os.path.join(folder, "points.json"), "w"))
+        make_mask.back_half(folder, lambda *a: None, neck=0.5)
+        self.assertLess(np.load(os.path.join(folder, "part_points.npy"))[:, 1].max(), 0.5 + 1e-9)
+        box = json.load(open(os.path.join(folder, "points.json")))["points"][0]["box"]
+        self.assertAlmostEqual(box["centre"][1] + box["size"][1] / 2, 0.5)
+        self.assertEqual(len(box["limit"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

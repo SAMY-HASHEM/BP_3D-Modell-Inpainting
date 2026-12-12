@@ -87,19 +87,19 @@ def within_limit(box):
     """A cube cut by make_mask (a hat: only above the head's top; a cape: only behind the body's middle) stays cut: its
     "limit" {"axis": 0-2, "low" or "high": value} is a side the corrections may not grow past (the expected side photo
     showed Furia's cape billowing forward; the cube grew 0.66 to the front and the shirt front was made again, Nov 30)."""
-    limit = box.get("limit")
-    if not limit or any(box.get("turn", [0, 0, 0])):
-        return box
-    a = int(limit["axis"])
-    low, high = box["centre"][a] - box["size"][a] / 2, box["centre"][a] + box["size"][a] / 2
-    if "low" in limit:
-        low = max(low, float(limit["low"]))
-    if "high" in limit:
-        high = min(high, float(limit["high"]))
-    if high <= low:
+    limits = box.get("limit")
+    if not limits or any(box.get("turn", [0, 0, 0])):
         return box
     box = dict(box, centre=list(box["centre"]), size=list(box["size"]), corners=None)
-    box["centre"][a], box["size"][a] = (low + high) / 2, high - low
+    for limit in ([limits] if isinstance(limits, dict) else limits):  # one or several (a cape: behind, below the neck)
+        a = int(limit["axis"])
+        low, high = box["centre"][a] - box["size"][a] / 2, box["centre"][a] + box["size"][a] / 2
+        if "low" in limit:
+            low = max(low, float(limit["low"]))
+        if "high" in limit:
+            high = min(high, float(limit["high"]))
+        if high > low:
+            box["centre"][a], box["size"][a] = (low + high) / 2, high - low
     return box
 
 

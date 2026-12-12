@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T05:04:59 from the folders and pipeline/scenario.json (commit 5c00f8c 2026-11-30 Mask judge: a cube cut by make_mask (a hat above the head's top, a cape behind the body's middle) is ).
+Built 2026-11-30T05:53:41 from the folders and pipeline/scenario.json (commit 2b66c27 2026-11-30 Part search: the photos straight from the front and from behind vote three times).
 
 ```mermaid
 flowchart TD
@@ -114,10 +114,10 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-29 |
+| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-30 |
 | 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
 | 3.3 six faces | six_faces.py | — | — | yes | 2026-11-26 |
-| 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-26 |
+| 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-30 |
 | 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-29 |
 | 3.4c protected mask | — | — | — | yes | 2026-11-26 |
 | 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-30 |
