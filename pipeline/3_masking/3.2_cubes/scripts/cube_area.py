@@ -48,6 +48,8 @@ USES = {  # the add-on's Box choices, its words
     "part": "Only the part: the box only frames the part; just the part's own surface (what 2.2 found) is regenerated",
     "part_space": "The part + empty space: the part and the empty space in the box are regenerated; every other surface "
                   "in the box stays exactly as it is. For replacing a part with something new",
+    "brush": "What you painted (3.0 brush): red and yellow are made new, green and everything unpainted stay exactly; "
+             "the empty space in the box is free for the new thing",
 }
 GROW = (0, 8, 2)  # least, most, default
 ROOM = (0.0, 0.5, 0.0)
@@ -208,6 +210,8 @@ def mask(model, box, part_points=None, covered_points=None):
     vertices, faces = load(model) if isinstance(model, str) else model
     use = box.get("use", "space")
     assert use in USES, f"use is one of {', '.join(USES)}"
+    if use == "brush":
+        raise ValueError("a painted area's mask is made from its paint (brush.mask), not here")
     cubes = box.get("boxes") or [box]
     grow = int(np.clip(box.get("grow", GROW[2]), GROW[0], GROW[1]))
     room = float(np.clip(box.get("room", ROOM[2]), ROOM[0], ROOM[1]))

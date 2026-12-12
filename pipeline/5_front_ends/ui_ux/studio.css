@@ -406,3 +406,15 @@ fieldset.kind label { flex-direction: row; align-items: center; gap: 6px; margin
 /* the upload's "Rig it" choice (Dec 7) */
 label.check { flex-direction: row; align-items: flex-start; gap: 8px; }
 label.check input { width: auto; margin-top: 3px; }
+
+/* 3 Paint the area (Dec 7): red goes, yellow may change, green is kept */
+#paintbar .paints { flex-wrap: wrap; gap: 6px; }
+#paintbar .pt { display: inline-flex; align-items: center; gap: 6px; }
+#paintbar .pt.on { outline: 2px solid var(--accent, #cbb98d); outline-offset: 1px; }
+#paintbar .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.4); }
+#paintbar .sw.red { background: #ee3a33; } #paintbar .sw.yellow { background: #f5cc33; }
+#paintbar .sw.green { background: #40c75a; } #paintbar .sw.erase { background: repeating-linear-gradient(45deg, #ddd 0 3px, #888 3px 6px); }
+#paintbar label.size { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+#paintbar label.size input { width: 110px; }
+.c-red { color: #ff6a5f; } .c-yellow { color: #f5cc33; } .c-green { color: #5fd877; }
+#view.painting canvas { cursor: crosshair; }

@@ -96,6 +96,11 @@
             </div>
             <label>Which part changes?<input type="text" id="eppart" placeholder="e.g. the toast in his left hand, boots, the hat" required autocomplete="off"></label>
             <label>What should it become?<input type="text" id="epchange" placeholder="e.g. a knife, short red sneakers" required autocomplete="off"></label>
+            <fieldset id="epwhere" class="kind">
+              <legend>Where</legend>
+              <label><input type="radio" name="epwhere" value="paint" checked> I paint it</label>
+              <label><input type="radio" name="epwhere" value="ai"> The AI finds it</label>
+            </fieldset>
             <fieldset id="epkind" class="kind">
               <legend>How</legend>
               <label><input type="radio" name="epkind" value="" checked> Let the AI decide</label>
@@ -150,7 +155,7 @@
     <!-- 3 CENTRE POINT: the 3D model and the AI's centre point(s); dragged on the model by hand, added, removed, then
          confirmed (Samy, Dec 7). The 3D view lives here until the points are confirmed, then it moves on to 4. -->
     <section class="node xwide" id="node-place" data-col="2" data-x="1000" data-y="40">
-      <h2><span class="num">3</span> Centre point
+      <h2><span class="num">3</span> Paint the area
         <button class="nodefull" data-full="node-place" title="This node on the whole screen (again: back)">&#9974;</button>
       </h2>
       <div class="port in"></div>
@@ -188,8 +193,8 @@
           <button data-mode="rotate" title="Turn (E)">Turn</button><button data-mode="scale" title="Scale (R)">Scale</button>
           <button id="reset" title="Back to the automatic place">Reset</button><button id="done" title="Stop moving">Done</button></div>
         <section id="editpanel" hidden aria-label="The centre point and the area cube">
-          <p id="epnone" class="vcard muted">When the part is found, the AI's centre point (yellow) appears on the model:
-            drag it if it is not right.</p>
+          <p id="epnone" class="vcard muted">Say the change in 2: then paint the area here, red what goes, yellow what may
+            change, green what must not be touched.</p>
           <div id="epplace" hidden>
             <div class="vtools" aria-label="The point and the cube">
               <button type="button" class="ic" id="epadd" data-phase="point" data-key="P" aria-label="Add a point: then click on the model" title="Add a point: then click on the model (P)"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="11" r="5.8"/><circle cx="9" cy="11" r="1.6" fill="currentColor"/><path d="M15.5 1.8v5M13 4.3h5"/></svg><kbd>P</kbd></button>
@@ -218,6 +223,24 @@
             <div id="epcard" class="vcard">
               <button type="button" id="epfold" class="fold" title="Fold the text (H)" aria-label="Fold the text">&#8211;</button>
               <p id="epsay"></p>
+              <!-- 3 Paint (Samy, Dec 7): red goes, yellow may change, green is kept; drag on the model to paint -->
+              <div id="paintbar" hidden>
+                <div class="eprow paints" role="radiogroup" aria-label="Brush">
+                  <button type="button" class="pt" data-tool="red" id="pt-red" data-key="R" title="Red: this goes, the new thing is made here (R)"><i class="sw red"></i>Delete <kbd>R</kbd></button>
+                  <button type="button" class="pt" data-tool="yellow" id="pt-yellow" data-key="Y" title="Yellow: may change, so the new thing fits (Y)"><i class="sw yellow"></i>May change <kbd>Y</kbd></button>
+                  <button type="button" class="pt" data-tool="green" id="pt-green" data-key="G" title="Green: don't touch, kept exactly (G)"><i class="sw green"></i>Don't touch <kbd>G</kbd></button>
+                  <button type="button" class="pt" data-tool="erase" id="pt-erase" data-key="E" title="Eraser: the colour off again (E)"><i class="sw erase"></i>Eraser <kbd>E</kbd></button>
+                </div>
+                <div class="eprow">
+                  <label class="size">Size <input type="range" id="ptsize" min="1" max="16" step="1" value="4" title="The brush's size ([ smaller, ] bigger)"></label>
+                  <button type="button" id="ptundo" data-key="U" title="Take the last stroke back (U)">Undo <kbd>U</kbd></button>
+                  <button type="button" id="ptclear" title="Take all the paint off">Clear all</button>
+                  <button type="button" id="ptai" data-key="A" title="What the AI found, painted red, to correct (A)">The AI's find &#8594; red <kbd>A</kbd></button>
+                </div>
+              </div>
+              <div class="eprow" id="ptinstead" hidden>
+                <button type="button" id="ptswitch" data-key="B" title="Paint the area by hand instead of the points: the AI's find painted red to start (B)">Paint it instead <kbd>B</kbd></button>
+              </div>
               <div class="eprow" id="epcubes" hidden></div>
               <div class="eprow" id="epconfirmrow">
                 <button type="button" class="run" id="epconfirm" data-key="C" title="The centre points are right: on to 4 Area cube (C)"><span id="epconfirmtext">Confirm the points</span> &#10003; <kbd>C</kbd></button>

@@ -362,7 +362,8 @@ def mask_key(result):
     again; a confirmation rewriting points.json does not count)."""
     import hashlib
     return hashlib.sha1((boxes_key([o["box"] for o in result["points"]]) +
-                         json.dumps(result.get("mask"), sort_keys=True)).encode()).hexdigest()[:16]
+                         json.dumps(result.get("mask"), sort_keys=True) +
+                         str(result.get("paint_key") or "")).encode()).hexdigest()[:16]  # the paint too (3.0 brush)
 
 
 def size_of(box):

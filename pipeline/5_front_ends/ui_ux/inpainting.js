@@ -624,8 +624,8 @@ const PHASE = { now: "none" };
 const PLACED = ["placed", "facing", "masking", "working"];  // the points are there (the worker may be on 5, 6 or 7)
 const phaseOf = edit => { if (!edit || !PLACED.includes(edit.stage) || !edit.points) return "none";
   const c = edit.points.confirmed || {};
-  return !c.points ? "point" : !c.cubes ? "cube" : !c.faces ? "faces" : !c.mask ? "mask" : "done"; };
-const STEP_NODE = { point: "node-place", cube: "node-cube", faces: "node-faces", mask: "node-mask", done: "node-mask" };
+  return !c.points ? (edit.points.how === "brush" ? "paint" : "point") : !c.cubes ? "cube" : !c.faces ? "faces" : !c.mask ? "mask" : "done"; };
+const STEP_NODE = { paint: "node-place", point: "node-place", cube: "node-cube", faces: "node-faces", mask: "node-mask", done: "node-mask" };
 const R2D = 180 / Math.PI;
 let edits = [], epPicture = null, lastState = null, opened = null;
 function hostOf(edit) { return loaded[String(edit.model || "").startsWith("edits/") ? "02_character" : "01_base_body"] || null; }
@@ -656,7 +656,7 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
     ball.scale.setScalar(0.014 * height / (host.object.scale.x || 1)); ball.renderOrder = 20; ball.position.fromArray(o.centre);
     const rig = new THREE.Group(); rig.matrixAutoUpdate = false;  // the body (point + cube) on its bone
     rig.add(box, ball); g.add(rig);
-    box.visible = !["point", "none"].includes(PHASE.now);  // the cubes from 4 on
+    box.visible = !["point", "none", "paint"].includes(PHASE.now);  // the cubes from 4 on
     return { box, ball, rig, offset: ball.position.clone().sub(box.position), ai: { box: o.ai_box || b, centre: o.ai_centre || null } };
   });
   host.object.add(g);
@@ -674,14 +674,15 @@ function activate(i) {  // the chosen point (3) or cube (4): the one the tools w
 }
 function tools() {  // what can be used in the step the placement is at; the move tool on the chosen cube only in 4
   const p = PHASE.now, c = EDIT.cubes[EDIT.active];
-  const set = p === "point" ? "point" : p === "none" ? "" : "cube";  // 5, 6 and after: the cube's tools, locked
+  const set = p === "point" ? "point" : p === "none" || p === "paint" ? "" : "cube";  // 5, 6 and after: the cube's tools, locked
   for (const el of view.querySelectorAll("[data-phase]")) el.hidden = el.dataset.phase !== set;
   for (const b of view.querySelectorAll("[data-boxmode], #epcubereset, #epuse, #epgrow, #eproom")) b.disabled = p !== "cube";
   $("#epadd").disabled = p !== "point";
   $("#epremove").disabled = p !== "point" || EDIT.cubes.length < 2;
   $("#epreset").disabled = p !== "point" || !c || !c.ai.centre;
   $("#epreset").title = c && !c.ai.centre ? "A point you added: the AI has none here (X removes it)" : "The chosen point back to the AI's place (A)";
-  for (const k of EDIT.cubes) k.box.visible = !["point", "none"].includes(p);
+  for (const k of EDIT.cubes) { k.box.visible = !["point", "none", "paint"].includes(p); k.ball.visible = p !== "paint"; }
+  paintTools();
   if (p !== "point") adding(false);
   if (p !== "cube" && EDIT.shaping) { EDIT.shaping = false; EDIT.boxmode = "translate";
     for (const o of document.querySelectorAll("[data-boxmode]")) o.classList.toggle("on", o.dataset.boxmode === "translate"); }
@@ -878,7 +879,7 @@ for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
 // as it was (the AI's point is in the middle of the part, not on its skin), and its cube (not shown yet) goes with it.
 // A click on a point chooses it. P, then a click on the model: a point added there; X: the chosen one removed.
 let pointDrag = null, dragEvent = null;
-function hostMeshes() { const out = []; EDIT.host.object.traverse(m => { if (m.isMesh && !EDIT.group.getObjectById(m.id)) out.push(m); }); return out; }
+function hostMeshes() { const out = []; EDIT.host.object.traverse(m => { if (m.isMesh && !m.userData.paintOverlay && !EDIT.group.getObjectById(m.id)) out.push(m); }); return out; }
 function ballAt(e) { const hit = rayAt(e).intersectObjects(EDIT.cubes.map(c => c.ball), false)[0];
   return hit ? EDIT.cubes.findIndex(c => c.ball === hit.object) : -1; }
 view.addEventListener("pointerdown", e => {
@@ -935,6 +936,188 @@ $("#epremove").onclick = async () => {
         EDIT.active = Math.max(0, EDIT.active - 1); EDIT.key = ""; refresh(); }
   catch (e) { alert(e.message); }
 };
+// ---- 3 Paint the area (Samy, Dec 7): brushed on the model in three colours, instead of the AI's point. red: goes
+// (the new thing is made there), yellow: may change around it, green: don't touch; unpainted stays too. The strokes
+// are kept in the model's own space, unposed (as the points), and saved whole (paint.json); the server (brush.py)
+// makes the cubes and the mask from them. Shown on the model as a colour over its own (a vertex attribute that
+// follows the skin, so a pose takes the paint along).
+const PAINT = { tool: "red", strokes: [], key: null, edit: null, stroke: null, metas: null, host: null, grid: null,
+                cell: 0.01, gcell: 0.02, last: null, event: null, cursor: null };
+const PAINT_CODE = { erase: 0, red: 1, yellow: 2, green: 3 };
+const PAINT_HEX = { red: 0xee3a33, yellow: 0xf5cc33, green: 0x40c75a, erase: 0xdddddd };
+// the paint is a see-through skin over the model: the same vertices (and bones), in plain colours, nothing else changed
+// (a colour mixed into the model's own material hung the test browser's software renderer, Dec 7)
+const PAINT_MAT = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.65, depthWrite: false,
+                                                polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const PAINT_RGB = { 1: [0.93, 0.23, 0.2], 2: [0.96, 0.8, 0.2], 3: [0.25, 0.78, 0.35] };
+function paintSkin(m) {  // the overlay of mesh m: its own geometry sharing m's positions, normals, index and skin
+  const g = new THREE.BufferGeometry();
+  for (const k of ["position", "normal", "skinIndex", "skinWeight"]) if (m.geometry.attributes[k]) g.setAttribute(k, m.geometry.attributes[k]);
+  if (m.geometry.index) g.setIndex(m.geometry.index);
+  const col = new THREE.BufferAttribute(new Float32Array(m.geometry.attributes.position.count * 4), 4);
+  g.setAttribute("color", col);
+  const o = m.isSkinnedMesh ? new THREE.SkinnedMesh(g, PAINT_MAT) : new THREE.Mesh(g, PAINT_MAT);
+  if (m.isSkinnedMesh) { o.bind(m.skeleton, m.bindMatrix); o.bindMode = m.bindMode; }
+  o.position.copy(m.position); o.quaternion.copy(m.quaternion); o.scale.copy(m.scale);
+  o.matrixAutoUpdate = m.matrixAutoUpdate; o.matrix.copy(m.matrix);
+  o.renderOrder = 5; o.frustumCulled = false; o.userData.paintOverlay = true; o.raycast = () => {};
+  m.parent.add(o);
+  return col;
+}
+function paintPrep() {  // every vertex's place in the model's own space as it loads (unposed), and a grid to find them
+  if (!EDIT.host) return false;
+  if (PAINT.metas && PAINT.host === EDIT.host) return true;
+  const host = EDIT.host; host.object.updateMatrixWorld(true);
+  const inv = host.object.matrixWorld.clone().invert(), metas = [], lo = new THREE.Vector3(Infinity, Infinity, Infinity),
+        hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity), v = new THREE.Vector3(), t = new THREE.Vector3();
+  host.object.traverse(m => {
+    if (!m.isMesh || m.userData.paintOverlay || (EDIT.group && EDIT.group.getObjectById(m.id)) || !m.geometry?.attributes?.position) return;
+    const pos = m.geometry.attributes.position, n = pos.count, rest = new Float32Array(n * 3);
+    const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight;
+    if (m.isSkinnedMesh && m.skeleton && m.userData.rest && si && sw) {
+      const C = m.skeleton.bones.map((b, j) => m.userData.rest[j].clone().multiply(m.skeleton.boneInverses[j]).multiply(m.bindMatrix));
+      for (let i = 0; i < n; i++) {
+        v.set(0, 0, 0);
+        for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w) v.addScaledVector(t.fromBufferAttribute(pos, i).applyMatrix4(C[si.getComponent(i, k)]), w); }
+        rest[3 * i] = v.x; rest[3 * i + 1] = v.y; rest[3 * i + 2] = v.z;
+      }
+    } else {
+      const M = inv.clone().multiply(m.matrixWorld);
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(M); rest[3 * i] = v.x; rest[3 * i + 1] = v.y; rest[3 * i + 2] = v.z; }
+    }
+    for (let i = 0; i < n; i++) { v.fromArray(rest, 3 * i); lo.min(v); hi.max(v); }
+    metas.push({ m, rest, label: new Uint8Array(n), col: null });
+  });
+  if (!metas.length) return false;
+  for (const meta of metas) meta.col = paintSkin(meta.m);
+  PAINT.cell = Math.max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z) / 64;  // one voxel of TRELLIS.2's grid
+  PAINT.gcell = PAINT.cell * 2;
+  const grid = new Map(), g = PAINT.gcell;
+  metas.forEach((meta, k) => { const r = meta.rest;
+    for (let i = 0; i < meta.label.length; i++) {
+      const key = cellKey(Math.floor(r[3 * i] / g), Math.floor(r[3 * i + 1] / g), Math.floor(r[3 * i + 2] / g));
+      let list = grid.get(key); if (!list) grid.set(key, list = []); list.push(k, i);
+    } });
+  Object.assign(PAINT, { metas, host, grid, meshes: metas.map(o => o.m) });
+  return true;
+}
+const cellKey = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) | 0;
+function dab(p, radius, code) {  // every vertex within radius of p (model space, unposed) gets the colour
+  const g = PAINT.gcell, r2 = radius * radius, reach = Math.ceil(radius / g);
+  const cx = Math.floor(p[0] / g), cy = Math.floor(p[1] / g), cz = Math.floor(p[2] / g);
+  for (let x = cx - reach; x <= cx + reach; x++) for (let y = cy - reach; y <= cy + reach; y++) for (let z = cz - reach; z <= cz + reach; z++) {
+    const list = PAINT.grid.get(cellKey(x, y, z)); if (!list) continue;
+    for (let j = 0; j < list.length; j += 2) {
+      const meta = PAINT.metas[list[j]], i = list[j + 1], r = meta.rest;
+      const dx = r[3 * i] - p[0], dy = r[3 * i + 1] - p[1], dz = r[3 * i + 2] - p[2];
+      if (dx * dx + dy * dy + dz * dz > r2) continue;
+      meta.label[i] = code; const a = meta.col.array, c = PAINT_RGB[code];
+      if (c) { a[4 * i] = c[0]; a[4 * i + 1] = c[1]; a[4 * i + 2] = c[2]; a[4 * i + 3] = 1; } else a[4 * i + 3] = 0;
+      meta.col.needsUpdate = true;
+    }
+  }
+}
+function repaintAll() {  // every stroke again, in order (after an undo, a load, a clear)
+  if (!PAINT.metas) return;
+  for (const meta of PAINT.metas) { meta.label.fill(0); meta.col.array.fill(0); meta.col.needsUpdate = true; }
+  for (const st of PAINT.strokes) for (const p of st.points) dab(p, st.radius, PAINT_CODE[st.colour]);
+  wake();
+}
+async function loadPaint(edit) {  // the saved paint of this edit (paint.json), when it changed elsewhere
+  const id = edit ? edit.id : null, key = (edit && edit.points && edit.points.paint_key) || "";
+  if (PAINT.stroke || (PAINT.edit === id && PAINT.key === key && (!id || PAINT.host === EDIT.host))) return;
+  PAINT.edit = id; PAINT.key = key;
+  let strokes = [];
+  const url = edit && edit.files && edit.files.paint_json;
+  if (url && key) { try { strokes = (await (await fetch(url)).json()).strokes || []; } catch (e) { console.warn("the paint", e); } }
+  if (PAINT.edit !== id || PAINT.key !== key) return;  // another came while loading
+  PAINT.strokes = strokes;
+  if (id && paintPrep()) repaintAll();
+  else if (PAINT.metas) { PAINT.strokes = []; repaintAll(); }
+  if (lastState) drawEditPanel(lastState);
+}
+const paintRadius = () => PAINT.cell * 0.6 * +$("#ptsize").value;
+async function savePaint() {
+  if (!EDIT.id) return;
+  try { const r = await api("api/edit_paint", { project: current, edit: EDIT.id, strokes: PAINT.strokes });
+        PAINT.key = (r.points && r.points.paint_key) || PAINT.key; refresh(); }
+  catch (e) { alert(e.message); }
+}
+function paintTools() {  // the paint bar in node 3's card, the chosen brush lit
+  const on = PHASE.now === "paint";
+  $("#paintbar").hidden = !on;
+  $("#ptinstead").hidden = PHASE.now !== "point";
+  for (const b of document.querySelectorAll(".pt")) b.classList.toggle("on", b.dataset.tool === PAINT.tool);
+  $("#ptundo").disabled = !on || !PAINT.strokes.length;
+  $("#ptclear").disabled = !on || !PAINT.strokes.length;
+  const last = (lastState && (lastState.edits || []).find(e => e.id === EDIT.id)) || null;
+  $("#ptai").hidden = !(last && last.ai_part);
+  view.classList.toggle("painting", on);
+  if (!on && PAINT.cursor) PAINT.cursor.visible = false;
+}
+for (const b of document.querySelectorAll(".pt")) b.onclick = () => { PAINT.tool = b.dataset.tool; paintTools(); };
+$("#ptsize").addEventListener("input", () => { if (PAINT.cursor && PAINT.cursor.visible) PAINT.cursor.scale.setScalar(paintRadius() * worldScale()); wake(); });
+$("#ptundo").onclick = () => { if (!PAINT.strokes.length) return; PAINT.strokes.pop(); repaintAll(); paintTools(); savePaint(); };
+$("#ptclear").onclick = () => { if (!PAINT.strokes.length || !confirm("Take all the paint off?")) return; PAINT.strokes = []; repaintAll(); paintTools(); savePaint(); };
+$("#ptai").onclick = async () => {
+  try { const r = await api("api/edit_paint", { project: current, edit: EDIT.id, ai: true }); PAINT.key = null; await refresh(); }
+  catch (e) { alert(e.message); }
+};
+$("#ptswitch").onclick = async () => {  // an AI-found edit painted by hand instead: its find red to start
+  try { await api("api/edit_paint", { project: current, edit: EDIT.id, ai: true }); PAINT.key = null; await refresh(); }
+  catch (e) {  // nothing found: an empty paint, by hand
+    try { await api("api/edit_paint", { project: current, edit: EDIT.id, strokes: [] }); PAINT.key = null; await refresh(); }
+    catch (e2) { alert(e2.message); } }
+};
+const worldScale = () => { const s = new THREE.Vector3(); EDIT.host.object.getWorldScale(s); return s.x || 1; };
+function paintCursor(hit) {  // a ring on the surface where the brush is, its colour and size
+  if (!PAINT.cursor) {
+    PAINT.cursor = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 40),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide }));
+    PAINT.cursor.renderOrder = 30; scene.add(PAINT.cursor);
+  }
+  const c = PAINT.cursor; c.visible = !!hit; if (!hit) return wake();
+  c.material.color.setHex(PAINT_HEX[PAINT.tool]);
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : camera.getWorldDirection(new THREE.Vector3()).negate();
+  c.position.copy(hit.point).addScaledVector(n, PAINT.cell * worldScale() * 0.05);
+  c.lookAt(c.position.clone().add(n)); c.scale.setScalar(paintRadius() * worldScale()); wake();
+}
+function paintAt(hit) {  // one dab of the stroke where the pointer is (and between, when the pointer jumped)
+  const st = PAINT.stroke, p = unposed(hit.point, bindOfHit(hit)), r = st.radius;
+  if (PAINT.last) {
+    const d = p.distanceTo(PAINT.last); if (d < r * 0.35) return;
+    const steps = Math.min(40, Math.floor(d / (r * 0.5)));
+    for (let k = 1; k < steps; k++) { const q = PAINT.last.clone().lerp(p, k / steps).toArray().map(x => +x.toFixed(5)); st.points.push(q); dab(q, r, PAINT_CODE[st.colour]); }
+  }
+  const q = p.toArray().map(x => +x.toFixed(5)); st.points.push(q); dab(q, r, PAINT_CODE[st.colour]);
+  PAINT.last = p; wake();
+}
+view.addEventListener("pointerdown", e => {
+  if (PHASE.now !== "paint" || !EDIT.host || e.button !== 0 || e.altKey || !paintPrep()) return;
+  const hit = rayAt(e).intersectObjects(PAINT.meshes, false)[0]; if (!hit) return;  // off the model: the view turns
+  e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
+  PAINT.stroke = { colour: PAINT.tool, radius: +paintRadius().toFixed(6), points: [] }; PAINT.last = null;
+  paintAt(hit);
+}, { capture: true });
+view.addEventListener("pointermove", e => {
+  if (PHASE.now !== "paint" || !EDIT.host) return;
+  if (PAINT.event) { PAINT.event = e; return; }  // one look along the ray per frame
+  PAINT.event = e;
+  requestAnimationFrame(() => {
+    const ev = PAINT.event; PAINT.event = null; if (!ev || !paintPrep()) return;
+    const hit = ev.altKey ? null : rayAt(ev).intersectObjects(PAINT.meshes, false)[0];
+    paintCursor(hit && !(ev.buttons && !PAINT.stroke) ? hit : null);
+    if (PAINT.stroke && hit) paintAt(hit);
+  });
+  if (PAINT.stroke) e.stopPropagation();
+}, { capture: true });
+for (const ev of ["pointerup", "pointercancel"]) view.addEventListener(ev, e => {
+  if (!PAINT.stroke) return;
+  e.stopPropagation(); controls.enabled = true;
+  const st = PAINT.stroke; PAINT.stroke = null; PAINT.last = null;
+  if (st.points.length) { PAINT.strokes.push(st); paintTools(); if (lastState) drawEditPanel(lastState); savePaint(); }
+}, { capture: true });
+view.addEventListener("pointerleave", () => { if (PAINT.cursor) { PAINT.cursor.visible = false; wake(); } });
 // ---- the icons' hotkeys (Samy, Dec 2): each icon has its key in its corner; they work while the pointer is over
 // the node that holds the 3D view (3, or 4 once the points are confirmed) or that node has the whole window, never
 // while typing; the part-move keys (W E R) and the pose keys (Tab, R, X Y Z) win while those are on
@@ -943,8 +1126,9 @@ document.addEventListener("pointerover", e => { overNode = e.target.closest?.(".
 const usable = b => b && !b.disabled && !b.closest("[hidden]");
 const press = sel => { const all = typeof sel === "string" ? document.querySelectorAll(sel) : [sel];
   for (const b of all) if (usable(b)) { b.click(); return true; } return false; };
-const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmode=translate]", s: "[data-boxmode=scale]",
-               r: "[data-boxmode=rotate]", e: "[data-boxmode=shape]", a: "#epreset, #epcubereset", ",": "#epgear",
+const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmode=translate], #pt-green", s: "[data-boxmode=scale]",
+               r: "[data-boxmode=rotate], #pt-red", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
+               y: "#pt-yellow", u: "#ptundo", b: "#ptswitch", ",": "#epgear",
                n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
                f: "#viewfull", "?": "#keyshelp" };
 addEventListener("keydown", e => {
@@ -957,6 +1141,7 @@ addEventListener("keydown", e => {
   if (POSE.mode && ["r", "tab", "x", "y", "z"].includes(k)) return;
   if (k === "escape") { $("#epsettings").hidden = true; $("#keys").hidden = true; adding(false); return; }
   if (/^[1-9]$/.test(k)) { if (press($("#epcubes").children[+k - 1])) e.preventDefault(); return; }
+  if (PHASE.now === "paint" && (k === "[" || k === "]")) { const r = $("#ptsize"); r.value = +r.value + (k === "]" ? 1 : -1); r.dispatchEvent(new Event("input")); e.preventDefault(); return; }
   if (KEYS[k] && press(KEYS[k])) e.preventDefault();
 });
 $("#epgear").onclick = () => { $("#epsettings").hidden = !$("#epsettings").hidden; $("#epgear").classList.toggle("on", !$("#epsettings").hidden); };
@@ -1030,7 +1215,8 @@ $("#epask").addEventListener("submit", async e => {
   try {
     const picture = epPicture ? { name: epPicture.name, data: await readAs(epPicture) } : null;
     const kind = ($("#epask").querySelector("input[name=epkind]:checked") || {}).value || null;
-    await api("api/edit", { project: current, part: $("#eppart").value, change: $("#epchange").value, picture, kind });
+    const where = ($("#epask").querySelector("input[name=epwhere]:checked") || {}).value || "paint";
+    await api("api/edit", { project: current, part: $("#eppart").value, change: $("#epchange").value, picture, kind, where });
     $("#epask").reset(); epPicture = null; $("#eppicname").textContent = ""; EDIT.other = null; refresh();
   } catch (err) { alert(err.message); }
   $("#epfind").disabled = false;
@@ -1131,30 +1317,44 @@ function drawEditPanel(st) {
     const how = { found: `Found in ${P.found_in} of ${P.of} photos.`, skeleton: `Not on the model yet: the skeleton's ${P.region} says where.`,
                   none: `Not found: put the point${n > 1 ? "s" : ""} by hand.` }[P.how] || "";
     const s = n > 1 ? "s" : "", phase = PHASE.now;
+    const reading = last.job && last.job.until === "points";  // the worker still on the request and the expected photo
     $("#epsay").replaceChildren(h("b", {}, `${last.part} → ${last.change}`), h("br"),
-      ...(phase === "point" ? [
+      ...(phase === "paint" ? [
+        `Paint on the model: `, h("b", { class: "c-red" }, "red"), ` what goes (the ${last.part}), `, h("b", { class: "c-yellow" }, "yellow"),
+        " what may change around it, ", h("b", { class: "c-green" }, "green"), " what must not be touched (unpainted stays too). ",
+        "Drag on the model to paint; off the model (or with Alt) to turn the view. Then confirm the paint: the cube is made around it in 4.",
+        reading ? h("span", { class: "muted" }, h("br"), "The worker is still making the expected photo; you can paint meanwhile.") : ""]
+      : phase === "point" ? [
         pj ? `The prompt judge: ${pj.objects} object${pj.objects > 1 ? "s" : ""}, so ${pj.objects} point${pj.objects > 1 ? "s" : ""}. ` : "",
         how + ` Drag a point over the model if it is not on the ${last.part}; P adds one, X removes the chosen one. Then confirm the point${s}.`,
         P.expected && n !== P.expected ? h("span", { class: "find" }, h("br"), `${n} found for ${P.expected} expected: add or remove by hand.`) : ""]
+      : phase === "cube" && P.how === "brush" ? [`${n} area cube${s}, made around your paint (a little bigger, so the new thing has room). Move, size, turn or shape ${n > 1 ? "them" : "it"} if needed. Then confirm the cube${s}.`,
+          reading ? h("span", { class: "find" }, h("br"), "The worker is still making the expected photo: the cube can be confirmed once it is done (the bar above).") : ""]
       : phase === "cube" ? [`${n} area cube${s}, one around each of your point${s}. Move, size, turn or shape ${n > 1 ? "them" : "it"} until ${n > 1 ? "they hold the" : "it holds the"} ${last.part} (a mask may be bigger, never smaller); the gear: what in ${n > 1 ? "them" : "it"} is made new. Then confirm the cube${s}.`]
       : phase === "faces" ? [`The cube${s} confirmed. `, stage === "facing" ? `Every cube's six faces are being photographed and painted the way the ${last.part} should look after: see 5 Six faces.` : `The six faces, before and after, are in 5 Six faces: check and confirm them there.`]
       : maskWords(last, stage)));
-    $("#epconfirmtext").textContent = { point: `Confirm the point${s}`, cube: `Confirm the cube${s}`, mask: "Confirm the mask" }[phase] || "";
-    $("#epconfirm").title = { point: `The centre point${s} are right: on to 4 Area cube (C)`, cube: `The cube${s} are right: the six faces are made (C)`,
+    $("#epconfirmtext").textContent = { paint: "Confirm the paint", point: `Confirm the point${s}`, cube: `Confirm the cube${s}`, mask: "Confirm the mask" }[phase] || "";
+    $("#epconfirm").title = { paint: "The paint is right: the cube is made around it, on to 4 Area cube (C)",
+                              point: `The centre point${s} are right: on to 4 Area cube (C)`, cube: `The cube${s} are right: the six faces are made (C)`,
                               mask: "The mask is right: on to 7 Make (C)" }[phase] || "";
-    $("#epconfirmrow").hidden = !(phase === "point" || phase === "cube" || (phase === "mask" && stage === "placed" && last.mask_fresh));
+    $("#epconfirm").disabled = phase === "paint" && !PAINT.strokes.some(t => t.colour === "red" || t.colour === "yellow")
+                               || (phase === "cube" && reading);
+    $("#epconfirmrow").hidden = !(phase === "paint" || phase === "point" || phase === "cube" || (phase === "mask" && stage === "placed" && last.mask_fresh));
     $("#epconfirmed").hidden = phase !== "done";
     if (EDIT.id !== last.id) { const m = P.mask || {}; $("#epuse").value = m.use || "part_space"; $("#epgrow").value = m.grow ?? 1; $("#eproom").value = m.room ?? 0; sliders(); }
     drawEditIn3d(last);
     activate(EDIT.active);
-  } else if (EDIT.group) dropEdit();
-  if (PHASE.now !== "point" && PHASE.now !== "none" && last) {  // node 3, once its points are confirmed
-    const n = last.points.points.length;
-    $("#pointdone").replaceChildren(`✓ ${n} centre point${n > 1 ? "s" : ""} confirmed: the cube${n > 1 ? "s" : ""} in `, h("b", {}, "4 Area cube"), ".",
-      h("button", { type: "button", title: "Move, add or remove the points again (the cubes then have to be confirmed again too)",
-                    onclick: () => confirmStep("points", false) }, "Change the points"));
+    loadPaint(last);
+  } else { if (EDIT.group) dropEdit(); loadPaint(null); }
+  if (!["point", "paint", "none"].includes(PHASE.now) && last) {  // node 3, once its points (or paint) are confirmed
+    const n = last.points.points.length, painted = last.points.how === "brush";
+    $("#pointdone").replaceChildren(painted ? `✓ The paint confirmed: ${n} cube${n > 1 ? "s" : ""} made around it in `
+                                            : `✓ ${n} centre point${n > 1 ? "s" : ""} confirmed: the cube${n > 1 ? "s" : ""} in `, h("b", {}, "4 Area cube"), ".",
+      h("button", { type: "button", title: painted ? "Paint again (the cubes are then made again from the paint)"
+                                                   : "Move, add or remove the points again (the cubes then have to be confirmed again too)",
+                    onclick: () => confirmStep("points", false) }, painted ? "Change the paint" : "Change the points"));
   }
-  $("#pointdone").hidden = PHASE.now === "point" || PHASE.now === "none";
+  $("#pointdone").hidden = ["point", "paint", "none"].includes(PHASE.now);
   const cubesDone = ["faces", "mask", "done"].includes(PHASE.now);  // node 4, once its cubes are confirmed
   if (cubesDone) { const n = last.points.points.length;
     $("#cubedone").replaceChildren(`✓ ${n} area cube${n > 1 ? "s" : ""} confirmed: the six faces in `, h("b", {}, "5 Six faces"), ".",

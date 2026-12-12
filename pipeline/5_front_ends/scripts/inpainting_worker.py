@@ -860,7 +860,9 @@ def do_edit(name, edit):
     until = job.get("until")
     points_path = os.path.join(folder, "points.json")
     n = len(json.load(open(points_path))["points"]) if os.path.isfile(points_path) else 1
-    busy_with(name, *{"points": ("find", "Finding the part on the model", None, 270),
+    painting = os.path.isfile(points_path) and json.load(open(points_path)).get("how") == "brush"
+    busy_with(name, *{"points": ("find", "Reading your request and painting the expected photo (you can paint meanwhile)"
+                                 if painting else "Finding the part on the model", None, 200 if painting else 270),
                       "faces": ("faces", "Painting the whole figure from the six sides", 6, 6 * 110 + 60),
                       "mask": ("mask", "Making the mask", None, 60)}.get(until, ("make", "Making it new (VoxHammer)", None, 900)))
 
@@ -882,7 +884,13 @@ def do_edit(name, edit):
             os.remove(job_path)
     request = json.load(open(os.path.join(folder, "request.json")))
     say_findings = lambda judged: "; ".join(f["say"] for f in (judged or {}).get("findings", []))
-    if result.get("stopped") == "points":
+    if result.get("stopped") == "points" and result["points"].get("how") == "brush":  # 3 Paint (Dec 7)
+        pj = json.load(open(os.path.join(folder, "prompt_judge.json")))
+        chat_pictures(name, f"{pj['say'].capitalize()}.\nThe expected photo is ready. In **3 Paint** paint the area on "
+                      "the model: **red** what goes, **yellow** what may change around it, **green** what must not be "
+                      "touched (unpainted is kept too), and confirm; **4 Area cube** then shows the cube made around your "
+                      "paint, to correct and confirm.", [os.path.join(folder, "after_seed1.png")])
+    elif result.get("stopped") == "points":
         points, pj = result["points"], json.load(open(os.path.join(folder, "prompt_judge.json")))
         n, found = len(points["points"]), points.get("how")
         how = {"found": f"I found the {pj.get('find') or request['part']} in {points['found_in']} of {points['of']} photos",
