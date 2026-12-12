@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T04:10:03 from the folders and pipeline/scenario.json (commit dae761b 2026-11-26 A test may set the mask's settings (edit_part --mask, a queue item's "mask"); the night runner can fo).
+Built 2026-11-26T04:33:17 from the folders and pipeline/scenario.json (commit 23ed9d7 2026-11-26 edit_part: a change mostly of colour (gloves) counts when the photo judge sees it inside the mask and).
 
 ```mermaid
 flowchart TD

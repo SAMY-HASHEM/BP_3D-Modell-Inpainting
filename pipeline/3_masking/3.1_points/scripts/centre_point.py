@@ -225,7 +225,8 @@ def find(model_path, words, out, project=None, expected=None, report=print):
     # the part itself is made new too (the knife hand, Nov 26: "space" kept the hand and nothing changed). Something
     # added onto the body (a hat) gets "space" in make_mask.
     result["mask"] = {"use": "part_space" if how == "found" else "all", "grow": 1 if how == "found" else 0,
-                      "room": 0.15 if at_top else 0.0}
+                      "room": 0.0}  # not 0.15 at the top (at_top): with room VoxHammer emptied the head and made no hat;
+                                      # with none the straw hat came out right, a little lower (night of Nov 26)
     np.save(os.path.join(out, "part_points.npy"), points[label >= 0] if len(points) else points)
     np.save(os.path.join(out, "part_piece.npy"), label[label >= 0] if len(points) else label)
     overview(pictures, masks, maps, [o["centre"] for o in objects], [o["box"] for o in objects],
