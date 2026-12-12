@@ -558,6 +558,84 @@ def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, n
     return model[keep], idx[keep], place.scale
 
 
+# the body's sections as bone segments (joint names of rig_data.BONES: a joint is where its bone starts)
+SEGMENTS = {
+    "pelvis": [("hips", "spine"), ("hips", "upper_leg_l"), ("hips", "upper_leg_r")],
+    "torso": [("spine", "chest"), ("chest", "upper_chest"), ("upper_chest", "neck")],
+    "shoulders": [("upper_chest", "shoulder_l"), ("shoulder_l", "upper_arm_l"), ("upper_chest", "shoulder_r"),
+                  ("shoulder_r", "upper_arm_r")],
+    "upper_arms": [("upper_arm_l", "lower_arm_l"), ("upper_arm_r", "lower_arm_r")],
+    "forearms": [("lower_arm_l", "hand_l"), ("lower_arm_r", "hand_r")],
+    "hands": [("hand_l", "hand_l+"), ("hand_r", "hand_r+")],
+    "neck": [("neck", "head")],
+    "head": [("head", "head+")],
+    "thighs": [("upper_leg_l", "lower_leg_l"), ("upper_leg_r", "lower_leg_r")],
+    "shins": [("lower_leg_l", "foot_l"), ("lower_leg_r", "foot_r")],
+    "feet": [("foot_l", "toe_l"), ("foot_r", "toe_r")],
+}
+VEST = ["pelvis", "torso", "shoulders", "upper_arms", "forearms", "thighs<0.2"]  # a bodysuit with sleeves: a vest, its
+# sleeves, and the top fifth of the thighs (the bottom and the crotch reach below the hip joints)
+
+
+def section_mask(name, model_path, sections, room=2, grid=64, smooth=1.0):
+    """A mask of whole body sections (the user, Nov 25: whole smooth sections, the torso like a vest with its open
+    places inside, the legs as columns; an object's exact outline left masked places that never got generated).
+    On TRELLIS.2's 64^3 grid: the body's voxels (filled) and `room` voxels around them; each goes to its nearest bone
+    segment (straight, smooth borders between sections); the sections' voxels taken, then smoothed (a blur of
+    `smooth` voxels, half kept) and filled. Returns the voxel centres (model coordinates) and grid indices."""
+    import trimesh
+    from scipy import ndimage
+    sys.path.insert(0, os.path.join(HERE, "..", "inpainting"))
+    from inpaint import Placement, load_model
+    J = joints(name)
+    r = np.load(os.path.join(page.ROOT, name, "base_3d", "rig.npz"))
+    fingers = r["gltf_fingers"]
+    for s in ("l", "r"):  # the hand's far end: its fingers' middle; the head's top: above the head joint
+        J[f"hand_{s}+"] = fingers[:15].mean(0) if s == "l" else fingers[15:].mean(0)
+    if np.linalg.norm(J["hand_l+"] - J["hand_l"]) > np.linalg.norm(J["hand_r+"] - J["hand_l"]):
+        J["hand_l+"], J["hand_r+"] = J["hand_r+"], J["hand_l+"]
+    J["head+"] = J["head"] + (J["head"] - J["neck"]) * 2.5
+    mesh = load_model(model_path)
+    place = Placement(mesh.vertices)
+    idx = np.stack(np.meshgrid(*[np.arange(grid)] * 3, indexing="ij"), -1).reshape(-1, 3)
+    cube = (idx + 0.5) / grid - 0.5
+    model = np.stack([cube[:, 0], cube[:, 2] - place.lift, -cube[:, 1]], 1) / place.scale + place.center
+    vsize = 1 / grid / place.scale
+    m = trimesh.Trimesh(mesh.vertices, mesh.faces, process=False)
+    filled = m.voxelized(vsize / 2).fill().is_filled(model).reshape((grid,) * 3)
+    body = ndimage.binary_dilation(filled, iterations=room)  # the body and the room around it for the outfit
+    names, segs = [], []
+    for sec, pairs in SEGMENTS.items():
+        for a, b in pairs:
+            names.append(sec); segs.append((J[a], J[b]))
+    A = np.array([a for a, _ in segs]); B = np.array([b for _, b in segs])
+    pts = model[body.reshape(-1)]
+    d = np.full((len(pts), len(segs)), np.inf)
+    tt = np.zeros((len(pts), len(segs)))
+    for k, (a, b) in enumerate(zip(A, B)):  # distance to each segment, and how far along it
+        ab = b - a
+        t = np.clip(((pts - a) @ ab) / max(ab @ ab, 1e-12), 0, 1)
+        d[:, k] = np.linalg.norm(pts - (a + t[:, None] * ab), axis=1)
+        tt[:, k] = t
+    best = d.argmin(1)
+    nearest = np.array(names)[best]
+    along = tt[np.arange(len(pts)), best]
+    chosen = np.zeros(len(pts), bool)
+    for sec in sections:  # "thighs<0.2": only the first fifth of that section's bones (from their top)
+        name_, _, upto = sec.partition("<")
+        chosen |= (nearest == name_) & (along <= (float(upto) if upto else 1.0))
+    take = np.zeros(grid ** 3, bool)
+    take[np.nonzero(body.reshape(-1))[0][chosen]] = True
+    g = take.reshape((grid,) * 3)
+    g = ndimage.gaussian_filter(g.astype(float), smooth) > 0.5  # smooth: no steps, no frayed edges
+    g = ndimage.binary_fill_holes(g)
+    lab, k = ndimage.label(g)
+    if k > 1:
+        g = lab == 1 + np.argmax(ndimage.sum(g, lab, range(1, k + 1)))
+    keep = g.reshape(-1)
+    return model[keep], idx[keep]
+
+
 if __name__ == "__main__":
     cmd, name = sys.argv[1], sys.argv[2]
     if cmd == "new":
