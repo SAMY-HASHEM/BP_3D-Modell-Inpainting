@@ -85,7 +85,7 @@ def main():
          "bash install_server_extras.sh ollama   (without it the measured numbers decide alone, and all pictures count as front views)",
          f"program: {ollama}, answering: {models}")
     comfy = os.environ.get("COMFYUI_DIR", os.path.expanduser("~/ai-models/tools/ComfyUI"))
-    qwen = os.path.join(PROJECT, "nodes", "03_picture_generation", "model", "comfyui")
+    qwen = os.path.join(PROJECT, "nodes", "1_model_generation", "1.0_pictures", "model", "comfyui")
     part("ComfyUI with Qwen-Image-Edit", os.path.isfile(os.path.join(comfy, "main.py")) and os.path.isdir(qwen),
          "the picture AI: a part from words, a part placed where words say",
          "install ComfyUI and run ./download_models.sh qwen (about 30 GB); without it a part needs its own pictures and goes on the top of the object",

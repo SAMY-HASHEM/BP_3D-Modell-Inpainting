@@ -1006,7 +1006,7 @@ def start_prompt(file, wanted):
     area = os.path.join(folder, f"prompt_{number}_area.png")  # its own copy: the flow's painted mask (add_<view>.png) only
     save_picture(area, wanted["area"])                        # changes with Apply, or the edit node would count as not made
     python, env = project_python()
-    command = [python, os.path.join(os.path.dirname(core.SCRIPTS), "nodes", "03_picture_generation", "scripts", "picture_from_prompt.py"), os.path.join(edit, "before.png"), area, out,
+    command = [python, os.path.join(os.path.dirname(core.SCRIPTS), "nodes", "1_model_generation", "1.0_pictures", "scripts", "picture_from_prompt.py"), os.path.join(edit, "before.png"), area, out,
                "--prompt", prompt, "--seed", str(int(wanted.get("seed") or 1))]
     sides = os.path.join(edit, "part_sides")
     pictures = sorted(os.listdir(sides)) if os.path.isdir(sides) else []

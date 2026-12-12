@@ -11,14 +11,14 @@ The result is the picture inpaint.py then uses.
 
 Usage (TRELLIS.2 environment; ComfyUI is started if it isn't running):
     source activate.sh
-    python nodes/03_picture_generation/scripts/picture_from_prompt.py outputs/tavern_1536_seed42.glb points.npy out.png \\
+    python nodes/1_model_generation/1.0_pictures/scripts/picture_from_prompt.py outputs/tavern_1536_seed42.glb points.npy out.png \\
         --prompt "a stone statue of a dancing woman" --yaw 30 --pitch 15 [--reference statue.jpg]
     # or from a ready BEFORE picture and a picture of the area (the web page's edit by hand; see paint_into_picture):
-    python nodes/03_picture_generation/scripts/picture_from_prompt.py before.png area.png out.png --prompt "a golden crown with pink gems"
+    python nodes/1_model_generation/1.0_pictures/scripts/picture_from_prompt.py before.png area.png out.png --prompt "a golden crown with pink gems"
 """
 import os as _os
 import sys as _sys
-_d = _os.path.dirname(_os.path.realpath(__file__))  # it lives in nodes/03_picture_generation/scripts, linked from scripts/
+_d = _os.path.dirname(_os.path.realpath(__file__))  # it lives in nodes/1_model_generation/1.0_pictures/scripts, linked from scripts/
 while _d != _os.path.dirname(_d) and not _os.path.exists(_os.path.join(_d, "activate.sh")):
     _d = _os.path.dirname(_d)
 _sys.path.insert(0, _os.path.join(_d, "scripts", "inpainting"))
