@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T01:04:11 from the folders and pipeline/scenario.json (commit baf5294 2026-11-26 The Inpainting page follows the scenario: + New asks "Do you already have a 3D model?" (make one firs).
+Built 2026-11-26T02:22:32 from the folders and pipeline/scenario.json (commit b14b733 2026-11-26 .gitignore: playground/night_tests/ (the night tests' queue, log and results)).
 
 ```mermaid
 flowchart TD
@@ -99,29 +99,29 @@ flowchart TD
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
 | 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-26 |
-| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-25 |
-| 2.2a views | views12.py | — | — | yes | 2026-11-25 |
-| 2.2b put on | put_on.py | — | — | yes | 2026-11-25 |
-| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-25 |
-| 2.2d line up | line_up.py | — | — | yes | 2026-11-25 |
-| 2.2e marking | marking.py | — | — | yes | 2026-11-25 |
-| 2.3a encode | — | — | — | yes | 2026-11-25 |
-| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-25 |
-| 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-25 |
-| 2.4 colours | — | — | — | yes | 2026-11-25 |
+| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-26 |
+| 2.2a views | views12.py | — | — | yes | 2026-11-26 |
+| 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
+| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-26 |
+| 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
+| 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
+| 2.3a encode | — | — | — | yes | 2026-11-26 |
+| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-26 |
+| 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-26 |
+| 2.4 colours | — | — | — | yes | 2026-11-26 |
 
 ## Masking
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-25 |
-| 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-25 |
+| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-26 |
+| 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
 | 3.3 six faces | six_faces.py | — | — | yes | 2026-11-26 |
-| 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-25 |
-| 3.4b manual correction | cut_part.py, find_part.py | — | 1.8 GB | yes | 2026-11-25 |
-| 3.4c protected mask | — | — | — | yes | 2026-11-25 |
+| 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-26 |
+| 3.4b manual correction | cut_part.py, find_part.py | — | 1.8 GB | yes | 2026-11-26 |
+| 3.4c protected mask | — | — | — | yes | 2026-11-26 |
 | 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-26 |
-| 3.6 mask file | mask_file.py | — | — | yes | 2026-11-25 |
+| 3.6 mask file | mask_file.py | — | — | yes | 2026-11-26 |
 
 ## Common tools
 
