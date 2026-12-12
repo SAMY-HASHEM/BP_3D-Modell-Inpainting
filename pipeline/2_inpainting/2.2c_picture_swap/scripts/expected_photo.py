@@ -61,10 +61,27 @@ def where(part, view):
             f"{seen[near]}. Do not change the figure's {other} side. The arms and legs keep their pose.")
 
 
+METAL = ("steel", "iron", "metal", "metallic", "armour", "armor", "chrome", "chainmail", "plate", "plates", "silver",
+         "tin", "pauldron", "pauldrons", "gauntlet", "gauntlets", "helmet", "blade", "sword", "knife", "dagger")
+
+
+def metal_colour(change):
+    """For a metal thing: its own clear colour. The photo is asked for without shine (3D colours must not have light
+    in them), and unlit steel came out the grey of the body: the shoulder plates were hardly seen (Nov 29)."""
+    import re
+    words = set(re.findall(r"[a-z]+", change.lower()))
+    if not words & set(METAL):
+        return ""
+    gold = words & {"gold", "golden", "brass", "bronze", "copper"}
+    return (" Paint the metal in its own clear flat colour, clearly darker and different from the figure's body: "
+            + ("rich gold or bronze." if gold else "a dark cool blue-grey steel, with darker grey edges and rivets.")
+            + " It must stand out against the body even without any shine.")
+
+
 def instruction(request, judged, view=(0, 0)):
     from picture_steps import NO_LIGHT
     part, change = request["part"], request["change"]
-    side = where(part, view)
+    side = where(part, view) + metal_colour(change)
     copy = (" Copy it exactly from the second picture: the same design, shape, proportions, colours, material and "
             "details; do not draw your own version of it.") if request.get("picture") else ""
     if judged.get("kind") == "add":
