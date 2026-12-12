@@ -46,12 +46,13 @@ def edits(project):
 
 
 def current_model(project):
-    """The model the next edit starts from: the newest edit's accepted result, else the ready base model."""
+    """The model the next edit starts from: the newest edit's result the user kept (the simple panel: the judges only
+    advise, Dec 12) or, without their choice, the judges accepted; else the ready base model."""
     for name in reversed(edits(project)):
         result = os.path.join(project, "edits", name, "result.json")
         if os.path.isfile(result):
             done = read_json(result)
-            if done.get("accepted") and os.path.isfile(done.get("model", "")):
+            if done.get("kept", done.get("accepted") and not done.get("await_user")) and os.path.isfile(done.get("model", "")):
                 return done["model"]
     base = os.path.join(project, "base_3d", "shape.glb")
     if not os.path.isfile(base):

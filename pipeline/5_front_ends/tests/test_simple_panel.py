@@ -68,6 +68,30 @@ class SimplePanel(unittest.TestCase):
         self.assertEqual((req["model"], req["from"]), (self.base, "base"))
         self.assertEqual([e["id"] for e in page.edits_state(self.name)], [edit, third])
 
+    def test_you_decide(self):
+        """A simple-panel result waits for the user (Dec 12): the judges only advise; Keep it makes it the model the
+        next draft starts from, Try again (not kept) goes back to the model before, even when the judges passed it."""
+        edit = page.edit_draft(self.name)
+        self.paint(edit)
+        page.edit_start(self.name, edit, "a knight helmet")
+        folder = page.edit_folder(self.name, edit)
+        os.remove(os.path.join(folder, "run.json"))
+        made = os.path.join(folder, "edited.glb")
+        open(made, "wb").write(open(self.base, "rb").read())
+        json.dump({"accepted": True, "await_user": True, "model": made}, open(os.path.join(folder, "result.json"), "w"))
+        draft = page.edit_draft(self.name)  # not decided yet: not the model to go on from, though the judges passed it
+        self.assertEqual(json.load(open(os.path.join(page.edit_folder(self.name, draft), "request.json")))["model"], self.base)
+        page.edit_decide(self.name, edit, False)  # Try again
+        self.assertFalse(json.load(open(os.path.join(folder, "result.json")))["kept"])
+        draft = page.edit_draft(self.name)
+        self.assertEqual(json.load(open(os.path.join(page.edit_folder(self.name, draft), "request.json")))["model"], self.base)
+        page.edit_decide(self.name, edit, True)  # Keep it (a judged-down result can be kept the same way)
+        draft = page.edit_draft(self.name)
+        self.assertEqual(json.load(open(os.path.join(page.edit_folder(self.name, draft), "request.json")))["model"], made)
+        self.assertTrue(os.path.isfile(os.path.join(page.ROOT, self.name, "parts", "02_character", "model.glb")))
+        with self.assertRaises(ValueError):  # a draft has no result to keep
+            page.edit_decide(self.name, draft, True)
+
 
 if __name__ == "__main__":
     unittest.main()

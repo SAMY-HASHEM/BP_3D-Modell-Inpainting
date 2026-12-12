@@ -30,11 +30,11 @@ def read_json(path):
         return json.load(f)
 
 
-def rgba(model, view, size):
-    """A photo of a model (its own colours) with its outline as alpha."""
+def rgba(model, view, size, frame=None):
+    """A photo of a model (its own colours) with its outline as alpha; frame: in another model's place and size."""
     from PIL import Image
     from views12 import photograph
-    pictures, maps = photograph(model, [tuple(view)], size, colours=True)
+    pictures, maps = photograph(model, [tuple(view)], size, colours=True, frame=frame)
     alpha = (np.isfinite(photograph.depths[0]) * 255).astype(np.uint8)
     out = pictures[0].convert("RGBA")
     out.putalpha(Image.fromarray(alpha))
@@ -48,8 +48,9 @@ def measure(request, judged, folder, v, points, finder, model=None):
     from edit_judge import measure_side
     after = Image.open(os.path.join(folder, v["after"])).convert("RGB")
     size = after.width
+    from views12 import photograph
     before, f = rgba(request["model"], v["view"], size)
-    made, _ = rgba(model or request["_made"], v["view"], size)
+    made, _ = rgba(model or request["_made"], v["view"], size, frame=getattr(photograph, "frame", None))  # where the original was
     a = np.asarray(after, int)
     wish = Image.fromarray(np.asarray(after)).convert("RGBA")
     wish.putalpha(Image.fromarray(((np.abs(a - BACKGROUND).sum(-1) > 30) * 255).astype(np.uint8)))

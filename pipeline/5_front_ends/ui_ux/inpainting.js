@@ -1148,7 +1148,7 @@ document.addEventListener("pointerover", e => { overNode = e.target.closest?.(".
 // ---- THE SIMPLE PANEL (Samy, Dec 7, as in the video): paint on the model, say how it changes, Make. A draft edit holds
 // the paint (made as soon as a model is open); Make runs the whole chain (api/edit_start); the result loops back as the
 // model of the next draft, and the history starts a draft from any earlier step.
-let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null, spShown = "", spWant = null;
+let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null, spShown = "", spWant = null, spAsked = null;
 $("#view").append($("#paintbar"));  // the brushes live in the 3D view, beside the model: never folded away with a card
 function setSimple(on) {
   SIMPLE = on; store.set("studio.simple", on ? "1" : "0");
@@ -1179,6 +1179,12 @@ $("#sp-reffile").onchange = () => {
 $("#sp-refx").onclick = () => { spRef = null; $("#sp-reffile").value = ""; spRefShow(); };
 $("#sp-prompt").addEventListener("input", () => lastState && drawSimple(lastState));
 const spPainted = () => PAINT.strokes.some(st => st.colour === "red" || st.colour === "yellow");
+async function spDecide(e, keep) {  // Keep it / Try again: your choice is saved, then a draft to paint the next change on
+  try {
+    await api("api/edit_decide", { project: current, edit: e.id, keep });
+    spShown = ""; await spDraft(keep ? null : (e.from && e.from !== "newest" ? e.from : null));
+  } catch (err) { alert(err.message); }
+}
 async function spDraft(from) {  // a draft to paint on: from an earlier step (its id, or "base"), else the newest result
   if (spDrafting === current) return; spDrafting = current;
   try { await api("api/edit_draft", { project: current, from: from || null }); PAINT.key = null; await refresh(); }
@@ -1238,6 +1244,7 @@ $("#sp-back").onclick = async () => {  // back to painting: every step after the
 };
 const SP_JOB = { points: "Reading your prompt and painting the expected photo", mask: "Making the mask from your paint",
                  faces: "Painting the six faces", null: "VoxHammer is making it new" };
+const spKept = e => !!e.result && (e.result.kept !== undefined ? e.result.kept : !!e.result.accepted && !e.result.await_user);
 const spBusy = e => !!e && (!!e.job || ["finding", "facing", "masking", "working"].includes(e.stage));
 function drawSimple(st) {
   if (!SIMPLE) return;
@@ -1246,7 +1253,13 @@ function drawSimple(st) {
   const made = all.filter(e => e.result && e.result.model);
   // the loop: no draft open and nothing being made: a draft from the newest result (or the model)
   const busy = spBusy(last);
-  const stuck = last && last.stage === "done" && !(last.result && last.result.accepted);  // not taken over: you choose
+  // a result waits for you (Samy, Dec 12): the judges only advise, you keep it or try again; an older result the
+  // judges did not take over waits too
+  const res = last && last.result;
+  const stuck = !!(last && last.stage === "done" && res && res.model && res.kept === undefined && (res.await_user || !res.accepted));
+  if (stuck && !st.parts["03_try"] && spAsked !== current + last.id) {  // to look at it, it is beside the model
+    spAsked = current + last.id; api("api/edit_show", { project: current, edit: last.id }).catch(() => {});
+  }
   if (ready && !st.importing && !busy && !stuck && (!last || last.stage === "done" || (!last.draft && !last.simple)) && !spDrafting) spDraft();
   const open = last && (last.draft || last.simple) && last.stage !== "done" ? last : null;
   if (open && open.id !== spOpen) {  // a new draft: a clean prompt and no reference
@@ -1284,8 +1297,10 @@ function drawSimple(st) {
   $("#sp-hint").replaceChildren(...(!ready ? [st.importing ? "Your model is being imported…" : "No model yet: upload one with ", ...(st.importing ? [] : [h("b", {}, "+ New"), "."])]
     : busy ? [h("b", {}, SP_JOB[last.job ? String(last.job.until) : "null"] || "Working"), ` for: ${last.change || last.part}. The chat says each step.`]
     : target ? [h("b", {}, "Check the target"), " before VoxHammer makes it: the pictures below show how it should look."]
-    : stuck ? ["The last edit was not taken over by the judges. ", h("button", { type: "button", onclick: () => spDraft(last.id) }, "Use it anyway"), " ",
-               h("button", { type: "button", onclick: () => spDraft(last.from && last.from !== "newest" ? last.from : null) }, "Try again")]
+    : stuck ? [h("b", {}, "Done: look at it beside the model. "), "The judges advise ", h("b", {}, res.accepted ? "keeping it" : "trying again"),
+               ` (${res.say}). You decide: `, h("br"),
+               h("button", { type: "button", class: res.accepted ? "run" : "", title: "It becomes the model the next change starts from", onclick: () => spDecide(last, true) }, "Keep it"), " ",
+               h("button", { type: "button", class: res.accepted ? "" : "run", title: "Back to the model before it: paint and say it again", onclick: () => spDecide(last, false) }, "Try again")]
     : ["Paint on the model: ", h("b", { class: "c-red" }, "red"), " what goes (R), ", h("b", { class: "c-yellow" }, "yellow"), " what may change around it (Y), ",
        h("b", { class: "c-green" }, "green"), " what must stay (G). Drag next to the model or hold Alt to turn it. Then say how it changes."]));
   const pj = last && last.prompt_judge;
@@ -1308,8 +1323,10 @@ function drawSimple(st) {
   }
   // the history: the model, then every made step; click one to edit on from it
   const steps = [{ id: "base", label: "The model", sub: "as uploaded", ok: true }]
-    .concat(made.map(e => ({ id: e.id, label: e.change || e.part, sub: e.result.accepted ? "taken over" : "not taken over", ok: e.result.accepted, pic: e.result.check })));
-  const at = open ? (open.from && open.from !== "newest" ? open.from : (made.filter(e => e.result.accepted).at(-1) || { id: "base" }).id) : null;
+    .concat(made.map(e => { const r = e.result;
+      return { id: e.id, label: e.change || e.part, ok: spKept(e), pic: r.check,
+               sub: r.kept === true ? "kept" : r.kept === false ? "not kept" : r.await_user ? "waiting for you" : r.accepted ? "taken over" : "not taken over" }; }));
+  const at = open ? (open.from && open.from !== "newest" ? open.from : (made.filter(spKept).at(-1) || { id: "base" }).id) : null;
   $("#sp-hist").replaceChildren(...steps.map((s, i) => h("li", { class: (s.id === at ? "at " : "") + (s.ok ? "" : "bad") },
     h("button", { type: "button", ...(busy ? { disabled: "" } : {}), title: s.id === at ? "You are editing on from this step" : "Edit on from this step",
                   onclick: () => { if (s.id !== at && (!painted || confirm("Start from this step? The paint you made is dropped."))) spDraft(s.id); } },

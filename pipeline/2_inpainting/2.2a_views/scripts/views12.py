@@ -31,11 +31,14 @@ def camera(az, el):
     return np.stack([x, np.cross(z, x), z])
 
 
-def photograph(mesh_path, views=TWELVE, size=1024, colours=False):
+def photograph(mesh_path, views=TWELVE, size=1024, colours=False, frame=None):
     """Photos of a 3D model (not generated: rasterised, an orthographic camera per view, all at one scale so every
     view shows the body the same size), in plain grey clay on #808080. Returns the pictures and, per view, the
     function from model points to picture pixels. colours: the model's own colours (its texture, sampled per
-    vertex), softly shaded, instead of clay: a part is found by its name far better in colour (2.2 centre point)."""
+    vertex), softly shaded, instead of clay: a part is found by its name far better in colour (2.2 centre point).
+    frame: (centre, scale) of another model's photos (photograph.frame after photographing it), so an edited model is
+    seen exactly where the original was: by its own size a sword sticking out shrank and moved the whole figure, and
+    the result judge compared misplaced photos ("kept 0" for a well-made sword, night of Dec 11)."""
     import nvdiffrast.torch as dr
     import torch
     import trimesh
@@ -48,8 +51,12 @@ def photograph(mesh_path, views=TWELVE, size=1024, colours=False):
                 else np.asarray(m.visual.vertex_colors, np.float32)[:, :3]
         except Exception:  # no colours on it: clay
             tint = None
-    centre = (v.min(0) + v.max(0)) / 2
-    scale = 0.92 / np.linalg.norm(v - centre, axis=1).max()  # the whole body fits every view
+    if frame is None:
+        centre = (v.min(0) + v.max(0)) / 2
+        scale = 0.92 / np.linalg.norm(v - centre, axis=1).max()  # the whole body fits every view
+    else:
+        centre, scale = np.asarray(frame[0], float), float(frame[1])
+    photograph.frame = (centre, scale)
     ctx = dr.RasterizeCudaContext()
     ft = torch.tensor(f, dtype=torch.int32, device="cuda")
     pics, maps, depths = [], [], []

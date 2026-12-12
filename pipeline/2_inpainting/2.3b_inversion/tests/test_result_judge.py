@@ -34,7 +34,7 @@ def edit_folder():
     return folder
 
 
-def render(model, view, size):
+def render(model, view, size, frame=None):
     return Image.new("RGBA", (size, size)), (lambda p: np.zeros((len(p), 3)))
 
 

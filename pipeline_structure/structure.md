@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T18:02:22 from the folders and pipeline/scenario.json (commit d8c1029 2026-12-07 Brush: yellow that touches no red gets no cube and no mask (a stray second cube on the robot's should).
+Built 2026-12-11T15:58:56 from the folders and pipeline/scenario.json (commit 1f41d9c 2026-12-11 Simple panel: + New opens an upload window (name, model, rig it); before it jumped to node 1, hidden ).
 
 ```mermaid
 flowchart TD
@@ -104,7 +104,7 @@ flowchart TD
 | 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-12-07 |
 | 2.2a views | views12.py | — | — | yes | 2026-11-26 |
 | 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
-| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, photo_check.py, picture_check.py | — | yes | 2026-12-02 |
+| 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, photo_check.py, picture_check.py | — | yes | 2026-12-07 |
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
@@ -136,7 +136,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-12-07 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-12-11 |
 
 ## Archive
 

@@ -1112,6 +1112,32 @@ def edit_faces(name, edit, seed=None):
     return True
 
 
+def edit_show(name, edit):
+    """A result waiting for the user, beside the model (one made before the simple panel waited, e.g. a night test's)."""
+    result = _json(os.path.join(edit_folder(name, edit), "result.json")) or {}
+    if not result.get("model") or not os.path.isfile(result["model"]):
+        raise ValueError("this edit has no finished model")
+    show_part(name, "03_try", result["model"], "The result: keep it?", "VoxHammer's result, beside the model: keep it or try again")
+    return True
+
+
+def edit_decide(name, edit, keep):
+    """The simple panel (Samy, Dec 12): the user keeps a result or not; the judges only advised. Kept: it is the model
+    the next edit starts from (Character so far); not kept: the next starts from where this one did."""
+    folder = edit_folder(name, edit)
+    path = os.path.join(folder, "result.json")
+    result = _json(path)
+    if not result or not result.get("model") or not os.path.isfile(result["model"]):
+        raise ValueError("this edit has no finished model to keep")
+    result["kept"] = bool(keep)
+    result["decided"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    save(path, result)
+    drop_part(name, "03_try")
+    if keep:
+        show_part(name, "02_character", result["model"], "Character so far", "the model with every edit so far")
+    return result["kept"]
+
+
 def edit_go(name, edit):
     """On from the point: the mask, the picture of the change, VoxHammer, the judge (the worker)."""
     folder = edit_folder(name, edit)
@@ -1290,6 +1316,10 @@ class Page(BaseHTTPRequestHandler):
                                                            data.get("on", True))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_faces":
                 return self.answer({"going": edit_faces(data.get("project", ""), data.get("edit"), data.get("seed"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_show":
+                return self.answer({"shown": edit_show(data.get("project", ""), data.get("edit"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_decide":
+                return self.answer({"kept": edit_decide(data.get("project", ""), data.get("edit"), data.get("keep"))})
             if urllib.parse.urlparse(self.path).path == "/api/edit_go":
                 if data.get("mask") is not None:
                     edit_box(data.get("project", ""), data.get("edit"), 0, None, None, data.get("mask"))

@@ -918,10 +918,18 @@ def do_edit(name, edit):
         mj = json.load(open(os.path.join(folder, "mask_judge.json"))) if os.path.isfile(os.path.join(folder, "mask_judge.json")) else {}
         if mj.get("say"):
             inpainting_says(name, "The mask judge: " + mj["say"] + ".")
+        if request.get("simple"):  # the simple panel: the judges only advise, the user keeps it or tries again (Samy,
+            # Dec 12: three results the judges refused were good); shown next to the model it was made from
+            result["await_user"] = True
+            with open(os.path.join(folder, "result.json"), "w") as f:
+                json.dump(result, f, indent=1)
+            show_part(name, "03_try", result["model"], "The result: keep it?",
+                      "VoxHammer's result, beside the model: keep it or try again")
+            inpainting_says(name, f"Done. The judges advise **{'keep it' if result.get('accepted') else 'try again'}**: "
+                                  f"{result.get('say')}. Look at it beside the model, then **Keep it** or **Try again**.")
+            return
         if result.get("accepted"):
             show_part(name, "02_character", result["model"], "Character so far", "the model with every edit so far")
-        elif request.get("simple"):  # not taken over: shown next to the model all the same, to look at (Samy, Dec 7)
-            show_part(name, "03_try", result["model"], "The result (not taken over)", "VoxHammer's result the judges did not take over")
         chat_pictures(name, f"The {request['part']} is done: {result['say']}. "
                             "Before and after:" + ("" if result.get("accepted") else "\nIt is not taken over yet: look at it first.") +
                       "\n\nAnother part? Tell me which one in **Edit a part**.", [result.get("check")])
