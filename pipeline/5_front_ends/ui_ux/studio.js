@@ -1,12 +1,15 @@
-// Inpainting Studio: one window, the pipeline as nodes flowing one way, left to right (as in the sketch,
-// design/main- panal.png: the data rows on the left, arrows into the total workflow on the right).
-// Placeholders for now: nothing is sent to the pipeline yet.
+// Inpainting Studio: the window itself. One floor, the pipeline as nodes flowing one way, left to right (the sketch,
+// design/main- panal.png). This file: the floor (pan, zoom), the nodes (moved by their title, never past each other),
+// the wires, the Edit node's tabs, full screen for a node, the menu, and the drawing board.
+// The Inpainting page's work (projects, chat, edit, 3D) is in inpainting.js.
 "use strict";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const keep = { get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+               set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window: not remembered */ } } };
 
-/* ---------------------------------------------------------------- the stage: pan, zoom, drag nodes */
+/* ---------------------------------------------------------------- the floor: pan, zoom */
 const stage = $("#stage"), world = $("#world"), wires = $("#wires");
 const view = { x: 0, y: 0, k: 1 };
 const ORDER = ["node-input", "node-edit", "node-output"];  // the one direction: each feeds the next
@@ -19,37 +22,37 @@ function place() {
 }
 
 for (const node of $$(".node")) {
-  node.style.left = node.dataset.x + "px";
-  node.style.top = node.dataset.y + "px";
+  let saved = null;
+  try { saved = JSON.parse(keep.get("studio.place." + node.id) || "null"); } catch { saved = null; }
+  node.style.left = (saved ? saved.x : +node.dataset.x) + "px";
+  node.style.top = (saved ? saved.y : +node.dataset.y) + "px";
 }
 
 let pan = null;
 stage.addEventListener("pointerdown", e => {
-  if (e.target !== stage && e.target !== world) return;
+  if (e.target !== stage && e.target !== world && e.target !== wires) return;  // only the empty floor pans
   pan = { x: e.clientX - view.x, y: e.clientY - view.y };
   stage.classList.add("panning");
   stage.setPointerCapture(e.pointerId);
 });
-stage.addEventListener("pointermove", e => {
-  if (!pan) return;
-  view.x = e.clientX - pan.x; view.y = e.clientY - pan.y; place();
-});
+stage.addEventListener("pointermove", e => { if (pan) { view.x = e.clientX - pan.x; view.y = e.clientY - pan.y; place(); } });
 stage.addEventListener("pointerup", () => { pan = null; stage.classList.remove("panning"); });
 
-stage.addEventListener("wheel", e => {
-  if (e.target.closest("textarea, #board")) return;
+stage.addEventListener("wheel", e => {  // on the empty floor the wheel zooms; inside a node it scrolls (or turns the 3D)
+  if (e.target !== stage && e.target !== world && e.target !== wires && !e.ctrlKey) return;
   e.preventDefault();
   const r = stage.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const k = Math.min(2, Math.max(0.3, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+  const k = Math.min(1.6, Math.max(0.25, view.k * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
   view.x = mx - (mx - view.x) * k / view.k; view.y = my - (my - view.y) * k / view.k; view.k = k;
   place();
 }, { passive: false });
 
-// a node is moved by its title; it may not pass the node before or after it, so the flow stays left to right
+// a node is moved by its title; it never passes the node before or after it, so the flow stays left to right
 for (const node of $$(".node")) {
   const head = $("h2", node);
   let drag = null;
   head.addEventListener("pointerdown", e => {
+    if (e.target.closest("button")) return;
     drag = { x: e.clientX, y: e.clientY, left: node.offsetLeft, top: node.offsetTop };
     head.setPointerCapture(e.pointerId);
   });
@@ -64,7 +67,11 @@ for (const node of $$(".node")) {
     node.style.top = drag.top + (e.clientY - drag.y) / view.k + "px";
     drawWires();
   });
-  head.addEventListener("pointerup", () => { drag = null; });
+  head.addEventListener("pointerup", () => {
+    if (!drag) return;
+    drag = null;
+    keep.set("studio.place." + node.id, JSON.stringify({ x: node.offsetLeft, y: node.offsetTop }));
+  });
 }
 
 function fit() {
@@ -72,16 +79,19 @@ function fit() {
   const left = Math.min(...nodes.map(n => n.offsetLeft)), top = Math.min(...nodes.map(n => n.offsetTop));
   const right = Math.max(...nodes.map(n => n.offsetLeft + n.offsetWidth));
   const bottom = Math.max(...nodes.map(n => n.offsetTop + n.offsetHeight));
-  const r = stage.getBoundingClientRect(), pad = 40;
-  view.k = Math.min(1.2, (r.width - 2 * pad) / (right - left), (r.height - 2 * pad) / (bottom - top));
+  const r = stage.getBoundingClientRect(), pad = 30;
+  view.k = Math.min(1, (r.width - 2 * pad) / (right - left), (r.height - 2 * pad) / (bottom - top));
   view.x = (r.width - (right - left) * view.k) / 2 - left * view.k;
-  view.y = (r.height - (bottom - top) * view.k) / 2 - top * view.k;
+  view.y = Math.max(pad, (r.height - (bottom - top) * view.k) / 2) - top * view.k;
   place();
 }
-$("#fit").addEventListener("click", fit);
-addEventListener("resize", fit);
+$("#fitall").addEventListener("click", fit);
+let touched = false;  // once the floor is moved by hand, it is not fitted again by itself
+stage.addEventListener("pointerdown", e => { if (e.target === stage || e.target === world || e.target === wires) touched = true; });
+stage.addEventListener("wheel", () => { touched = true; }, { passive: true });
+addEventListener("resize", () => { if (!touched) fit(); });
 
-/* ---------------------------------------------------------------- wires: always out on the right, in on the left */
+/* ---------------------------------------------------------------- wires: out on the right, in on the left */
 function portCentre(port) {
   const r = port.getBoundingClientRect(), s = stage.getBoundingClientRect();
   return { x: r.left + r.width / 2 - s.left, y: r.top + r.height / 2 - s.top };
@@ -96,42 +106,43 @@ function drawWires() {
   }
   wires.innerHTML = parts.join("");
 }
+new ResizeObserver(drawWires).observe(world);
 
-/* ---------------------------------------------------------------- 1 input: rows of data + prompt */
-const rows = $("#rows");
-function addRow() {
-  const row = $("#row-template").content.firstElementChild.cloneNode(true);
-  const file = $("input[type=file]", row), data = $(".data", row);
-  file.addEventListener("change", () => {
-    const f = file.files[0];
-    if (!f) return;
-    data.classList.add("filled");
-    $("span", data).textContent = f.name.length > 10 ? f.name.slice(0, 9) + "…" : f.name;
-    if (f.type.startsWith("image/")) {
-      const url = URL.createObjectURL(f);
-      data.style.backgroundImage = `url("${url}")`;
-      showOnBoard(url);
-    }
+/* ---------------------------------------------------------------- the Edit node's tabs; a node on the whole screen */
+function tab(name) {
+  for (const b of $$("#node-edit .tab")) b.classList.toggle("on", b.dataset.tab === name);
+  for (const p of $$("#node-edit .pane")) p.hidden = p.dataset.pane !== name;
+  if (name === "chat") { const badge = $("#chatbadge"); badge.hidden = true; badge.textContent = ""; }
+  if (name === "draw") sizeInk();
+  keep.set("studio.tab", name);
+}
+for (const b of $$("#node-edit .tab")) b.addEventListener("click", () => tab(b.dataset.tab));
+
+for (const b of $$(".nodefull")) {
+  b.addEventListener("click", () => {
+    const node = $("#" + b.dataset.full), on = !node.classList.contains("full");
+    for (const n of $$(".node.full")) n.classList.remove("full");
+    node.classList.toggle("full", on);
+    b.innerHTML = on ? "&#10529;" : "&#9974;";
+    b.title = on ? "Back to the floor" : "This node on the whole screen (again: back)";
+    setTimeout(drawWires, 50);
   });
-  $(".remove", row).addEventListener("click", () => { if ($$(".row", rows).length > 1) row.remove(); drawWires(); });
-  rows.append(row);
-  drawWires();
 }
-$("#add-row").addEventListener("click", addRow);
-addRow();
+addEventListener("keydown", e => {
+  if (e.key === "Escape" && $(".node.full") && !e.target.closest("input, textarea")) $(".node.full .nodefull").click();
+});
 
-function showOnBoard(url) {  // the first picture given is what the board edits
-  const board = $("#board");
-  let img = $("img.subject", board);
-  if (!img) { img = document.createElement("img"); img.className = "subject"; board.prepend(img); }
-  img.src = url;
-  $("#board-empty").hidden = true;
-}
+/* ---------------------------------------------------------------- the menu and help */
+const menu = $("#menu"), menuList = $("#menu-list");
+menu.addEventListener("click", () => { menuList.hidden = !menuList.hidden; menu.setAttribute("aria-expanded", String(!menuList.hidden)); });
+document.addEventListener("click", e => { if (!e.target.closest(".menu-wrap")) { menuList.hidden = true; menu.setAttribute("aria-expanded", "false"); } });
+$("#help").addEventListener("click", () => { menuList.hidden = true; $("#helpbox").showModal(); });
+$("#helpclose").addEventListener("click", () => $("#helpbox").close());
 
-/* ---------------------------------------------------------------- 2 edit: pen, highlight, point, box, critique */
+/* ---------------------------------------------------------------- the drawing board: pen, highlight, point, box, critique */
 const ink = $("#ink"), ctx = ink.getContext("2d"), pins = $("#pins");
 let tool = "pen";
-const marks = [];  // everything drawn, in order (for undo, and later: sent with the prompt)
+const marks = [];  // everything drawn, in order (board coordinates 0..1: the same at every size and zoom)
 
 for (const b of $$(".tool")) {
   b.addEventListener("click", () => {
@@ -141,12 +152,13 @@ for (const b of $$(".tool")) {
 }
 
 function sizeInk() {
-  const r = ink.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  ink.width = Math.round(r.width * dpr); ink.height = Math.round(r.height * dpr);
+  const dpr = devicePixelRatio || 1, w = ink.clientWidth, h = ink.clientHeight;
+  if (!w || !h) return;
+  ink.width = Math.round(w * dpr); ink.height = Math.round(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   redraw();
 }
-function local(e) {  // board coordinates, 0..1 (the same for every size and zoom)
+function local(e) {
   const r = ink.getBoundingClientRect();
   return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, p: e.pressure || 0.5 };
 }
@@ -192,7 +204,6 @@ function redraw() {
 
 let current = null;
 ink.addEventListener("pointerdown", e => {
-  e.stopPropagation();
   ink.setPointerCapture(e.pointerId);
   const p = local(e);
   if (tool === "pen" || tool === "highlight") current = { kind: tool, points: [p] };
@@ -215,13 +226,35 @@ ink.addEventListener("pointerup", () => {
   }
   current = null; redraw();
 });
-
 $("#undo").addEventListener("click", () => { marks.pop(); redraw(); });
 $("#clear").addEventListener("click", () => { marks.length = 0; redraw(); });
 addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.target.closest("input, textarea")) { e.preventDefault(); marks.pop(); redraw(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === "z" && !$("#node-edit [data-pane=draw]").hidden && !e.target.closest("input, textarea")) {
+    e.preventDefault(); marks.pop(); redraw();
+  }
 });
 new ResizeObserver(sizeInk).observe(ink);
 
-/* ---------------------------------------------------------------- start */
-requestAnimationFrame(() => { sizeInk(); fit(); });
+function board(url) {  // the picture the board draws on (the last picture given in the Input)
+  const b = $("#board");
+  let img = $("img.subject", b);
+  if (!img) { img = document.createElement("img"); img.className = "subject"; img.alt = ""; b.prepend(img); }
+  img.src = url;
+  $("#board-empty").hidden = true;
+}
+
+/* ---------------------------------------------------------------- a fault shows in the top bar, not only in the console */
+function fault(text) {
+  const s = $("#status"); if (!s) return;
+  s.textContent = "Fault: " + text; s.className = "error"; s.title = text;
+}
+addEventListener("error", e => fault(`${e.message} (${(e.filename || "").split("/").pop()}:${e.lineno})`));
+addEventListener("unhandledrejection", e => fault(String(e.reason && e.reason.message || e.reason)));
+
+/* ---------------------------------------------------------------- for inpainting.js; start */
+window.studio = { tab, board, wires: drawWires, fit };
+requestAnimationFrame(() => {
+  tab(keep.get("studio.tab") || "chat");
+  fit();
+  document.fonts?.ready.then(() => { if (!touched) fit(); });
+});

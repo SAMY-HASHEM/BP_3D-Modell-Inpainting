@@ -13,36 +13,39 @@ One server for everything: inpainting_page.py (:8780, the one on the NC, with th
 
 A. THE INPAINTING PAGE  (web/inpainting.html, inpainting_page.py)
 ------------------------------------------------------------------
+Moved Dec 1 with the same code (ui_ux/inpainting.js); [x] seen working on the Studio with a real project, [~] moved,
+still to be clicked through once (Samy, or a browser with WebGL: this server's headless browser has none).
 Projects
-[ ] A1  the list of projects, open one, "+ New"                                   (projects, /api/projects)
-[ ] A2  delete a project                                                          (/api/delete)
-[ ] A3  start: "A new character" (made from words/pictures) or "Your own 3D model" (upload .glb .gltf .obj .ply .stl .fbx)
+[x] A1  the list of projects, open one, "+ New"                                   (projects, /api/projects)
+[~] A2  delete a project                                                          (/api/delete)
+[~] A3  start: "A new character" (made from words/pictures) or "Your own 3D model" (upload .glb .gltf .obj .ply .stl .fbx)
                                                                                   (/api/new, the worker)
 Chat
-[ ] A4  the chat with the Inpainting page: messages, pictures in it, **bold**     (/api/chat, /api/say)
-[ ] A5  send words + pictures (attach, "Pictures (optional)")                     (/api/say)
-[ ] A6  the AI's questions and their buttons (Start, One by one, Done, ...)        (/api/say actions)
+[x] A4  the chat with the Inpainting page: messages, pictures in it, **bold**     (/api/chat, /api/say)
+[~] A5  send words + pictures (attach, "Pictures (optional)")                     (/api/say)
+[~] A6  the AI's questions and their buttons (Start, One by one, Done, ...)        (/api/say actions)
 Parts
-[ ] A7  the parts in order, each with its prompt, name, its coloured and grey reference pictures
+[~] A7  the parts in order, each with its prompt, name, its coloured and grey reference pictures
                                                                                   (/api/part)
-[ ] A8  a part's prompt edited on the page (the prompt editor)                    (/api/part)
+[~] A8  a part's prompt edited on the page (the prompt editor)                    (/api/part)
 3D view
-[ ] A9  every part's model, live as soon as it is there; each on or off (legend)  (three.js)
-[ ] A10 side by side / each where it was made; Fit view; Full screen; see-through
-[ ] A11 one by one (step through the parts, "◀ Up")
-[ ] A12 Skeleton: the rig's bones shown, following the pose
-[ ] A13 place a part by hand (Move / Turn / Scale, Reset, Done)                   (/api/place)
-[ ] A14 the camera fits the model as drawn (skinned models through their bones)
+[x] A9  every part's model, live as soon as it is there; each on or off (legend)  (three.js)
+[~] A10 side by side / each where it was made; Fit view; Full screen; see-through
+[~] A11 one by one (step through the parts, "◀ Up")
+[~] A12 Skeleton: the rig's bones shown, following the pose
+[~] A13 place a part by hand (Move / Turn / Scale, Reset, Done)                   (/api/place)
+[~] A14 the camera fits the model as drawn (skinned models through their bones)
 Edit a part (the edit loop: request, the AI's point the user moves, the cube box)
-[ ] A15 "Which part would you like to edit?" + "What should it become?" + "Picture of the part…"
+[x] A15 "Which part would you like to edit?" + "What should it become?" + "Picture of the part…"
                                                                                   (/api/edit)
-[ ] A16 "Find it": the AI's point; "Put the point here…" (click on the model)     (/api/edit)
-[ ] A17 the AI's cube(s): move with the gizmo; Grow; Room above; "What in the cubes is made new"
+[~] A16 "Find it": the AI's point; "Put the point here…" (click on the model)     (/api/edit)
+[~] A17 the AI's cube(s): move with the gizmo; Grow; Room above; "What in the cubes is made new"
                                                                                   (/api/edit_box)
-[ ] A18 "Make it" / "Another part instead" / Cancel                               (/api/edit_go)
+[~] A18 "Make it" / "Another part instead" / Cancel                               (/api/edit_go)
 Layout and developer mode
-[ ] A19 two halves, swappable (⇄ Swap halves), the share remembered
-[ ] A20 Dev: the pipeline as nodes (developer mode)                               (/api/pipeline, /structure.json)
+[x] A19 two halves, swappable (⇄ Swap halves), the share remembered
+        -> replaced: the nodes on the floor, each node on the whole screen (⛶), their places remembered
+[~] A20 Dev: the pipeline as nodes (developer mode) -> the menu (☰): Pipeline map                               (/api/pipeline, /structure.json)
 [ ] A21 view only (--view-only): a guest sees everything, changes nothing
 
 B. THE MAIN PAGE OF THE NODE FLOWS  (web/app.html, flow_page.py)
