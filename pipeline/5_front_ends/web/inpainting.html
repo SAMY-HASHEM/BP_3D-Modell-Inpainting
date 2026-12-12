@@ -496,22 +496,22 @@ function arrange() {  // side by side (each part on the floor, in order) or each
   for (const id of ids) { const o = loaded[id].object; o.scale.setScalar(1); o.quaternion.identity(); }
   if (sideBySide) {
     for (const id of ids) { const o = loaded[id].object; if (!o.visible) continue;
-      const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3());
+      const box = boxOf(o), size = box.getSize(new THREE.Vector3());
       o.position.x += x - box.min.x; o.position.y -= box.min.y; o.position.z -= (box.min.z + box.max.z) / 2; x += size.x + 0.15; }
     parts.position.x = -x / 2;
   } else {  // Assembled: every layer where its place.json says, on the A-pose model (all pictures share its frame)
     parts.position.x = 0;
     const ref = loaded["00_apose"] || loaded["01_base_body"];
     if (ref) {
-      const bb = new THREE.Box3().setFromObject(ref.object);
+      const bb = boxOf(ref.object);
       const H = bb.max.y - bb.min.y, C = bb.getCenter(new THREE.Vector3());
       for (const id of ids) { const p = loaded[id], o = p.object; if (p === ref || !p.place || p.place.whole) continue;
-        const box = new THREE.Box3().setFromObject(o), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+        const box = boxOf(o), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
         const k = p.place.h * H / Math.max(size.y, 1e-6); o.scale.setScalar(k);
         o.position.x += C.x + p.place.cx * H - c.x * k; o.position.y += C.y - p.place.cy * H - c.y * k; o.position.z += C.z - c.z * k;
         // depth: its front lined up with the A-pose's front at the same height (the box centre is pulled back by
         // capes and wings: demon's mannequin stood behind her, Nov 24)
-        const nb = new THREE.Box3().setFromObject(o), y0 = nb.min.y + 0.4 * (nb.max.y - nb.min.y), y1 = nb.min.y + 0.6 * (nb.max.y - nb.min.y);
+        const nb = boxOf(o), y0 = nb.min.y + 0.4 * (nb.max.y - nb.min.y), y1 = nb.min.y + 0.6 * (nb.max.y - nb.min.y);
         const mine = frontDepth(o, y0, y1), theirs = frontDepth(ref.object, y0, y1);
         if (mine !== null && theirs !== null) o.position.z += theirs - mine; }
     }
@@ -529,8 +529,15 @@ function frontDepth(object, lo, hi) {  // how far forward (+z: glTF faces +z) th
   if (!zs.length) return null;
   zs.sort((a, b) => a - b); return zs[Math.floor(zs.length * 0.9)];
 }
+function boxOf(object) {  // the box of what is drawn: a model with its own skeleton measured through its bones (the
+  // quick box of a skinned mesh is its unskinned bind pose: Cyberpunk Robot came out far too big or small, Nov 29)
+  let skinned = false;
+  object.updateMatrixWorld(true);
+  object.traverse(m => { if (m.isSkinnedMesh) { skinned = true; m.skeleton.update(); } });
+  return new THREE.Box3().setFromObject(object, skinned);
+}
 function fit() {
-  const box = new THREE.Box3().setFromObject(parts); if (box.isEmpty()) return;
+  const box = boxOf(parts); if (box.isEmpty()) return;
   const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
   const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9;
   controls.target.copy(c); camera.position.set(c.x, c.y + r * 0.25, c.z + d); camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
@@ -608,7 +615,7 @@ function bones() {
     const list = []; p.object.traverse(o => { if (o.isBone) list.push(o); });
     if (!list.length) continue;
     const helper = new THREE.SkeletonHelper(p.object); helper.material.depthTest = false; helper.material.linewidth = 2; helper.renderOrder = 10; scene.add(helper);
-    const size = new THREE.Box3().setFromObject(p.object).getSize(new THREE.Vector3()).y || 1;
+    const size = boxOf(p.object).getSize(new THREE.Vector3()).y || 1;
     const balls = list.map(bone => { const s = new THREE.Mesh(ball, ballMat); s.scale.setScalar(size * 0.008); s.renderOrder = 11; s.userData.bone = bone; scene.add(s); return s; });
     boneViews.push({ helper, balls }); }
 }
@@ -790,7 +797,7 @@ function drawEditIn3d(edit) {  // every point (yellow) with its cube (blue, see-
   if (EDIT.group && EDIT.id === edit.id && gizmo.dragging) return;  // being dragged right now
   const keepActive = EDIT.id === edit.id ? EDIT.active : 0;
   dropEdit();
-  const g = new THREE.Group(), height = new THREE.Box3().setFromObject(host.object).getSize(new THREE.Vector3()).y || 1;
+  const g = new THREE.Group(), height = boxOf(host.object).getSize(new THREE.Vector3()).y || 1;
   const cubes = P.points.map((o, i) => {
     const b = o.box, box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
     box.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), boxEdge));
