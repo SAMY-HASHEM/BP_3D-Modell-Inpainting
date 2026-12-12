@@ -391,10 +391,10 @@
     <p id="sp-hint"></p>
     <textarea id="sp-prompt" rows="2" placeholder="Describe how the painted area should change, e.g. a knight helmet with a visor" autocomplete="off"></textarea>
     <div class="row">
-      <button type="button" id="sp-ref" title="A picture or a 3D model (.glb) of how the new part should look (optional): its design is copied">Reference: picture or .glb…</button>
+      <button type="button" id="sp-ref" title="Up to 5 pictures (or 4 and one 3D model, .glb) of how the new part should look, e.g. from several sides (optional): its design is copied">Reference 0/5: add picture or .glb…</button>
       <span id="sp-refname" class="muted grow"></span>
       <button type="button" id="sp-refx" hidden title="No reference" aria-label="No reference">&#10005;</button>
-      <input type="file" id="sp-reffile" accept=".png,.jpg,.jpeg,.webp,.glb,.gltf,.obj,.ply,.stl" hidden>
+      <input type="file" id="sp-reffile" accept=".png,.jpg,.jpeg,.webp,.glb,.gltf,.obj,.ply,.stl" multiple hidden>
     </div>
     <fieldset id="sp-kind" class="kind">
       <legend>How</legend>

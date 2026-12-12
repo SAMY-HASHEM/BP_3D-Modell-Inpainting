@@ -78,12 +78,38 @@ def metal_colour(change):
             + " It must stand out against the body even without any shine.")
 
 
+def reference_names(request):
+    """The reference pictures' file names (up to 5; an older request has only "picture")."""
+    names = [n for n in (request.get("pictures") or []) if n]
+    return names or ([request["picture"]] if request.get("picture") else [])
+
+
+def turned(view):
+    """How the camera sees the figure: a reference is mostly drawn from the front, and on the side photo the picture
+    model pasted the reference's front face onto it, facing the camera (Samy's robot with a baby's head, Dec 7)."""
+    azimuth = int(view[0]) % 360
+    if azimuth in (90, 270):
+        return (" This photo shows the figure from its side, in profile. Draw the new part turned with the figure, as it "
+                "looks from the side, in profile: not facing the camera, even if a reference shows it from the front.")
+    if azimuth == 180:
+        return (" This photo shows the figure from behind. Draw the new part as it looks from behind (for a head: the "
+                "back of the head), even if a reference shows it from the front.")
+    return ""
+
+
 def instruction(request, judged, view=(0, 0)):
     from picture_steps import NO_LIGHT
     part, change = request["part"], request["change"]
-    side = where(part, view) + metal_colour(change)
-    copy = (" Copy it exactly from the second picture: the same design, shape, proportions, colours, material and "
-            "details; do not draw your own version of it.") if request.get("picture") else ""
+    if request.get("simple"):  # one prompt line: the painted part (as the judge found it) becomes what the prompt says
+        part = judged.get("find") or "painted part"
+    side = where(part, view) + metal_colour(change) + turned(view)
+    count = len(reference_names(request))
+    copy = "" if not count else (
+        " Copy it exactly from the second picture: the same design, shape, proportions, colours, material and "
+        "details; do not draw your own version of it.") if count == 1 else (
+        f" Pictures 2 to {count + 1} show the same new thing (from different sides or in different details): copy it "
+        "exactly from them, the same design, shape, proportions, colours, material and details; do not draw your own "
+        "version of it.")
     if judged.get("kind") == "add":
         return f"Put {change} on the {judged.get('find') or part} of this figure.{side}{copy}{KEEP}{NO_LIGHT}"
     return f"Change only the {part} of this figure: make it {change}.{side}{copy}{KEEP}{NO_LIGHT}"
@@ -98,7 +124,7 @@ def expected(folder, seed=1, report=print):
     main = SIDES.get(str(judged.get("side", "front")).lower(), SIDES["front"])
     views = [("", main), ("_side", ((main[0] + 90) % 360, 0))]
     text = instruction(request, judged)
-    reference = Image.open(os.path.join(folder, request["picture"])).convert("RGB") if request.get("picture") else None
+    reference = [Image.open(os.path.join(folder, n)).convert("RGB") for n in reference_names(request)] or None
     out = {"views": [], "instruction": text, "seed": seed}
     painted = False
     for suffix, view in views:

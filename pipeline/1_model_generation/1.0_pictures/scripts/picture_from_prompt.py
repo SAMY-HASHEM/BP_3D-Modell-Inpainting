@@ -195,9 +195,11 @@ def qwen21_edit_workflow(image_name, prompt, seed, reference_name=None, resoluti
         "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
         "save": {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": "inpaint3d/edit"}},
     }
-    if reference_name:
-        w["reference"] = {"class_type": "LoadImage", "inputs": {"image": reference_name}}
-        w["encode"]["inputs"]["images.image_2"] = ["reference", 0]
+    names = reference_name if isinstance(reference_name, (list, tuple)) else [reference_name] if reference_name else []
+    for i, ref in enumerate(names[:15]):  # pictures 2.. (the encoder takes up to 16)
+        key = "reference" if i == 0 else f"reference{i + 1}"
+        w[key] = {"class_type": "LoadImage", "inputs": {"image": ref}}
+        w["encode"]["inputs"][f"images.image_{i + 2}"] = [key, 0]
     if lora:
         w["lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["unet", 0], "strength_model": 1.0,
                                                                    "lora_name": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"}}
@@ -247,7 +249,8 @@ def comfy_edit(image, prompt, seed, reference=None, report=print, template=PROMP
     try:
         report("Painting the prompt into the picture (Qwen-Image-2.1, first time ~1 min to load)...")
         name = upload(image, "inpaint3d_view.png")
-        ref = upload(reference.convert("RGB"), "inpaint3d_reference.png") if reference is not None else None
+        refs = reference if isinstance(reference, (list, tuple)) else [reference] if reference is not None else []
+        ref = [upload(r.convert("RGB"), f"inpaint3d_reference{i + 1}.png") for i, r in enumerate(refs)] or None
         text = template.format(prompt=prompt, reference=", exactly like the one shown in image 2" if ref else "")
         job = comfy("/prompt", {"prompt": edit_workflow(name, text, seed, ref), "client_id": "inpaint3d"})
         if job.get("node_errors"):

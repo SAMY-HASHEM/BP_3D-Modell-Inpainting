@@ -320,7 +320,8 @@ def make(folder, seed=1, report=print, paint=None, judge=None):
     path = os.path.join(folder, "faces.json")
     whole_path = os.path.join(out_dir, "whole.json")
     kept = read_json(whole_path) if os.path.isfile(whole_path) else {}
-    reference = Image.open(os.path.join(folder, request["picture"])).convert("RGB") if request.get("picture") else None
+    from expected_photo import reference_names
+    reference = [Image.open(os.path.join(folder, n)).convert("RGB") for n in reference_names(request)] or None
     V, F, C, N = load_model(request["model"])
     origin = (V.min(0) + V.max(0)) / 2
     stamp = [request["model"], os.path.getmtime(request["model"]), request["part"], request["change"],

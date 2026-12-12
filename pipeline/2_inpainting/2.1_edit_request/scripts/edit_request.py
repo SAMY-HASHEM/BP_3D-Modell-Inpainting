@@ -97,15 +97,20 @@ def new_request(project, part, change, picture=None, kind=None):
 
 
 def picture_of_part(folder, size=768):
-    """The part given as a 3D model (part_model.glb): drawn from the front, in its own colours, on #808080, into
-    part_picture.png, the picture every step copies the design from. Needs the GPU (views12). Returns its name."""
+    """The part given as a 3D model (part_model.glb): drawn from the front and the side, in its own colours, on
+    #808080, into part_model_front.png and part_model_side.png, added to the reference pictures every step copies the
+    design from (two sides: the side photo gets it right turned too). Needs the GPU (views12). Returns the first."""
     request = read_json(os.path.join(folder, "request.json"))
-    if not request.get("part_model") or request.get("picture"):
+    if not request.get("part_model") or request.get("part_model_drawn"):
         return request.get("picture")
     from views12 import photograph
-    pictures, _ = photograph(os.path.join(folder, request["part_model"]), [(0, 0)], size, colours=True)
-    pictures[0].save(os.path.join(folder, "part_picture.png"))
-    request["picture"] = "part_picture.png"
+    pictures, _ = photograph(os.path.join(folder, request["part_model"]), [(0, 0), (90, 0)], size, colours=True)
+    names = ["part_model_front.png", "part_model_side.png"]
+    for picture, name in zip(pictures, names):
+        picture.save(os.path.join(folder, name))
+    request["pictures"] = (request.get("pictures") or ([request["picture"]] if request.get("picture") else [])) + names
+    request["picture"] = request["pictures"][0]
+    request["part_model_drawn"] = True
     write_json(os.path.join(folder, "request.json"), request)
     return request["picture"]
 
