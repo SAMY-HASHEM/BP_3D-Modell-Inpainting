@@ -47,16 +47,22 @@ The parts: {parts}.
 The step now: {step}
 Its prompt for the image model now: {prompt}
 Waiting for the image model: {waiting}
-What works: planning the parts, this chat, changing prompts, and MAKING PICTURES: you can edit any of the user's
-pictures with the local image model (about a minute). Not connected yet: the 3D models (say so honestly).
+What works: planning the parts, this chat, changing prompts, and MAKING PICTURES with the local image model (about a
+minute each): edit any of the user's pictures, or make a NEW picture from words alone (no picture needed: "from" 0),
+also several views of one thing ("views", e.g. a book, a sword, a hat as a prop to make in 3D). Not connected yet in
+this chat: the 3D models (say so honestly).
 
 The chat so far:
 {history}
 
 Answer the user's last message. Be short and concrete (at most 5 sentences), in the user's language, plain text.
 If the user asks for a picture (to make, change, redo or show one: a pose, only the character, no background, a
-part alone, grey clay, from the back ...), fill "picture": "from" is the number of the picture to start from (the
-newest fitting one if not said), "instruction" is ONE precise English instruction for an image-edit model that
+part alone, grey clay, from the back, or something new from words ...), fill "picture": "from" is the number of the
+picture to start from (the newest fitting one if not said; 0 when the user wants something new that is in none of the
+pictures, or there are no pictures: it is then made from the instruction alone on a plain grey canvas). "views": when
+the user asks for several views or sides of it (e.g. "4 views", "front and back"), the list of them out of "front",
+"back", "left", "right" (the first is made from the instruction, the others show exactly the same thing from those
+sides); otherwise []. "instruction" is ONE precise English instruction for an image-edit model that
 describes the whole result: who it is, the exact pose (an A-pose: standing upright facing the camera, both arms
 straight down and held away from the body at 45 degrees, palms toward the thighs, legs straight and slightly apart,
 feet flat), what to remove, what to keep exactly the same (face, hair, every piece of the outfit), full body
@@ -73,7 +79,7 @@ Only if the user clearly asks to change the prompt of the step now, write the wh
 English, keeping the locked part ("Locked: ...") unchanged at its end; otherwise "new_prompt" stays "".
 In "picture", "only" is the short name of the one piece asked for alone ("bodysuit", "bunny ears", "boots"), or
 "" for a whole character or the base body: then everything else is cut away from the result.
-Answer with JSON only: {{"reply": "...", "new_prompt": "", "picture": {{"from": 0, "instruction": "", "only": ""}}}}"""
+Answer with JSON only: {{"reply": "...", "new_prompt": "", "picture": {{"from": 0, "instruction": "", "only": "", "views": []}}}}"""
 
 
 def model():
@@ -164,11 +170,52 @@ def reply(name, upto):
         start = min(max(start, 0), len(sources) - 1) if sources else -1
         if apose is not None and (wish.get("only") or "mannequin with exactly" in instruction or "Remove all the clothes" in instruction):
             start = apose  # a base body or a piece alone: from the A-pose, so all layers fit together (ryan, Nov 24)
-        if start < 0:
-            inpainting_says(name, "Send me a picture first (📎), then I can change it.")
-        else:
-            return start, instruction, str(wish.get("only") or "").strip()  # made by the caller, once Qwen3-VL is let go
+        try:
+            new = int(wish.get("from") if wish.get("from") is not None else 1) == 0
+        except (TypeError, ValueError):
+            new = False
+        if new or start < 0:  # something new from words alone (the user, Nov 26: "it can't make a picture out of a prompt")
+            start = None
+        views = [v for v in (wish.get("views") or []) if v in SIDES] if isinstance(wish.get("views"), list) else []
+        return start, instruction, str(wish.get("only") or "").strip(), views  # made by the caller, once Qwen3-VL is let go
     return None
+
+
+def new_pictures(name, instruction, views):
+    """Pictures made from words alone (no picture to start from): the first view on a plain grey canvas, every other
+    view of the same thing from it. Each is added as the next numbered picture, all said in one message."""
+    import picture_tools
+    from PIL import Image
+    inpainting_says(name, f"Making {len(views)} new picture(s) from your words: {', '.join(views)} "
+                          f"(about a minute each)…", part_id="_edit", kind="working")
+    running(name, True)
+    t = time.time()
+    made, first = [], None
+    try:
+        let_go(quiet=False)  # Qwen3-VL leaves the GPU while the pictures are made
+        for k, view in enumerate(views):
+            if first is None:
+                blank = Image.new("RGB", (1024, 1024), picture_tools.GREY)
+                text = instruction + ("" if view == "front" else f" It is {SIDES[view]}.") + NEW
+                raw_picture = picture_tools.edit(blank, text, seed=k + 1)
+                first = raw_picture
+            else:
+                raw_picture = picture_tools.edit(first, f"Show exactly the same thing from another side: the same size, "
+                                                        f"shape, colours and details, at the same place, {SIDES[view]}." + NEW)
+            clear, grey = picture_tools.cut_out(raw_picture, keep_frame=True)
+            index = add_made(name, clear)
+            grey.save(os.path.join(ROOT, name, "sources", f"{index + 1:02d}_made_grey.png"))
+            raw_picture.save(os.path.join(ROOT, name, "sources", f"{index + 1:02d}_made_raw.png"))
+            made.append(index)
+        with open(os.path.join(ROOT, name, "edits.jsonl"), "a") as log:
+            log.write(json.dumps({"pictures": [i + 1 for i in made], "from": None, "views": list(views),
+                                  "instruction": instruction, "seconds": round(time.time() - t)}, ensure_ascii=False) + "\n")
+        inpainting_says(name, f"Here {'they are' if len(made) > 1 else 'it is'}: " + ", ".join(f"**#{i + 1}** ({v})" for i, v in zip(made, views))
+                        + f" ({round(time.time() - t)} s, made from your words, background cut out). Tell me what to "
+                          "change.", sources=made)
+        print(time.strftime("%H:%M:%S"), "new pictures", name, [i + 1 for i in made], round(time.time() - t), "s", flush=True)
+    finally:
+        running(name, False)
 
 
 DOLL = """Look closely at this chest. Are nipples visible (small raised points, dots or darker circles at the
@@ -226,11 +273,22 @@ def running(name, on):
         os.remove(path)
 
 
-def make_picture(name, start, instruction, only=""):
-    """A picture edited from the user's picture number start+1, added as the next numbered picture."""
+SIDES = {"front": "seen straight from the front", "back": "turned around 180 degrees, seen straight from the back",
+         "left": "turned 90 degrees, seen straight from its left side", "right": "turned 90 degrees the other way, seen "
+         "straight from its right side"}
+NEW = (" Only this one thing, whole, centred and filling about two thirds of the picture, seen straight on. Completely "
+       "flat, even, shadowless lighting.")
+
+
+def make_picture(name, start, instruction, only="", views=()):
+    """A picture edited from the user's picture number start+1 (None: made from the instruction alone, on a plain grey
+    canvas), added as the next numbered picture. views: more sides of the same thing ("back", "left", ...), each made
+    from the first picture so that they all show the same thing."""
     import picture_tools
     from PIL import Image
     raw = json.load(open(os.path.join(ROOT, name, "inpainting.json")))
+    if start is None:
+        return new_pictures(name, instruction, views or ["front"])
     inpainting_says(name, f"Making it from picture {start + 1} (about a minute)…", part_id="_edit", kind="working")
     running(name, True)
     t = time.time()
