@@ -1,8 +1,8 @@
-"""The Inpainting page's plan for any character: Qwen3-VL looks at the picture(s) and says what is there; the parts and
+"""The Inpainting page's plan for any character: Qwen4 looks at the picture(s) and says what is there; the parts and
 their prompts are then written from one fixed template, so every project has the same locks.
 
 Always: 00 the whole character in an A-pose, 01 the base body (the same body without its outfit and accessories, in
-a matte grey shop mannequin: what every piece is put on), then every piece Qwen3-VL finds made alone: hair, what is worn on the
+a matte grey shop mannequin: what every piece is put on), then every piece Qwen4 finds made alone: hair, what is worn on the
 head, each piece of clothing (empty, as on an invisible mannequin), gloves, shoes, accessories, props.
 
     python pipeline/5_front_ends/scripts/inpainting_plan.py playground/outputs/inpainting/<name>      # reads its sources/, writes its inpainting.json
@@ -186,15 +186,15 @@ def make_plan(folder, cpu=False, note="", model=None):
     plan_file = os.path.join(folder, "inpainting.json")
     old = json.load(open(plan_file)) if os.path.isfile(plan_file) else {}
     if old.get("sources") and len(old["sources"]) > 4:
-        print(f"{len(old['sources'])} pictures: Qwen3-VL sees the first 4", flush=True)
+        print(f"{len(old['sources'])} pictures: Qwen4 sees the first 4", flush=True)
     sources = old.get("sources") or sorted(
         os.path.relpath(os.path.join(folder, "sources", f), PROJECT) for f in os.listdir(os.path.join(folder, "sources")))
-    model, processor = model or load("Qwen/Qwen3-VL-8B-Instruct", cpu)
+    model, processor = model or load("qwen4", cpu)
     images = [shrink(on_grey(Image.open(os.path.join(PROJECT, s))), 768) for s in sources[:4]]
     question = QUESTION + (f"\nWhat the user says about it (follow it): {note.strip()[:600]}" if note.strip() else "")
     answer, raw = ask(model, processor, images, question, max_tokens=900)
     if not answer.get("parts"):
-        raise SystemExit(f"Qwen3-VL gave no parts: {raw[:500]}")
+        raise SystemExit(f"Qwen4 gave no parts: {raw[:500]}")
     plan = plan_from(answer, os.path.basename(folder.rstrip("/")), sources)
     plan["answer"] = answer  # what the model said, kept to see why the parts are what they are
     json.dump(plan, open(plan_file + ".tmp", "w"), indent=1, ensure_ascii=False)

@@ -6,7 +6,7 @@ the tool that won on Nov 23 (the motorcycle girl, Erik's bust, the Plague Knight
                   for one picture; the resolution from the machine's profile (server 1536, a 24 GB PC 1024);
                   --seeds N: N quick seeds at 1024 scored against the pictures, the best one made in full;
                   --shaper pixal3d (one picture): Pixal3D instead (compare_pixal3d.py; Malenia's best outline)
-  7 colours       describe_colours.py (Qwen3-VL) -> texture_mvadapter.py (MV-Adapter, from the view that shows the
+  7 colours       describe_colours.py (Qwen4) -> texture_mvadapter.py (MV-Adapter, from the view that shows the
                   most) -> merge_textures.py (the shape stage's faithful colours + MV-Adapter's crisp detail)
   8 detail        detail_normals.py, with --parts (e.g. "skin=noise:0.35:0.012" "cloth=cotton_jersey:0.6:0.03")
   9 rig           rig_from_glb.py (--rig; humanoids), on the dense mesh
@@ -65,7 +65,7 @@ def main():
                    "the outline's width: front, back, sides, two ¾)")
     p.add_argument("--out", required=True)
     p.add_argument("--resolution", help="default: the machine's profile")
-    p.add_argument("--parts", nargs="+", help="stage 8: word=map:strength:tile, or auto (Qwen3-VL names the parts "
+    p.add_argument("--parts", nargs="+", help="stage 8: word=map:strength:tile, or auto (Qwen4 names the parts "
                    "and their materials); no --parts: no stage 8")
     p.add_argument("--retopo", action="store_true", help="stage 6 (closed bodies)")
     p.add_argument("--rig", action="store_true", help="stage 9 (humanoids)")
@@ -88,7 +88,7 @@ def main():
 
     # 1-3 views, cut-out, de-light
     colour, grey = [], []
-    if a.video and not a.frames:  # found by the outline's width (front, back, sides, two ¾), Qwen3-VL says the front
+    if a.video and not a.frames:  # found by the outline's width (front, back, sides, two ¾), Qwen4 says the front
         found = os.path.join(views, "found")
         run("1 find frames", [PY, _paths.script("views_from_video.py"), a.video, "--auto-frames", "--cutout",
                               "--out", found], os.path.join(found, "frames.json"), out)
@@ -155,7 +155,7 @@ def main():
     models = [("4 shape", o("shape.glb"))]
     current = o("shape.glb")
 
-    # 7 colours: MV-Adapter from the view that shows the most, its text by Qwen3-VL, merged with the faithful ones
+    # 7 colours: MV-Adapter from the view that shows the most, its text by Qwen4, merged with the faithful ones
     if not a.no_mvadapter and os.path.exists(MV_PY):
         from PIL import Image
         import numpy as np
@@ -172,7 +172,7 @@ def main():
         models += [("7 MV-Adapter", o("mvadapter.glb")), ("7 colours (merged)", o("colours.glb"))]
         current = o("colours.glb")
 
-    # 8 surface detail (--parts auto: the parts and materials named by Qwen3-VL)
+    # 8 surface detail (--parts auto: the parts and materials named by Qwen4)
     if a.parts == ["auto"]:
         run("8 parts", [PY, _paths.script("describe_colours.py"), *colour[:4], "--parts", "--out", o("parts.txt")],
             o("parts.txt"), out)

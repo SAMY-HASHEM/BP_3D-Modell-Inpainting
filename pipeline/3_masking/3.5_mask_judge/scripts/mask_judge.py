@@ -8,7 +8,7 @@ on (the user, Nov 26: "correct the masking in its own environment").
        at a right angle) by SAM 3.1; every cube grows by exactly as far as the new thing reaches out
        of it in a photo, plus one voxel. Then once more, to see that nothing sticks out any more.
     3. measured (3.2's cube_check): as many cubes as objects counted (2.1), inside TRELLIS.2's space, not floating
-    4. a second opinion: the vision AI (Qwen3-VL) looks at every cube's six faces (3.3): does the new thing fit?
+    4. a second opinion: the vision AI (Qwen4) looks at every cube's six faces (3.3): does the new thing fit?
        Only advice ("look"); it moves no cube, except when there is no expected photo, and then only from the four
        side photos (on Nov 26 it called a fitting boot a misfit and grew a cube backwards from the top photo).
 
@@ -112,7 +112,7 @@ def around(box, piece, vertices):
 
 
 class Looker:
-    """Qwen3-VL, loaded once for all cubes and rounds, let go at the end."""
+    """Qwen4, loaded once for all cubes and rounds, let go at the end."""
 
     def __init__(self):
         self.model = self.processor = None

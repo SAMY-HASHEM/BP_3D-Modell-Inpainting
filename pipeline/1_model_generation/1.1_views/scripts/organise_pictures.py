@@ -2,7 +2,7 @@
 
 People collect pictures of an object from anywhere: full views and close-ups, sheets with two views side
 by side, colour-ID renders, pictures with a pedestal or a logo. TRELLIS.2 needs clean full views of the
-same pose, the front first. This script lets a local vision-language model (Qwen3-VL) decide, instead of
+same pose, the front first. This script lets the local vision-language model (Qwen4) decide, instead of
 a person:
 
   a video              the AI watches frames sampled evenly over it: is it a turntable, where does one full
@@ -21,7 +21,7 @@ the settings can be learned from them.
 
 Usage (TRELLIS.2 environment; the model is downloaded into pipeline/0_common/model/hf_cache the first time):
     python pipeline/1_model_generation/1.1_views/scripts/organise_pictures.py playground/pictures/ninja playground/pictures/monster --out playground/outputs/organised
-    python pipeline/1_model_generation/1.1_views/scripts/organise_pictures.py playground/pictures/ninja --model Qwen/Qwen3-VL-2B-Instruct --cpu   # small test
+    python pipeline/1_model_generation/1.1_views/scripts/organise_pictures.py playground/pictures/ninja   # Qwen4 answers (~/qwen4/start_qwen4.sh)
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -40,8 +40,7 @@ from PIL import Image
 
 PROJECT_DIR = _paths.PROJECT
 os.environ.setdefault("HF_HUB_CACHE", os.path.join(PROJECT_DIR, "pipeline", "0_common", "model", "hf_cache"))
-MODELS = ("Qwen/Qwen3-VL-8B-Instruct", "Qwen/Qwen3-VL-2B-Instruct", "Qwen/Qwen2.5-VL-7B-Instruct")  # first = default
-BACKUP = "Qwen/Qwen2.5-VL-7B-Instruct"  # for an older transformers that doesn't know Qwen3-VL yet
+MODELS = ("qwen4",)  # the one vision AI (Dec 7): Qwen4-35B-A3B, asked over HTTP (Qwen4 below); the old Qwen4 are gone
 SIDES = ("front", "front-left", "left", "back-left", "back", "back-right", "right", "front-right", "top", "bottom", "unknown")
 PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
 VIDEO_TYPES = (".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v")
@@ -120,28 +119,18 @@ Answer only with JSON, no other text:
  "why": "a few words"}"""
 
 
-BIG = "Qwen/Qwen3-VL-30B-A3B-Instruct"  # the MoE: better answers; 60 GB in bf16, so it is loaded compressed
+# ---- Qwen4-35B-A3B (Samy, Dec 7): the project's one vision AI, the judge and the prompt writer for every step. A
+# mixture of experts: only about 3B of its 35B weights work for each word, so its experts stay in RAM and only the
+# shared part and the vision part are on the GPU (about 6.5 GB): llama.cpp's llama-server keeps it loaded all the
+# time next to the picture model, nothing is swapped in and out. ~/qwen4/start_qwen4.sh starts it (here, when it
+# isn't running). It thinks before it answers (its reasoning is kept apart from the answer).
+QWEN4_URL = os.environ.get("QWEN4_URL", "http://127.0.0.1:8191")
+QWEN4_START = os.path.expanduser(os.environ.get("QWEN4_START", "~/qwen4/start_qwen4.sh"))
+THINKING = 2500  # tokens it may think, on top of the answer's own max_tokens
 
 
-def bits_for(model_name, cpu):
-    """16 (as it is), 8 or 4: how much a model is compressed when it is loaded. The 30B-A3B: 8-bit on a card with
-    40 GB or more (the uni server's A40, about 33 GB in use), 4-bit on a smaller one (an RTX 3090: about 20 GB).
-    VISION_BITS overrides it."""
-    if os.environ.get("VISION_BITS"):
-        return int(os.environ["VISION_BITS"])
-    if cpu or "30B" not in model_name:
-        return 16
-    return 8 if torch.cuda.get_device_properties(0).total_memory >= 40e9 else 4
-
-
-SERVICE = "qwen3.8"  # VISION_MODEL=qwen3.8: Qwen3.8-27B in its own environment, asked over HTTP (vision_service.py)
-SERVICE_URL = os.environ.get("VISION_SERVICE_URL", "http://127.0.0.1:8199")
-
-
-class Remote:
-    """The vision service (pipeline/0_common/scripts/vision_service.py, Qwen3.8-27B in conda/envs/judge) in the place
-    of a model and its processor: ask() sends it the pictures and the question. Started when it isn't running; when
-    the last reference goes (the worker lets the model go for a picture), the service lets the GPU go too."""
+class Qwen4:
+    """Qwen4 in the place of a model and its processor (load() returns it twice, as the old callers expect)."""
 
     def __init__(self):
         if not self.call("GET", "/health", timeout=3):
@@ -152,7 +141,7 @@ class Remote:
         import urllib.request
         try:
             body = json.dumps(data).encode() if data is not None else None
-            request = urllib.request.Request(SERVICE_URL + path, body, {"Content-Type": "application/json"}, method=method)
+            request = urllib.request.Request(QWEN4_URL + path, body, {"Content-Type": "application/json"}, method=method)
             with urllib.request.urlopen(request, timeout=timeout) as r:
                 return json.loads(r.read())
         except OSError:
@@ -160,84 +149,43 @@ class Remote:
 
     def start(self):
         import subprocess
-        here = os.path.dirname(os.path.realpath(__file__))
-        project = here
-        while project != os.path.dirname(project) and not os.path.exists(os.path.join(project, "activate.sh")):
-            project = os.path.dirname(project)
-        python = os.path.join(project, "conda", "envs", "judge", "bin", "python")
-        script = os.path.join(project, "pipeline", "0_common", "scripts", "vision_service.py")
-        log = open(os.path.join(project, "playground", "vision_service.log"), "a")
-        print("Starting the vision service (Qwen3.8-27B)...", flush=True)
-        env = {**os.environ, "HF_HUB_OFFLINE": "1"}
-        if os.environ.get("VISION_GPU"):  # its own GPU when one is free (only when allowed: one GPU is the rule)
-            env["CUDA_VISIBLE_DEVICES"] = os.environ["VISION_GPU"]
-        subprocess.Popen([python, script], stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env)
-        for _ in range(120):
+        if not os.path.isfile(QWEN4_START):
+            raise RuntimeError(f"Qwen4 is not running and {QWEN4_START} is not there to start it")
+        print("Starting Qwen4 (llama-server)...", flush=True)
+        subprocess.Popen(["bash", QWEN4_START], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        for _ in range(300):
             time.sleep(1)
-            if self.call("GET", "/health", timeout=3):
+            if (self.call("GET", "/health", timeout=3) or {}).get("status") == "ok":
                 return
-        raise RuntimeError("the vision service did not start: see playground/vision_service.log")
+        raise RuntimeError("Qwen4 did not start: see ~/qwen4/server.log")
 
     def ask(self, images, question, max_tokens):
         import base64
-        pictures = []
+        content = []
         for im in images:
             buffer = io.BytesIO()
             im.convert("RGB").save(buffer, format="PNG")
-            pictures.append(base64.b64encode(buffer.getvalue()).decode())
-        answer = self.call("POST", "/ask", {"images": pictures, "question": question, "max_tokens": max_tokens})
-        if answer is None or "error" in answer:
-            raise RuntimeError(f"the vision service: {(answer or {}).get('error', 'no answer')}")
-        return answer["text"]
-
-    def __del__(self):
-        try:
-            self.call("POST", "/free", {}, timeout=30)
-            for _ in range(20):  # wait until it has ended and its GPU memory is back
-                if not self.call("GET", "/health", timeout=2):
-                    break
-                time.sleep(0.5)
-        except Exception:  # noqa: BLE001
-            pass
+            content.append({"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()}})
+        content.append({"type": "text", "text": question})
+        answer = self.call("POST", "/v1/chat/completions", {"messages": [{"role": "user", "content": content}],
+                                                            "max_tokens": int(max_tokens) + THINKING, "temperature": 0.2})
+        if not answer or not answer.get("choices"):
+            raise RuntimeError(f"Qwen4 gave no answer: {(answer or {}).get('error', 'not reachable')}")
+        return (answer["choices"][0]["message"].get("content") or "").strip()
 
 
-def load(model_name, cpu):
-    """A vision-language model and its processor. VISION_MODEL takes the place of the default model (MODELS[0])
-    everywhere it is asked for, so the whole pipeline switches with one setting: a Hugging Face name (e.g.
-    Qwen/Qwen3-VL-30B-A3B-Instruct) is loaded here, "qwen3.8" asks the vision service (Remote)."""
-    from transformers import AutoModelForImageTextToText, AutoProcessor
-    if os.environ.get("VISION_MODEL") and model_name == MODELS[0]:
-        model_name = os.environ["VISION_MODEL"]
-    if model_name == SERVICE:
-        remote = Remote()
-        return remote, remote
-    bits = bits_for(model_name, cpu)
-    print(f"Loading {model_name} ({'CPU' if cpu else 'GPU'}{'' if bits == 16 else f', {bits}-bit'})...", flush=True)
-    if bits == 16:
-        model = AutoModelForImageTextToText.from_pretrained(model_name, dtype=torch.bfloat16)
-        model = model.to("cpu" if cpu else "cuda").eval()
-    else:  # bitsandbytes compresses the bf16 weights while they are loaded, straight onto the GPU
-        from transformers import BitsAndBytesConfig
-        quant = (BitsAndBytesConfig(load_in_8bit=True) if bits == 8 else
-                 BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16,
-                                    bnb_4bit_use_double_quant=True))
-        model = AutoModelForImageTextToText.from_pretrained(model_name, dtype=torch.bfloat16, quantization_config=quant,
-                                                            device_map={"": 0}).eval()
-    return model, AutoProcessor.from_pretrained(model_name)
+def load(model_name=None, cpu=False):
+    """The vision AI: always Qwen4 (whatever name an older caller asks for: the Qwen4 models are deleted). Returned
+    twice, in the place of a model and its processor."""
+    q = Qwen4()
+    return q, q
 
 
 def ask(model, processor, images, question, max_tokens=1200):
-    """One question about one or several pictures; returns the answer's JSON (or {} if there is none)."""
-    if isinstance(model, Remote):
-        text = model.ask(images, question, max_tokens)
-        return parse(text), text
-    content = [{"type": "image", "image": im} for im in images] + [{"type": "text", "text": question}]
-    inputs = processor.apply_chat_template([{"role": "user", "content": content}], tokenize=True,
-                                           add_generation_prompt=True, return_dict=True, return_tensors="pt")
-    inputs = inputs.to(model.device)
-    with torch.no_grad():
-        out = model.generate(**inputs, max_new_tokens=max_tokens, do_sample=False)
-    text = processor.batch_decode(out[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True)[0]
+    """One question about one or several pictures; returns the answer's JSON (or {} if there is none) and its text."""
+    if not isinstance(model, Qwen4):
+        model = Qwen4()
+    text = model.ask(images, question, max_tokens)
     return parse(text), text
 
 
@@ -490,12 +438,7 @@ def main():
     os.makedirs(os.path.join(args.out, "crops"), exist_ok=True)
     os.makedirs(os.path.join(args.out, "frames"), exist_ok=True)
     start = time.time()
-    try:
-        model, processor = load(args.model, args.cpu)
-    except (KeyError, ValueError, ImportError) as e:  # e.g. "model type qwen3_vl not recognized"
-        print(f"{args.model} can't be loaded here ({type(e).__name__}: {str(e)[:150]}); using {BACKUP}", flush=True)
-        args.model = BACKUP
-        model, processor = load(args.model, args.cpu)
+    model, processor = load(args.model, args.cpu)
     if args.choose_again:
         known = os.path.join(args.out, "organised.json")
         result = json.load(open(known))

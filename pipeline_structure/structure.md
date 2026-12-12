@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-12-07T15:20:51 from the folders and pipeline/scenario.json (commit 2196386 2026-12-07 Upload: rigging is a choice (Rig it, unticked), not automatic; a skeleton in the file is always kept).
+Built 2026-12-07T15:46:56 from the folders and pipeline/scenario.json (commit 82e9976 2026-12-07 3 Paint the area: brush red (goes), yellow (may change), green (don't touch) on the model; cubes and ).
 
 ```mermaid
 flowchart TD
@@ -118,7 +118,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 3.0 brush | brush.py | — | — | — | 2026-12-07 |
 | 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-12-07 |
-| 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
+| 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-12-07 |
 | 3.3 six faces | face_pairs.py, six_faces.py | — | — | yes | 2026-12-07 |
 | 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-30 |
 | 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-29 |
@@ -130,7 +130,7 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py, vision_service.py | server_check.py | 97.6 GB | yes | 2026-11-29 |
+| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 24.4 GB | yes | 2026-11-29 |
 
 ## Front ends
 

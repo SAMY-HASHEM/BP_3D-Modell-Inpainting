@@ -65,7 +65,7 @@ def load_module(name, path):
 
 class core:  # noqa: N801 (until the project is there; the BP Setup box gets it)
     PARTS = ["head", "hair", "bust", "belly", "back", "butt", "thighs", "lower_legs", "feet"]
-    VISION_MODELS = ["Qwen/Qwen3-VL-8B-Instruct"]
+    VISION_MODELS = ["qwen4"]
 
 
 PROJECT, CAN_RUN = None, False

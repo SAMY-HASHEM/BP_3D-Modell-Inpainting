@@ -42,7 +42,7 @@ BLENDER = os.environ.get("BLENDER", "blender")
 # ------------------------------------------------------------------ the nodes and their settings
 
 NODES = {
-    "01_sort": {"model": "Qwen/Qwen3-VL-8B-Instruct"},
+    "01_sort": {"model": "qwen4"},
     # night tests: stochastic best and 2x faster; 1024 (1536 makes holes in hair); 12 steps = 25; 4M faces keep detail
     "02_base": {"mode": "stochastic", "resolution": "1024", "steps": 12, "faces": 4_000_000, "seed": 42},
     # every part, with the lessons of rounds 1-9 (see LESSONS and docs/FLOWS.md):
