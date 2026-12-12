@@ -875,10 +875,14 @@ def do_edit(name, edit):
         finally:
             if os.path.isfile(job_path):
                 os.remove(job_path)
-        if job.get("auto") and job["until"] == "mask" and made:  # the simple panel: the mask made, on to VoxHammer
-            import centre_point
+        if job.get("auto") and job["until"] == "mask" and made:  # the simple panel: the mask made; VoxHammer only
+            import centre_point                                   # after you looked at the target pictures (Samy)
             centre_point.confirm(folder, "mask")
-            save_job(folder, {"until": None, "auto": True})
+            pj = json.load(open(os.path.join(folder, "prompt_judge.json")))
+            chat_pictures(name, f"Look at the target before VoxHammer: the AI understood {pj.get('find')} → "
+                          f"{pj.get('new')} ({pj.get('kind')}). Front and side as it should look. Right: press **Go**; "
+                          "not right: **Change it** (paint or prompt).",
+                          [os.path.join(folder, f) for f in ("after_seed1.png", "after_side_seed1.png")])
         return made
     try:
         result = run(folder, job.get("until"), report)
@@ -987,7 +991,7 @@ def step_mask(name, folder, report, auto=False):
                      if c.get("grew") != "kept as it is")
     chat_pictures(name, f"The mask is made: {masked.get('voxels', 0):,} voxels. The mask judge: {mj.get('say', '')}"
                         f"{'. ' + grew if grew else ''}. "
-                        + ("Now VoxHammer makes it." if auto else
+                        + ("Now the target pictures to check." if auto else
                            "It is shown red in **6 Mask**: what is red is made new, the rest stays exactly. "
                            "Right: confirm it, then **Make it** (7)."),
                   [os.path.join(folder, "expected_place.jpg")])

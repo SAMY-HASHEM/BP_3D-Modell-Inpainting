@@ -1177,6 +1177,46 @@ $("#sp-make").onclick = async () => {
   } catch (e) { alert(e.message); }
   document.body.classList.remove("sending"); $("#sp-make").disabled = false;
 };
+// the before and the target, both cut to where they differ (with room around): the change, big enough to judge
+async function spCrop(urlA, urlB, ca, cb) {
+  const load = u => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = u; });
+  try {
+    const [A, B] = await Promise.all([load(urlA), load(urlB)]);
+    const W = 256, H = Math.round(256 * A.height / A.width), px = im => { const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+    // the picture model shades the whole body a little differently: the change is where the difference is densest.
+    // A 32 x 32 grid of summed differences; from its strongest cell, the cells around it with a third of that or more
+    const a = px(A), b = px(B), G = 32, cw = W / G, ch = H / G, cell = new Float32Array(G * G);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = 4 * (y * W + x);
+      const d = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+      if (d > 45) cell[Math.min(G - 1, Math.floor(y / ch)) * G + Math.min(G - 1, Math.floor(x / cw))] += d; }
+    let best = 0; for (let j = 1; j < cell.length; j++) if (cell[j] > cell[best]) best = j;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    if (cell[best] > 0) {
+      const seen = new Uint8Array(G * G), todo = [best]; seen[best] = 1;
+      while (todo.length) { const j = todo.pop(), gx = j % G, gy = (j - gx) / G;
+        x0 = Math.min(x0, gx * cw); y0 = Math.min(y0, gy * ch); x1 = Math.max(x1, (gx + 1) * cw); y1 = Math.max(y1, (gy + 1) * ch);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+          const nx = gx + dx, ny = gy + dy, k2 = ny * G + nx;
+          if (nx >= 0 && ny >= 0 && nx < G && ny < G && !seen[k2] && cell[k2] > cell[best] / 3) { seen[k2] = 1; todo.push(k2); } } }
+    }
+    if (x1 < 0) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
+    const side = Math.max(x1 - x0, y1 - y0, 24) * 1.5, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, k = A.width / W;
+    const sx = Math.max(0, Math.min(W - side, cx - side / 2)) * k, sy = Math.max(0, Math.min(H - side, cy - side / 2)) * k, ss = Math.min(side * k, A.width);
+    for (const [c, im] of [[ca, A], [cb, B]]) { c.width = c.height = 320; c.getContext("2d").drawImage(im, sx, sy, ss, ss, 0, 0, 320, 320); }
+  } catch (e) { console.warn("the target pictures", e); }
+}
+$("#sp-go").onclick = async () => {
+  const last = (lastState?.edits || []).at(-1); if (!last) return;
+  $("#sp-go").disabled = true;
+  try { await api("api/edit_go", { project: current, edit: last.id }); await refresh(); } catch (e) { alert(e.message); }
+  $("#sp-go").disabled = false;
+};
+$("#sp-back").onclick = async () => {  // back to painting: every step after the paint taken back
+  const last = (lastState?.edits || []).at(-1); if (!last) return;
+  try { await api("api/edit_confirm", { project: current, edit: last.id, step: "points", on: false }); PAINT.key = null; await refresh(); }
+  catch (e) { alert(e.message); }
+};
 const SP_JOB = { points: "Reading your prompt and painting the expected photo", mask: "Making the mask from your paint",
                  faces: "Painting the six faces", null: "VoxHammer is making it new" };
 const spBusy = e => !!e && (!!e.job || ["finding", "facing", "masking", "working"].includes(e.stage));
@@ -1196,6 +1236,26 @@ function drawSimple(st) {
   }
   const from = open && open.from && open.from !== "newest" ? (open.from === "base" ? "the model as uploaded" : `step ${open.from.slice(0, 2)}`) : null;
   $("#sp-from").textContent = st.importing ? " · importing…" : from ? ` · editing on from ${from}` : made.length ? ` · ${made.length} edit${made.length > 1 ? "s" : ""} so far` : "";
+  // the target to look at before VoxHammer (Samy, Dec 7): the mask made, the pictures it is made towards
+  const target = !!open && !busy && !!(open.points?.confirmed?.mask) && open.mask_fresh;
+  $("#sp-target").hidden = !target;
+  if (target) {
+    const pj = open.prompt_judge || {}, f = open.files || {};
+    $("#sp-understood").replaceChildren("The AI understood: ", h("b", {}, `${pj.find || "the painted area"} → ${pj.new || open.change}`),
+      ` (${pj.kind === "add" ? "added onto it" : "replaced"}). Is this what you want?`);
+    const key = [f.before_png, f.after_seed1_png, f.before_side_png, f.after_side_seed1_png].join();
+    if ($("#sp-pics").dataset.key !== key) {
+      $("#sp-pics").dataset.key = key;
+      const pairs = [["before_png", "after_seed1_png", "front"], ["before_side_png", "after_side_seed1_png", "side"]].filter(([a, b]) => f[a] && f[b]);
+      $("#sp-pics").replaceChildren(...pairs.flatMap(([a, b, side]) => {
+        const now = h("canvas", { "aria-label": `now, ${side}` }), then = h("canvas", { "aria-label": `target, ${side}` });
+        spCrop(f[a], f[b], now, then);
+        return [h("figure", {}, h("a", { href: f[a], target: "_blank", title: "The whole picture" }, now), h("figcaption", {}, `now, ${side}`)),
+                h("figure", {}, h("a", { href: f[b], target: "_blank", title: "The whole picture" }, then), h("figcaption", {}, `target, ${side}`))];
+      }));
+    }
+  }
+  $("#sp-make").closest(".row").hidden = target;
   const painted = spPainted(), prompt = $("#sp-prompt").value.trim();
   const canMake = !!open && !busy && PHASE.now === "paint" && painted && !!prompt;
   for (const el of $("#sp-change").querySelectorAll("textarea, input, button")) if (el.id !== "sp-make") el.disabled = !open || busy;
@@ -1204,6 +1264,7 @@ function drawSimple(st) {
   if (open && open.simple && !$("#sp-prompt").value && open.change) $("#sp-prompt").value = open.change;
   $("#sp-hint").replaceChildren(...(!ready ? [st.importing ? "Your model is being imported…" : "No model yet: upload one with ", ...(st.importing ? [] : [h("b", {}, "+ New"), "."])]
     : busy ? [h("b", {}, SP_JOB[last.job ? String(last.job.until) : "null"] || "Working"), ` for: ${last.change || last.part}. The chat says each step.`]
+    : target ? [h("b", {}, "Check the target"), " before VoxHammer makes it: the pictures below show how it should look."]
     : stuck ? ["The last edit was not taken over by the judges. ", h("button", { type: "button", onclick: () => spDraft(last.id) }, "Use it anyway"), " ",
                h("button", { type: "button", onclick: () => spDraft(last.from && last.from !== "newest" ? last.from : null) }, "Try again")]
     : ["Paint on the model: ", h("b", { class: "c-red" }, "red"), " what goes (R), ", h("b", { class: "c-yellow" }, "yellow"), " what may change around it (Y), ",
