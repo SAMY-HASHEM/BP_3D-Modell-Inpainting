@@ -718,12 +718,16 @@ class Page(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(address.query)
         try:
             if address.path == "/":
-                return self.send(open(PAGE, "rb").read(), "text/html; charset=utf-8", extra=[("Cache-Control", "no-store")])
+                html = open(PAGE, "rb").read()
+                if VIEW_ONLY:  # the same page, its controls that change something hidden, and a banner saying so
+                    html = html.replace(b"</head>", VIEW_ONLY_HEAD.encode() + b"</head>", 1)
+                return self.send(html, "text/html; charset=utf-8", extra=[("Cache-Control", "no-store")])
             if address.path in ("/structure", "/structure.json"):  # the Dev button: the pipeline map, rebuilt from the folders
                 here = os.path.join(PROJECT, "pipeline_structure")
                 if address.path == "/structure.json":
                     return self.send(open(os.path.join(here, "structure.json"), "rb").read(), "application/json", extra=[("Cache-Control", "no-store")])
-                subprocess.run([sys.executable, os.path.join(here, "build_structure.py")], capture_output=True, timeout=120)
+                if not VIEW_ONLY:  # view only: the map as it was last built, nothing rebuilt
+                    subprocess.run([sys.executable, os.path.join(here, "build_structure.py")], capture_output=True, timeout=120)
                 sys.path.insert(0, here)
                 import build_structure
                 page = build_structure.page_with(json.load(open(os.path.join(here, "structure.json"))))
@@ -758,6 +762,8 @@ class Page(BaseHTTPRequestHandler):
         """/api/part {project, id, field, value}: a part's prompt (or name, what) changed on the page.
         /api/say {project, text, action?, part?}: a message in the chat, or a button pressed."""
         try:
+            if VIEW_ONLY:  # nothing is changed, made or deleted from this page
+                return self.answer({"error": "view only: this page shows the projects, nothing can be changed here"}, 403)
             data = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if urllib.parse.urlparse(self.path).path == "/api/delete":
                 return self.answer({"done": delete(data.get("project", ""), data.get("what"), data.get("target"))})
@@ -800,9 +806,23 @@ class Page(BaseHTTPRequestHandler):
             return self.answer({"error": str(e)}, 400)
 
 
+VIEW_ONLY = False  # --view-only: a guest's page (the server refuses every change; the page hides its controls)
+VIEW_ONLY_HEAD = """<style>
+  #new, #del, #composer, #editpanel, #reset, .buttons, details.prompt { display: none !important; }
+  #viewonly { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; padding: 8px 16px;
+    border-radius: 999px; background: var(--raised, #2b2f36); color: var(--text, #e8e6e1); border: 1px solid var(--line, #444); font: 14px/1.3 system-ui,
+    sans-serif; box-shadow: 0 2px 10px rgba(0,0,0,.25); pointer-events: none; }
+</style>
+<script>addEventListener("DOMContentLoaded", () => { const b = document.createElement("div"); b.id = "viewonly";
+  b.textContent = "View only: you can look at every project, its chat and its 3D models"; document.body.append(b); });</script>
+"""
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--port", type=int, default=8780)
+    p.add_argument("--view-only", action="store_true", help="only show the projects: no uploads, edits, chat or deleting "
+                                                             "(for a guest, e.g. on port 8781 next to the full page)")
     p.add_argument("--say", nargs=2, metavar=("PROJECT", "TEXT"), help="write in the chat as the Inpainting page, and stop")
     p.add_argument("--part", help="with --say: the part it is about")
     p.add_argument("--read", metavar="PROJECT", help="print the chat (what you wrote, and what is asked for), and stop")
@@ -816,8 +836,10 @@ def main():
         for r in st["waiting"]:
             print("ASKED:", json.dumps(r, ensure_ascii=False)[:300])
         return
+    global VIEW_ONLY
+    VIEW_ONLY = a.view_only
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Page)
-    print(f"The Inpainting page: http://127.0.0.1:{a.port}   ({len(projects())} projects in {ROOT}; Ctrl+C stops it)", flush=True)
+    print(f"The Inpainting page{' (view only)' if VIEW_ONLY else ''}: http://127.0.0.1:{a.port}   ({len(projects())} projects in {ROOT}; Ctrl+C stops it)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
