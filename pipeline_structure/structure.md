@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T12:02:45 from the folders and pipeline/scenario.json (commit 81af7e6 2026-11-30 Part search: when the words say where ("on its head", "on the floor") the highest or lowest piece is ).
+Built 2026-11-30T13:16:14 from the folders and pipeline/scenario.json (commit 651e73a 2026-11-30 Part search: a left-right pair touching as one piece across the middle is split, no other piece taken).
 
 ```mermaid
 flowchart TD

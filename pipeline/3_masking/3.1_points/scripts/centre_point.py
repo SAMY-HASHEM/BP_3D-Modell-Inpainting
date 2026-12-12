@@ -253,7 +253,8 @@ def find(model_path, words, out, project=None, expected=None, report=print):
     if side and len(points):  # "right hand": the skeleton (and a find on the photos) has both; keep her right one
         points = one_side(points, vertices, side)
         report(f"only her {side} side")
-    prefer = where_words(words)
+    prefer = where_words(words) or {"feet": "low", "head": "high"}.get(section)  # the feet are the lowest piece (a
+    # lump behind the toaster's body had more voxels than its feet and was taken as one foot, Nov 30)
     label, count = split(points, vertices, expected, section, prefer)
     if prefer and count:
         report(f"3.1 the words say where: the {'highest' if prefer == 'high' else 'lowest'} piece first")
