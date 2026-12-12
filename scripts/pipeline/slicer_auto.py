@@ -154,7 +154,8 @@ def main():
             print(f"   seed {seed}: {new} of {voxels} voxels new, mask {masked}, changed share {changed:.2f}", flush=True)
             if out and (best is None or changed > best[1]):
                 best = (out, changed, before, after, seed)
-            if out and changed > 0.25:  # the masked place really changed: no second try needed
+            if out and changed > 0.5:  # the masked place really changed: no second try needed (0.4 let pass boots
+                # that were one small shoe on one foot)
                 break
         if best is None:
             say(name, f"Object {k} ({obj['name']}) failed twice; it is left out, the model stays as it was.")
