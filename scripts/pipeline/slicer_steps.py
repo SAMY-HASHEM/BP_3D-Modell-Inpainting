@@ -177,6 +177,27 @@ def sides(name):
     print("A-pose side", i_a + 1, "base side", i_b + 1)
 
 
+def detail(picture, box, reference, thing, seed=1, feather=0.12):
+    """Small details drift when the edit model redraws a whole figure in a new pose (the gunner's bullets: fewer,
+    misplaced, flat spikes on the side view). So one area is cut out (a square `box`), redrawn with that area of the
+    original as the second picture, and pasted back with soft edges; pose and outline stay."""
+    import slicer_pictures as sp
+    from PIL import ImageFilter
+    area = picture.crop(box)
+    text = (f"Redraw only {thing} in this picture so that they look exactly like {thing} in the second picture: the "
+            "same shapes, materials, number, spacing and way they are attached. Keep everything else in this picture "
+            "exactly as it is: the pose, the camera angle, the outline, the clothes, the colours. " + NO_LIGHT)
+    new = sp.edit(area, text, seed=seed, reference=reference).resize(area.size, Image.LANCZOS)
+    w, h = area.size
+    m = int(feather * w)
+    mask = Image.new("L", area.size, 0)
+    mask.paste(255, (m, m, w - m, h - m))
+    mask = mask.filter(ImageFilter.GaussianBlur(m / 2))
+    out = picture.copy()
+    out.paste(new, box[:2], mask)
+    return out
+
+
 if __name__ == "__main__":
     cmd, name = sys.argv[1], sys.argv[2]
     if cmd == "new":
