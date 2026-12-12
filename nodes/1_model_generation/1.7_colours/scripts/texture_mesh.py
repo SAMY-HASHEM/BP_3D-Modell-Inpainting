@@ -6,7 +6,7 @@ Unlike projecting the pictures (paint_views.py, an experiment), nothing has to l
 mesh's own shape, the pictures only say what they should look like. For any mesh: a Pixal3D model, a cleaned or
 retopologised one, a model whose colours went wrong.
 
-    python scripts/generation/texture_mesh.py model.glb --pictures front.png back.png side.png --out textured.glb \\
+    python nodes/1_model_generation/1.7_colours/scripts/texture_mesh.py model.glb --pictures front.png back.png side.png --out textured.glb \\
         [--resolution 1024] [--texture-size 2048] [--seed 42]
 
 The pictures cut out (RGBA), ideally de-lit (delight.py); the first one decides the look most.

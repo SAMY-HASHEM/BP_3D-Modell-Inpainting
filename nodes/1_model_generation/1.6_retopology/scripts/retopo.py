@@ -20,7 +20,7 @@ Why: a generated mesh is triangle soup (~1 M faces, seams everywhere); quads ben
 weigh less, and a fresh UV layout is what stage 7 paints the views onto (painting first and remeshing after would
 throw the paint away).
 
-    blender -b --python scripts/generation/retopo.py -- model.glb out.glb [--faces 60000] [--pre 100000] [--voxel 6] [--seconds 300] [--texture 4096]
+    blender -b --python nodes/1_model_generation/1.6_retopology/scripts/retopo.py -- model.glb out.glb [--faces 60000] [--pre 100000] [--voxel 6] [--seconds 300] [--texture 4096]
         [--shape shape.glb]      (the body from this plain shape, the colours from model.glb)
 
 Writes out.glb and out_wire.png (the new quads, front and side).

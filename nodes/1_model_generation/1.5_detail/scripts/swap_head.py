@@ -9,7 +9,7 @@ cameras). The best scale + turn + shift for those pairs (Umeyama, the worst 30 %
 Then the body's head is cut away (its faces inside the new head, above the neck cut) and the new head, from the neck
 up, is added as its own mesh (own texture). The halo and the armour stay the body's.
 
-    python scripts/generation/swap_head.py body.glb --body-camera body.json --body-picture body_colour_input_rgba.png \
+    python nodes/1_model_generation/1.5_detail/scripts/swap_head.py body.glb --body-camera body.json --body-picture body_colour_input_rgba.png \
         head.glb --head-camera head.json --head-picture head_input_rgba.png \
         --closeup "close-up.jpg" --closeup-box 1100 0 2359 1573 --head-crop 1500 260 --out swapped.glb
 

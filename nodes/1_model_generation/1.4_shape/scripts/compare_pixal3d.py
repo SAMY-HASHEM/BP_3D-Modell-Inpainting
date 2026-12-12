@@ -6,7 +6,7 @@ mixing the picture in through attention. For that it needs the camera: MoGe-2 es
 and NAF sharpens DINOv3's features first.
 
     source activate.sh
-    python scripts/generation/compare_pixal3d.py outputs/hi3d_compare/warrior/picture.png --name F_pixal3d \
+    python nodes/1_model_generation/1.4_shape/scripts/compare_pixal3d.py outputs/hi3d_compare/warrior/picture.png --name F_pixal3d \
         --out outputs/hi3d_compare/warrior
 
 Writes <out>/<name>.glb, <name>_input.png (what Pixal3D saw) and <name>.json (camera, time, GPU memory, faces).\n--colour-picture: the shape from the picture, the colours from another one of the same view (_colour_input.png).\npaint_front.py then puts the picture's own pixels onto what the camera saw.
@@ -150,7 +150,7 @@ def main():
     parser.add_argument("--name", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--resolution", default=None, choices=list(PIPELINE_TYPES),
-                        help="default: the machine's profile (scripts/hardware.py): 1536 on the server, 1024 on a 24 GB PC")
+                        help="default: the machine's profile (nodes/0_common/scripts/hardware.py): 1536 on the server, 1024 on a 24 GB PC")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--rig", action="store_true", help="also rig it (a humanoid): <name>_rigged.glb, <name>_pose.png "
                         "(Pixal3D's cube is turned to its camera, so the finished model is read in again for it)")
@@ -168,7 +168,7 @@ def main():
         config["model_name"] = DINOV3  # the same DINOv3 weights, from our own copy
     torch.cuda.reset_peak_memory_stats()
     start = time.time()
-    low_vram = setting("pixal3d", "low_vram", False)  # the machine's profile (scripts/hardware.py): on a 24 GB GPU
+    low_vram = setting("pixal3d", "low_vram", False)  # the machine's profile (nodes/0_common/scripts/hardware.py): on a 24 GB GPU
     # the models wait in RAM and go to the GPU one at a time (all on it at once needed 22+ GB at 1024: out of memory)
     pipeline = pixal.init_pipeline(PIXAL3D, low_vram=low_vram)
     report["low_vram"] = low_vram

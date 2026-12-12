@@ -61,4 +61,4 @@ Rules learned (why it is like this)
 - Asked for a "mannequin" it drew a realistic muscular man for a toy figure: undress first, then grey clay.
 
 
-Last change: see git (scripts/pipeline/pipeline_graph.py reads it for the Dev view).
+Last change: see git (nodes/5_front_ends/scripts/pipeline_graph.py reads it for the Dev view).

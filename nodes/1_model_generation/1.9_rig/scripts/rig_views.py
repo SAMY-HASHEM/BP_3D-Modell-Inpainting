@@ -5,8 +5,8 @@ For models in a pose the rig head (rig_head.py) has not learnt: it learnt from c
 Mai (Nov 22, a downloaded model, hands on her hips, elbows back) got elbows and a shoulder outside her body, and her
 arms did not move with the bones. rig_from_glb.py --joints views uses this.
 
-    blender -b --python scripts/rigging/rig_views.py -- render model.glb <folder>     # 12 pictures and views.json
-    conda/envs/gemx/bin/python scripts/rigging/rig_views.py detect <folder>          # points.npz and joints.npz
+    blender -b --python nodes/1_model_generation/1.9_rig/scripts/rig_views.py -- render model.glb <folder>     # 12 pictures and views.json
+    conda/envs/gemx/bin/python nodes/1_model_generation/1.9_rig/scripts/rig_views.py detect <folder>          # points.npz and joints.npz
 
 joints.npz: gltf_joints (22, 3) and gltf_fingers (30, 3) in glTF axes (Y up, front +Z), in rig_data.py's order, and
 how far the pictures disagree per joint (spread, in model heights). check.jpg: the points on the pictures.

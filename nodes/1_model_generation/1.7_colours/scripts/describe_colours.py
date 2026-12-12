@@ -2,7 +2,7 @@
 (Qwen3-VL-8B): the text MV-Adapter paints by (texture_mvadapter.py --text). Without it MV-Adapter guessed what it
 could not see (the motorcycle girl's bike came out green, Nov 23); a hand-written description fixed most of it.
 
-    python scripts/generation/describe_colours.py front.png side.png back.png [--out colours.txt]
+    python nodes/1_model_generation/1.7_colours/scripts/describe_colours.py front.png side.png back.png [--out colours.txt]
 
 Prints the description (at most ~60 words: SDXL reads 77 tokens) and writes it to --out.
 --parts: instead the parts and their materials -> detail_normals.py's --parts (one per line in --out).

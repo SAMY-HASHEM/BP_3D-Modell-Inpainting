@@ -3,7 +3,7 @@ skeleton and the hands are fitted on the dense mesh (fit_hands.py needs its fing
 per hand was found, the grip failed, Nov 23), then the clean mesh takes over its skin weights, each point from the
 nearest place on the dense surface (Blender's Data Transfer: vertex groups, nearest face, interpolated).
 
-    blender -b --python scripts/rigging/transfer_rig.py -- dense_rigged.blend retopo.glb out.blend
+    blender -b --python nodes/1_model_generation/1.9_rig/scripts/transfer_rig.py -- dense_rigged.blend retopo.glb out.blend
 
 Writes out.blend (the armature with the clean mesh, twist bones and preserve volume as before) and out.glb.
 """

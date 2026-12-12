@@ -124,4 +124,4 @@ fi
 echo
 echo "Done. Start working with:"
 echo "  source activate.sh"
-echo "  python scripts/generation/generate.py pictures/<your picture>"
+echo "  python nodes/1_model_generation/1.4_shape/scripts/generate.py pictures/<your picture>"

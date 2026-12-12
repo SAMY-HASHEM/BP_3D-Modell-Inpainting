@@ -6,7 +6,7 @@ The big shape stays the model's own: a camera a few pixels off would otherwise b
 Unlike stage 8 (detail_normals.py: a material's generic pattern), this is the detail of THIS object, where the
 picture sees it (the front of the model it was made from: there the camera fits best).
 
-    conda/envs/mvadapter-venv/bin/python scripts/generation/picture_normals.py model.glb --picture front.png \\
+    conda/envs/mvadapter-venv/bin/python nodes/1_model_generation/1.8_surface_detail/scripts/picture_normals.py model.glb --picture front.png \\
         --out detailed.glb [--view 0] [--strength 0.8] [--fine 3]
 
 Runs in MV-Adapter's environment (diffusers); the model in local_ai_models/marigold_normals (2.6 GB, fp16).

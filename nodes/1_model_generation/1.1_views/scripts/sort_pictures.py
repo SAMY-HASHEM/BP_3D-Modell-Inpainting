@@ -16,8 +16,8 @@ Writes into --out: sorted.json (all answers + the lists), views/*.png (the cut-o
 contact.jpg (all views with the AI's tags, to check it at a glance).
 
 Usage (TRELLIS.2 environment):
-    python scripts/pipeline/sort_pictures.py "pictures/local model" --out outputs/morrigan/work/01_sort
-    python scripts/pipeline/sort_pictures.py turntable.mp4 --frames 12 --out outputs/x/work/00_video   # only a video's frames
+    python nodes/1_model_generation/1.1_views/scripts/sort_pictures.py "pictures/local model" --out outputs/morrigan/work/01_sort
+    python nodes/1_model_generation/1.1_views/scripts/sort_pictures.py turntable.mp4 --frames 12 --out outputs/x/work/00_video   # only a video's frames
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

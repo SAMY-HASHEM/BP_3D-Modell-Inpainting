@@ -1,7 +1,7 @@
 """A video's motion onto a rigged model, in one go: track it (motion_track.py, GEM-X), put it onto the rig
 (motion_to_rig.py, Blender), and a side-by-side video to check it (the clip left, the model right).
 
-    python3 scripts/rigging/motion_from_video.py video.mp4 rigged.glb --out outputs/motion/<name> [--start 0] [--duration 10]
+    python3 nodes/1_model_generation/1.9_rig/scripts/motion_from_video.py video.mp4 rigged.glb --out outputs/motion/<name> [--start 0] [--duration 10]
         [--keep-colours] [--joints outputs/motion/<other>/joints.npz]
 
 Writes <out>/animated.blend (press Space), <out>/animated.glb, <out>/side_by_side.mp4, and GEM-X's own <out>/motion.pt

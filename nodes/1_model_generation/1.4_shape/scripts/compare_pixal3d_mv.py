@@ -12,7 +12,7 @@ so every view needs its camera. A sheet doesn't say them; they are made here:
   field of view   MoGe-2's estimate on the front view (or --fov)
 
     source activate.sh
-    python scripts/generation/compare_pixal3d_mv.py grey_front.png:0 grey_a.png:auto grey_back.png:180 grey_b.png:auto \
+    python nodes/1_model_generation/1.4_shape/scripts/compare_pixal3d_mv.py grey_front.png:0 grey_a.png:auto grey_back.png:180 grey_b.png:auto \
         --colour colour_front.png colour_a.png colour_back.png colour_b.png --fit P3.glb --name P7 --out outputs/x
 
 --colour: the colour step sees these views instead (the same order and angles: recommendation 1, the shape from grey
@@ -213,7 +213,7 @@ def main():
         config["model_name"] = single.DINOV3
     torch.cuda.reset_peak_memory_stats()
     start = time.time()
-    low_vram = single.setting("pixal3d", "low_vram", False)  # the machine's profile (scripts/hardware.py)
+    low_vram = single.setting("pixal3d", "low_vram", False)  # the machine's profile (nodes/0_common/scripts/hardware.py)
     if single.setting("pixal3d_mv", "lean_projection", True):
         lean_projection()
     pipeline = pixal_mv.init_pipeline(single.PIXAL3D, "pipeline_mv.json", low_vram=low_vram)

@@ -2,7 +2,7 @@
 # GEM-X (NVIDIA, github.com/NVlabs/GEM-X): a person's motion from a video, for motion_track.py.
 # Its own environment conda/envs/gemx (PyTorch 2.10; TRELLIS.2's stays on 2.6), its weights (7 GB) and SOMA's files.
 # About 15 minutes; again: only what is missing is done.
-#     bash scripts/rigging/install_gemx.sh
+#     bash nodes/1_model_generation/1.9_rig/scripts/install_gemx.sh
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GX=$ROOT/local_ai_models/motion/GEM-X

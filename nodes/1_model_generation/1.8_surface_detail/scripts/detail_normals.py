@@ -9,7 +9,7 @@
               the UV islands, which lie anywhere), --scale of the model's size per tile, its strength per material
   3 bake      the bumps added to the surface's own normals, written as the glTF normal map (tangent space)
 
-    python scripts/generation/detail_normals.py model.glb --out detailed.glb \\
+    python nodes/1_model_generation/1.8_surface_detail/scripts/detail_normals.py model.glb --out detailed.glb \\
         --parts "skin=noise:0.35:0.012" "cloth=cotton_jersey:0.6:0.03" "metal=noise:0.3:0.03"
     (word=map:strength:tile size, a share of the model's size)
 
