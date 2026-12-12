@@ -58,6 +58,13 @@ def wait_for_gpu():
 def step_inversion(folder, request, mask, view, seed, report):
     out = os.path.join(folder, f"model_seed{seed}.glb")
     log = os.path.join(folder, f"log_seed{seed}.txt")
+    # made again when it was made for another mask (its key next to it, Dec 7: a Make that stopped half way, then the
+    # cubes changed and confirmed again, reused VoxHammer's old model); one from before the key is kept as it was
+    stamp = out + ".mask"
+    key = mask.get("key")
+    if key and os.path.isfile(out) and os.path.isfile(stamp) and open(stamp).read().strip() != key:
+        report(f"2.3b the model of seed {seed} was made for another mask: made again")
+        os.remove(out)
     if not os.path.isfile(out):
         report(f"2.3b inversion: VoxHammer makes the masked area new (seed {seed})")
         cmd = [PY, _paths.script("inpaint.py"), request["model"], os.path.join(folder, view["after"]),
@@ -74,6 +81,9 @@ def step_inversion(folder, request, mask, view, seed, report):
             kept = keep_outside.keep_outside(request["model"], whole, np.load(os.path.join(folder, "mask_points.npy")), out)
             report(f"2.3b the original kept outside the mask: {kept['kept_faces']:,} of its faces, "
                    f"{kept['new_faces']:,} new ones inside")
+            if key:
+                with open(stamp, "w") as f:
+                    f.write(key)
     return out if os.path.isfile(out) else None
 
 

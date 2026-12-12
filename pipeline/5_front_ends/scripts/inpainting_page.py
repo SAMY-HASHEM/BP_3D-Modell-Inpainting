@@ -734,6 +734,10 @@ def edit_confirm(name, edit, step, on=True):
     job = os.path.join(folder, "run.json")
     if on and os.path.isfile(job):
         raise ValueError("wait: the worker is still on this edit")
+    if os.path.isfile(job) and (_json(job) or {}).get("until") is None:  # 7 Make running: nothing taken back under it
+        raise ValueError("wait: the edit is being made")
+    if os.path.isfile(os.path.join(folder, "result.json")):
+        raise ValueError("this edit is done: ask for a new one")
     if on and step == "faces":
         from face_pairs import fresh
         if not fresh(folder):
