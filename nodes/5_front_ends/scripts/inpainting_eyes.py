@@ -1,4 +1,4 @@
-"""The Slicer's eyes: eyeballs made as real spheres with a painted iris (artists make the eyes alone: a generated
+"""The Inpainting page's eyes: eyeballs made as real spheres with a painted iris (artists make the eyes alone: a generated
 mesh is never round), sized and placed from the A-pose picture.
 
     iris_colour(picture, box)   the iris's colour in an eye's box (not the pupil, not the white)

@@ -1,7 +1,7 @@
 """Node 2.1 views: photos of a 3D model (rasterised, not generated) from the 12 views: the 4 main directions level,
 4 diagonals from 45 degrees above and 4 from 45 degrees below; every camera known exactly.
 
-(Split out of the Slicer's slicer_steps.py, Nov 25.)
+(Split out of the Inpainting page's picture_steps.py, Nov 25.)
 """
 import os
 import sys
@@ -14,7 +14,7 @@ import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.p
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
 import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 HERE = os.path.dirname(os.path.realpath(__file__))
-import slicer_page as page  # noqa: E402  (the project's chat and pictures)
+import inpainting_page as page  # noqa: E402  (the project's chat and pictures)
 
 
 # the 12 views: the 4 main directions level, and 4 diagonals from 45 degrees above and from 45 degrees below

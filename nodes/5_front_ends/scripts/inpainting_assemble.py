@@ -1,4 +1,4 @@
-"""Put the region models (slicer_regions.py + make_model) together into one character.
+"""Put the region models (regions.py + make_model) together into one character.
 
 1. Every region is placed by where its picture sits on the A-pose (frame.json): scale from its height,
    x/y from its box. Units: A-pose picture heights (2048 px = 1), y up = -pixel/2048.
@@ -8,7 +8,7 @@
    This removes the step and the depth offset at the joins.
 3. Each region keeps only its own band (cut at the borders), so no surface is doubled.
 
-usage: python slicer_assemble.py <folder> torso:1054 legs:1368 boots
+usage: python inpainting_assemble.py <folder> torso:1054 legs:1368 boots
        (each region with the A-pose pixel row where the next region takes over; the last has none)
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
@@ -24,7 +24,7 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 
-MODEL = "shape.glb"  # painted.glb after slicer_albedo.py
+MODEL = "shape.glb"  # painted.glb after albedo.py
 
 
 def placed(folder, r):

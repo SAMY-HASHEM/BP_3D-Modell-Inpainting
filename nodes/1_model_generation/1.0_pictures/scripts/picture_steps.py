@@ -6,7 +6,7 @@ detail redrawn, a piece of the A-pose; and the outline tools the other nodes use
     python picture_steps.py base  <name>       the base body, front and back, uncoloured
     python picture_steps.py sides <name>       the side views of the A-pose and the base body
 
-(Split out of the Slicer's slicer_steps.py, Nov 25.) Why without light: light comes from the 3D program's
+(Split out of the Inpainting page's picture_steps.py, Nov 25.) Why without light: light comes from the 3D program's
 lamps later; light painted in is baked into the model. The back keeps exactly the front's pose: when they
 disagree TRELLIS.2 folds the surface.
 """
@@ -21,7 +21,7 @@ import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.p
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
 import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 HERE = os.path.dirname(os.path.realpath(__file__))
-import slicer_page as page  # noqa: E402  (the project's chat and pictures)
+import inpainting_page as page  # noqa: E402  (the project's chat and pictures)
 
 
 
@@ -56,7 +56,7 @@ def new(name, pictures):
     chat = page.load_chat(name, page.state(name))  # and not its "planning the parts" note
     chat["messages"] = [m for m in chat["messages"] if "to plan the parts" not in m.get("text", "")]
     page.save(page.chat_path(name), chat)
-    page.slicer_says(name, f"Test project with {len(pictures)} pictures: #1 front, #2 back. We go one step at a time.",
+    page.inpainting_says(name, f"Test project with {len(pictures)} pictures: #1 front, #2 back. We go one step at a time.",
                      sources=list(range(len(pictures))))
     print("project", name)
 
@@ -64,7 +64,7 @@ def new(name, pictures):
 def silhouette(picture):
     """The figure's outline (BiRefNet; the edit model's background is not exactly #808080, so a colour test
     took the whole canvas and every back scored 100 %)."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     cut = sp.cut_out(picture, keep_frame=True)
     cut = cut[0] if isinstance(cut, tuple) else cut
     return np.asarray(cut.getchannel("A").resize(picture.size)) > 128  # (BiRefNet's cut is 2048: back to the picture)
@@ -77,7 +77,7 @@ def matches(front, back):
 
 
 def apose(name):
-    import slicer_pictures as sp
+    import picture_tools as sp
     folder = os.path.join(page.ROOT, name)
     plan = page.state(name)
     src = [os.path.join(page.PROJECT, s) for s in plan["sources"]]
@@ -97,7 +97,7 @@ def apose(name):
             break
     i_back = page.add_made(name, best[1])
     sp.stop()
-    page.slicer_says(name, f"Step 1: the A-pose without light, front #{i_front + 1} and back #{i_back + 1}. "
+    page.inpainting_says(name, f"Step 1: the A-pose without light, front #{i_front + 1} and back #{i_back + 1}. "
                            f"The back's outline (mirrored) lies {best[0]:.0%} on the front's.",
                      sources=[i_front, i_back])
     print("front", i_front + 1, "back", i_back + 1, f"match {best[0]:.0%}")
@@ -129,7 +129,7 @@ def bare(picture, words="", seed=1, reference=None):
     """The base body in two steps: the character undressed to its own bare body, then grey clay. (Asked for a
     "mannequin" in one go, the edit model drew a realistic muscular adult man for a toy-like mushroom figure, twice:
     the word pulls it to a shop mannequin whatever proportions are asked for, Nov 25.)"""
-    import slicer_pictures as sp
+    import picture_tools as sp
     body = sp.edit(picture, UNDRESS + words + NO_LIGHT, seed=seed, reference=reference)
     return sp.edit(body, GREY_CLAY + NO_LIGHT, seed=1), body
 
@@ -137,7 +137,7 @@ def bare(picture, words="", seed=1, reference=None):
 def base(name):
     """Step 2: the base body every part is put on, then rigged. Uncoloured grey and without light: its shape is
     all it carries (colour comes at the very end)."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     plan = page.state(name)
     made = plan.get("made") or []
     front_apose, back_apose = (Image.open(os.path.join(page.PROJECT, plan["sources"][i])).convert("RGB") for i in made[:2])
@@ -156,7 +156,7 @@ def base(name):
     i_back = page.add_made(name, best[1])
     on_apose = matches(front, front_apose.transpose(Image.FLIP_LEFT_RIGHT))  # (matches mirrors its second picture)
     sp.stop()
-    page.slicer_says(name, f"Step 2: the base body, uncoloured grey and without light, front #{i_front + 1} and back "
+    page.inpainting_says(name, f"Step 2: the base body, uncoloured grey and without light, front #{i_front + 1} and back "
                            f"#{i_back + 1}. The back's outline lies {best[0]:.0%} on the front's.",
                      sources=[i_front, i_back])
     print("front", i_front + 1, "back", i_back + 1, f"match {best[0]:.0%}, base on the A-pose {on_apose:.0%}")
@@ -172,7 +172,7 @@ def side(name, front, back, instruction, label, tries=3):
     """A side view (the character's left) made from the front, with the back as reference: front and back cannot
     show where things are forward or backward (the user, Nov 25). Kept only if head and feet are at the front's
     rows (the same height in the picture)."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     top, bottom = rows(front)
     best = None
     for seed in range(1, tries + 1):
@@ -189,19 +189,19 @@ def side(name, front, back, instruction, label, tries=3):
 
 def sides(name):
     """Step 1 and 2 side views for a project that has front and back already."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     plan = page.state(name)
     made = plan.get("made") or []
     pic = lambda i: Image.open(os.path.join(page.PROJECT, plan["sources"][made[i]])).convert("RGB")
     off, apose_side = side(name, pic(0), pic(1), SIDE + KEEP, "A-pose")
     i_a = page.add_made(name, apose_side)
-    import slicer_pictures as sp_
+    import picture_tools as sp_
     base_side, _ = bare(apose_side, "Seen exactly from its left side in profile, the same as this picture: the same "
                         "pose, height, size and position. ", reference=pic(2))
     off_b = 0.0
     i_b = page.add_made(name, base_side)
     sp.stop()
-    page.slicer_says(name, f"Side views (her left), for forward and backward: the A-pose #{i_a + 1} (head and feet "
+    page.inpainting_says(name, f"Side views (her left), for forward and backward: the A-pose #{i_a + 1} (head and feet "
                            f"{off:.1%} off the front's) and the base body #{i_b + 1}.", sources=[i_a, i_b])
     print("A-pose side", i_a + 1, "base side", i_b + 1)
 
@@ -210,7 +210,7 @@ def detail(picture, box, reference, thing, seed=1, feather=0.12):
     """Small details drift when the edit model redraws a whole figure in a new pose (the gunner's bullets: fewer,
     misplaced, flat spikes on the side view). So one area is cut out (a square `box`), redrawn with that area of the
     original as the second picture, and pasted back with soft edges; pose and outline stay."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     from PIL import ImageFilter
     area = picture.crop(box)
     text = (f"Redraw only {thing} in this picture so that they look exactly like {thing} in the second picture: the "
@@ -239,7 +239,7 @@ def views_of(name, front_i, side_i, back_i):
 def piece(name, label, keep, remove, sources=(2, 6, 3), seeds=(1, 2)):
     """One object of a major part, from the A-pose's front, side and back (keeping their frame, so it lies on the
     base body): coloured (for the colours at the very end) and grey clay (for the shape)."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     front_a, side_a, back_a = views_of(name, *sources)
     text = (f"Show only {keep}, exactly where and how it is in this picture: the same size, position, pose and "
             f"camera. Remove {remove}; nothing else is added. " + KEEP + NO_LIGHT)
@@ -251,9 +251,9 @@ def piece(name, label, keep, remove, sources=(2, 6, 3), seeds=(1, 2)):
     colour = [page.add_made(name, p) for p in (front, side, back)]
     grey = [page.add_made(name, sp.edit(p, GREY_CLAY + NO_LIGHT, seed=1)) for p in (front, side, back)]
     sp.stop()
-    page.slicer_says(name, f"{label}: coloured (only for the colours at the end):", sources=colour,
+    page.inpainting_says(name, f"{label}: coloured (only for the colours at the end):", sources=colour,
                      views=["front", "side", "back"])
-    page.slicer_says(name, f"{label}: grey clay (for the 3D shape):", sources=grey, views=["front", "side", "back"])
+    page.inpainting_says(name, f"{label}: grey clay (for the 3D shape):", sources=grey, views=["front", "side", "back"])
     print(label, "colour", [i + 1 for i in colour], "grey", [i + 1 for i in grey])
 
 

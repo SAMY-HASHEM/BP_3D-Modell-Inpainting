@@ -1,14 +1,14 @@
-"""The Slicer's web page: a character picture sliced into parts that are each made alone, seen as it grows.
+"""The Inpainting page's web page: a character picture sliced into parts that are each made alone, seen as it grows.
 
-Two halves (swappable): left the Slicer (the source picture, the locked settings, the slicer prompt, and the parts
+Two halves (swappable): left the Inpainting page (the source picture, the locked settings, the inpainting prompt, and the parts
 in order, the centre always first, each with its prompt and its two reference pictures, coloured and grey), right the
 3D environment (every part's model shown live as soon as it is there, each one on or off).
 
-A project is a folder outputs/slicer/<name>/ with its plan, slicer.json, and per part parts/<id>/:
+A project is a folder outputs/inpainting/<name>/ with its plan, inpainting.json, and per part parts/<id>/:
 colour.png (the coloured reference), grey.png (the same as grey clay), model.glb (the part in 3D). The page asks
 every two seconds and loads what is new, so a part made by a script (or by hand) appears by itself.
 
-    python nodes/5_front_ends/scripts/slicer_page.py            # then open http://127.0.0.1:8780
+    python nodes/5_front_ends/scripts/inpainting_page.py            # then open http://127.0.0.1:8780
     on the uni server: https://nc.hcigroup.de/user/<your name>/proxy/8780/ (JupyterHub's login; jupyter-server-proxy)
     or from your PC: ssh -L 8780:127.0.0.1:8780 <server>, then http://127.0.0.1:8780
 
@@ -31,8 +31,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PROJECT = _paths.PROJECT
-PAGE = os.path.join(PROJECT, "user_interface_model", "slicer.html")
-ROOT = os.path.join(PROJECT, "outputs", "slicer")
+PAGE = os.path.join(PROJECT, "nodes", "5_front_ends", "web", "inpainting.html")
+ROOT = os.path.join(PROJECT, "outputs", "inpainting")
 FILES = ("colour.png", "grey.png", "colour_back_clear.png", "grey_back_clear.png", "model.glb")  # what a part can have
 EDITABLE = ("prompt", "grey_prompt", "what", "name")  # what the page may change in a part
 
@@ -40,7 +40,7 @@ EDITABLE = ("prompt", "grey_prompt", "what", "name")  # what the page may change
 def plan_path(name):
     if not name or "/" in name or name.startswith("."):
         raise ValueError(f"no project {name!r}")
-    path = os.path.join(ROOT, name, "slicer.json")
+    path = os.path.join(ROOT, name, "inpainting.json")
     if not os.path.isfile(path):
         raise ValueError(f"no project {name!r}")
     return path
@@ -49,12 +49,12 @@ def plan_path(name):
 def projects():
     if not os.path.isdir(ROOT):
         return []
-    return sorted(n for n in os.listdir(ROOT) if not n.startswith(".") and os.path.isfile(os.path.join(ROOT, n, "slicer.json")))
+    return sorted(n for n in os.listdir(ROOT) if not n.startswith(".") and os.path.isfile(os.path.join(ROOT, n, "inpainting.json")))
 
 
 class _Lock:
     """One writer at a time for the plans and the chats, across threads and across programs (the page server and
-    the worker both write a chat: a file lock, outputs/slicer/.lock)."""
+    the worker both write a chat: a file lock, outputs/inpainting/.lock)."""
     def __init__(self):
         self.thread = threading.RLock()
         self.depth = 0
@@ -94,7 +94,7 @@ def save(path, data):
 
 def step_message(plan, index):
     part = plan["parts"][index]
-    return {"who": "slicer", "part": part["id"], "kind": "step",
+    return {"who": "inpainting", "part": part["id"], "kind": "step",
             "text": f"Step {index + 1} of {len(plan['parts'])}: **{part['name']}**\n{part.get('what', '')}\n\n"
                     + ("This is the prompt I'll give the image model. Change it below if you want, then press Make it."
                        if part.get("kind") != "piece" else "I cut it out of the A-pose picture and let the image model "
@@ -104,13 +104,13 @@ def step_message(plan, index):
 
 def new_chat(name, plan):
     if not plan.get("sources") and not plan.get("source"):
-        return {"messages": [{"who": "slicer", "text": f"A new character: **{name}**.\nSend me one or more pictures of "
+        return {"messages": [{"who": "inpainting", "text": f"A new character: **{name}**.\nSend me one or more pictures of "
                               "it with the picture button below (or drop or paste them here). Front, back, coloured or grey: all help. "
                               "Write anything I should know with them."}],
                 "step": 0, "announced": {}, "planned": False}
     if not plan["parts"]:
         n = len(plan.get("sources") or [1])
-        return {"messages": [{"who": "slicer", "image": "sources",
+        return {"messages": [{"who": "inpainting", "image": "sources",
                               "text": f"Got your {n} picture{'s' if n > 1 else ''}. I'm looking at "
                                       f"{'them' if n > 1 else 'it'} to plan the parts (about a minute)…",
                               "kind": "working", "part": "_plan"}],
@@ -122,7 +122,7 @@ def planned_messages(name, plan):
     names = ", ".join(p["name"] for p in plan["parts"])
     L = plan.get("locked", {})
     who = f" ({plan['character']})" if plan.get("character") else ""
-    first = {"who": "slicer", "image": "source",
+    first = {"who": "inpainting", "image": "source",
              "text": f"Here is {name}{who}. I'll slice this character into {len(plan['parts'])} parts, and we make them "
                      f"together, one at a time: {names}.\n\nLocked for every picture: {L.get('pose', '')}, "
                      f"{L.get('size', '')}, {L.get('background', '')} background. Each part gets a coloured "
@@ -140,7 +140,7 @@ def load_chat(name, plan):
 
 
 def follow(name, plan, chat):
-    """The Slicer's own messages: a part's pictures or model just appeared, then the next step."""
+    """The Inpainting page's own messages: a part's pictures or model just appeared, then the next step."""
     changed = False
     if not chat["planned"] and plan["parts"]:  # the plan has just been made
         chat["planned"] = True
@@ -163,7 +163,7 @@ def follow(name, plan, chat):
                 save(plan_path(name), raw)
                 numbered = [index]
             apose_done = part.get("no3d") and index == chat["step"]
-            chat["messages"].append({"who": "slicer", "part": part["id"],
+            chat["messages"].append({"who": "inpainting", "part": part["id"],
                 "text": f"The pictures for **{part['name']}** are ready: coloured" + (f" (#{numbered[0] + 1})" if numbered else "")
                         + " and grey" + (", front and back" if "colour_back_clear" in files else "") + ". Are they right?",
                 **({"sources": numbered} if numbered else {}),
@@ -174,7 +174,7 @@ def follow(name, plan, chat):
                 next_step(plan, chat)
         if "model" in files and seen.get("model") != stamp["model"]:
             seen["model"] = stamp["model"]; changed = True
-            chat["messages"].append({"who": "slicer", "part": part["id"],
+            chat["messages"].append({"who": "inpainting", "part": part["id"],
                 "text": f"**{part['name']}** is in 3D now: it's on the right. Turn it with the mouse to check it."})
             if index == chat["step"]:
                 changed |= next_step(plan, chat)
@@ -197,7 +197,7 @@ def next_step(plan, chat):
             lines.append(f"Pictures only (no 3D yet): {', '.join(pictured)}.")
         if missing:
             lines.append(f"Skipped, nothing made yet: {', '.join(missing)}.")
-        chat["messages"].append({"who": "slicer", "text": "\n".join(lines), "buttons": ["restart"], "part": "_plan"})
+        chat["messages"].append({"who": "inpainting", "text": "\n".join(lines), "buttons": ["restart"], "part": "_plan"})
     return True
 
 
@@ -261,7 +261,7 @@ def say(name, text, action=None, part_id=None, files=None):
                 message["repeated"] = again
         chat["messages"].append(message)
         if files and not message["sources"]:  # nothing new
-            chat["messages"].append({"who": "slicer", "text": "I have " + ("this picture" if len(again) == 1 else "these pictures")
+            chat["messages"].append({"who": "inpainting", "text": "I have " + ("this picture" if len(again) == 1 else "these pictures")
                                      + " already (picture " + ", ".join(str(i + 1) for i in again) + "), so I didn't add "
                                      + ("it" if len(again) == 1 else "them") + " again."})
             chat["answered"] = len(chat["messages"]) - 2
@@ -272,11 +272,11 @@ def say(name, text, action=None, part_id=None, files=None):
                 ask_plan(folder, text)
                 chat["answered"] = len(chat["messages"]) - 1
                 n = len(message["sources"])
-                chat["messages"].append({"who": "slicer", "kind": "working", "part": "_plan",
+                chat["messages"].append({"who": "inpainting", "kind": "working", "part": "_plan",
                                          "text": f"Got {'them' if n > 1 else 'it'}. I'm looking at the "
                                                  f"picture{'s' if n > 1 else ''} to plan the parts (about a minute)…"})
         elif files and not text:  # no words with them: no need to ask the model
-            chat["messages"].append({"who": "slicer", "buttons": ["replan"], "part": "_plan",
+            chat["messages"].append({"who": "inpainting", "buttons": ["replan"], "part": "_plan",
                                      "text": "I added the picture(s) to the references. Should I plan the parts again "
                                              "with them? (The parts already made stay where they are.)"})
             chat["answered"] = len(chat["messages"]) - 2
@@ -290,14 +290,14 @@ def say(name, text, action=None, part_id=None, files=None):
             raw["parts"] = []
             save(plan_file, raw)
             chat.update(planned=False, step=0, announced={})
-            chat["messages"].append({"who": "slicer", "kind": "working", "part": "_plan",
+            chat["messages"].append({"who": "inpainting", "kind": "working", "part": "_plan",
                                      "text": "Planning the parts again…"})
         elif action:
             part = next((p for p in plan["parts"] if p["id"] == part_id), None)
             if part is None:
                 raise ValueError(f"no part {part_id!r}")
             if action == "skip":
-                chat["messages"].append({"who": "slicer", "text": f"Skipped **{part['name']}**."})
+                chat["messages"].append({"who": "inpainting", "text": f"Skipped **{part['name']}**."})
                 if plan["parts"].index(part) == chat["step"]:
                     next_step(plan, chat)
             else:
@@ -305,7 +305,7 @@ def say(name, text, action=None, part_id=None, files=None):
                        "grey_prompt": part.get("grey_prompt", ""), "asked": time.strftime("%Y-%m-%d %H:%M:%S")}
                 os.makedirs(os.path.join(ROOT, name, "parts", part["id"]), exist_ok=True)
                 save(os.path.join(ROOT, name, "parts", part["id"], "request.json"), req)
-                chat["messages"].append({"who": "slicer", "part": part["id"], "kind": "working",
+                chat["messages"].append({"who": "inpainting", "part": part["id"], "kind": "working",
                     "text": {"make_pictures": "Making the coloured and the grey picture…",
                              "remake_pictures": "Making the pictures again…",
                              "make_back": "Making the back view…",
@@ -334,7 +334,7 @@ def answer(name, upto, text, new_prompt=None):
         plan = state(name)
         chat = load_chat(name, plan)
         chat["answered"] = max(chat.get("answered", -1), upto)
-        message = {"who": "slicer", "text": text}
+        message = {"who": "inpainting", "text": text}
         theirs = chat["messages"][upto] if upto < len(chat["messages"]) else {}
         if theirs.get("sources") and plan["parts"]:
             message.update(buttons=["replan"], part="_plan")
@@ -351,7 +351,7 @@ def answer(name, upto, text, new_prompt=None):
 
 
 def add_made(name, picture):
-    """A picture the Slicer made (a PIL picture): saved in sources/ as the next numbered picture; returns its index."""
+    """A picture the Inpainting page made (a PIL picture): saved in sources/ as the next numbered picture; returns its index."""
     with LOCK:
         plan_file = plan_path(name)
         raw = json.load(open(plan_file))
@@ -369,7 +369,7 @@ def add_made(name, picture):
 
 def delete(name, what, target=None):
     """Delete from the page: a whole project, a part's pictures and model, or one numbered picture. Nothing is gone
-    at once: it is moved to outputs/slicer/.trash/ (a project) or outputs/slicer/<name>/trash/ (the rest)."""
+    at once: it is moved to outputs/inpainting/.trash/ (a project) or outputs/inpainting/<name>/trash/ (the rest)."""
     import shutil
     with LOCK:
         folder = os.path.dirname(plan_path(name))
@@ -377,7 +377,7 @@ def delete(name, what, target=None):
         if what == "project":
             os.makedirs(os.path.join(ROOT, ".trash"), exist_ok=True)
             shutil.move(folder, os.path.join(ROOT, ".trash", f"{name}_{stamp}"))
-            return f"project {name} moved to outputs/slicer/.trash/{name}_{stamp}"
+            return f"project {name} moved to outputs/inpainting/.trash/{name}_{stamp}"
         trash = os.path.join(folder, "trash", stamp)
         os.makedirs(trash, exist_ok=True)
         plan = json.load(open(plan_path(name)))
@@ -390,7 +390,7 @@ def delete(name, what, target=None):
             if os.path.isdir(here):
                 shutil.move(here, os.path.join(trash, target))
             chat["announced"].pop(target, None)
-            chat["messages"].append({"who": "slicer", "text": f"Deleted the pictures and the model of **{part['name']}**."})
+            chat["messages"].append({"who": "inpainting", "text": f"Deleted the pictures and the model of **{part['name']}**."})
             save(chat_path(name), chat)
             return f"part {target} moved to trash"
         if what == "picture":
@@ -404,7 +404,7 @@ def delete(name, what, target=None):
                     path = base.replace("_made", "_made" + extra) + ext if extra else base + ext
                     if os.path.isfile(path):
                         shutil.move(path, os.path.join(trash, os.path.basename(path)))
-            chat["messages"].append({"who": "slicer", "text": f"Deleted picture #{i + 1}."})
+            chat["messages"].append({"who": "inpainting", "text": f"Deleted picture #{i + 1}."})
             save(chat_path(name), chat)
             return f"picture #{i + 1} moved to trash"
         raise ValueError(f"can't delete {what!r}")
@@ -425,12 +425,12 @@ def place_by_hand(name, part_id, manual):
         save(path, keep)
 
 
-def slicer_says(name, text, part_id=None, images=(), kind=None, sources=None, views=None):
-    """For the one doing the work (a script, or Claude in the terminal): a message from the Slicer in the chat."""
+def inpainting_says(name, text, part_id=None, images=(), kind=None, sources=None, views=None):
+    """For the one doing the work (a script, or Claude in the terminal): a message from the Inpainting page in the chat."""
     with LOCK:
         plan = state(name)
         chat = load_chat(name, plan)
-        chat["messages"].append({"who": "slicer", "text": text, **({"part": part_id} if part_id else {}),
+        chat["messages"].append({"who": "inpainting", "text": text, **({"part": part_id} if part_id else {}),
                                  **({"images": list(images)} if images else {}), **({"kind": kind} if kind else {}),
                                  **({"sources": list(sources)} if sources else {}),
                                  **({"views": list(views)} if views else {})})  # front / side / back: one row
@@ -496,7 +496,7 @@ def new_project(name, files):
 
 def made(name, folder, files):
     sources = add_pictures(name, folder, files, []) if files else []
-    save(os.path.join(folder, "slicer.json"), {"name": name, "sources": sources,
+    save(os.path.join(folder, "inpainting.json"), {"name": name, "sources": sources,
                                                 **({"source": sources[0]} if sources else {}), "parts": []})
     if sources:
         ask_plan(folder)
@@ -630,12 +630,12 @@ class Page(BaseHTTPRequestHandler):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--port", type=int, default=8780)
-    p.add_argument("--say", nargs=2, metavar=("PROJECT", "TEXT"), help="write in the chat as the Slicer, and stop")
+    p.add_argument("--say", nargs=2, metavar=("PROJECT", "TEXT"), help="write in the chat as the Inpainting page, and stop")
     p.add_argument("--part", help="with --say: the part it is about")
     p.add_argument("--read", metavar="PROJECT", help="print the chat (what you wrote, and what is asked for), and stop")
     a = p.parse_args()
     if a.say:
-        return slicer_says(a.say[0], a.say[1].replace("\\n", "\n"), a.part)
+        return inpainting_says(a.say[0], a.say[1].replace("\\n", "\n"), a.part)
     if a.read:
         st = chat_state(a.read)
         for m in st["messages"][-15:]:
@@ -644,7 +644,7 @@ def main():
             print("ASKED:", json.dumps(r, ensure_ascii=False)[:300])
         return
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Page)
-    print(f"The Slicer: http://127.0.0.1:{a.port}   ({len(projects())} projects in {ROOT}; Ctrl+C stops it)", flush=True)
+    print(f"The Inpainting page: http://127.0.0.1:{a.port}   ({len(projects())} projects in {ROOT}; Ctrl+C stops it)", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

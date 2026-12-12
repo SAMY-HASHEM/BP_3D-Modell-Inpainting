@@ -1,16 +1,16 @@
-"""The Slicer's worker: does what the page asks for, one job at a time on one GPU.
+"""The Inpainting page's worker: does what the page asks for, one job at a time on one GPU.
 
-Every second it looks into outputs/slicer/*/:
-- a plan_request.json: Qwen3-VL looks at the pictures and the parts are planned (slicer_plan.py);
+Every second it looks into outputs/inpainting/*/:
+- a plan_request.json: Qwen3-VL looks at the pictures and the parts are planned (inpainting_plan.py);
 - a message you typed that has no answer yet: Qwen3-VL answers it in the chat. It sees your pictures, the plan, the
   step you are on and the chat so far, and it can change the current step's prompt when you ask for that.
 - a picture asked for in the chat, or a step's Make it (parts/<id>/request.json): Qwen-Image-Edit makes it and
-  BiRefNet cuts it out (slicer_pictures.py); Qwen3-VL leaves the GPU meanwhile. The 3D models come next.
+  BiRefNet cuts it out (picture_tools.py); Qwen3-VL leaves the GPU meanwhile. The 3D models come next.
 
 One model on the GPU at a time: Qwen3-VL (about 17 GB) for the chat, or ComfyUI's Qwen-Image-Edit (about 32 GB)
 for a picture; each one is stopped before the other loads. Whatever is loaded is let go after 10 quiet minutes.
 
-    python nodes/5_front_ends/scripts/slicer_worker.py          # keeps running; Ctrl+C stops it
+    python nodes/5_front_ends/scripts/inpainting_worker.py          # keeps running; Ctrl+C stops it
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -24,18 +24,18 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = _paths.PROJECT
-ROOT = os.path.join(PROJECT, "outputs", "slicer")
+ROOT = os.path.join(PROJECT, "outputs", "inpainting")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "generation"))
 import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
-from slicer_page import add_made, answer, chat_state, slicer_says, unanswered  # noqa: E402
-import slicer_plan  # noqa: E402  (sets the model folder, offline)
+from inpainting_page import add_made, answer, chat_state, inpainting_says, unanswered  # noqa: E402
+import inpainting_plan  # noqa: E402  (sets the model folder, offline)
 
 IDLE = 600  # seconds without work before Qwen3-VL leaves the GPU
 _model = None
 _last = 0.0
 
-CHAT = """You are the Slicer, the assistant inside a local app (no cloud) that turns a character picture into a 3D
+CHAT = """You are the Inpainting page, the assistant inside a local app (no cloud) that turns a character picture into a 3D
 model in layers: first the whole character in an A-pose, then its base body (the same body without outfit and
 accessories), then every piece of clothing, every accessory and every prop alone, to be put on the body afterwards. For every part the app makes a coloured picture and the same as grey clay (2048 x
 2048, flat #808080 grey background), then a 3D model from them, shown on the right of the page.
@@ -80,8 +80,8 @@ def model():
     picture: it keeps its weights) is stopped first, or both together overflow the GPU (45 of 44 GB, Nov 24)."""
     global _model
     if _model is None:
-        if "slicer_pictures" in sys.modules:
-            sys.modules["slicer_pictures"].stop()
+        if "picture_tools" in sys.modules:
+            sys.modules["picture_tools"].stop()
         from organise_pictures import load
         _model = load("Qwen/Qwen3-VL-8B-Instruct", False)
     return _model
@@ -90,8 +90,8 @@ def model():
 def let_go(quiet=True):
     """Qwen3-VL off the GPU; when quiet (no work for a while) also ComfyUI and BiRefNet."""
     global _model
-    if quiet and "slicer_pictures" in sys.modules:
-        sys.modules["slicer_pictures"].stop()
+    if quiet and "picture_tools" in sys.modules:
+        sys.modules["picture_tools"].stop()
     if _model is not None:
         import torch
         _model = None
@@ -105,9 +105,9 @@ def plan(name):
     note = json.load(open(os.path.join(folder, "plan_request.json"))).get("note", "")
     print(time.strftime("%H:%M:%S"), "planning", name, flush=True)
     try:
-        slicer_plan.make_plan(folder, note=note, model=model())
+        inpainting_plan.make_plan(folder, note=note, model=model())
     except BaseException as e:  # make_plan's SystemExit included
-        slicer_says(name, f"I couldn't plan the parts: {str(e)[:300]}\nTell me in the chat what the picture shows, "
+        inpainting_says(name, f"I couldn't plan the parts: {str(e)[:300]}\nTell me in the chat what the picture shows, "
                           "or send another one.")
     finally:
         if os.path.isfile(os.path.join(folder, "plan_request.json")):
@@ -119,7 +119,7 @@ def reply(name, upto):
     from describe_colours import on_grey
     from PIL import Image
     st = chat_state(name)
-    raw = json.load(open(os.path.join(ROOT, name, "slicer.json")))
+    raw = json.load(open(os.path.join(ROOT, name, "inpainting.json")))
     sources = raw.get("sources") or ([raw["source"]] if raw.get("source") else [])
     parts = raw.get("parts", [])
     step = parts[st["step"]] if st["step"] < len(parts) else None
@@ -135,8 +135,8 @@ def reply(name, upto):
     history = []
     for m in st["messages"][-14:]:
         pics = f" [sent pictures {', '.join(str(i + 1) for i in m['sources'])}]" if m.get("sources") else ""
-        history.append(f"{'User' if m['who'] == 'you' else 'Slicer'}: {m.get('text', '')[:700]}{pics}")
-    question = CHAT.format(base=slicer_plan.BASE, alone=slicer_plan.ALONE,
+        history.append(f"{'User' if m['who'] == 'you' else 'Inpainting'}: {m.get('text', '')[:700]}{pics}")
+    question = CHAT.format(base=inpainting_plan.BASE, alone=inpainting_plan.ALONE,
         apose=f"#{apose + 1}" if apose is not None else "not made yet (then use the newest picture)",
         pictures=", ".join(labels) or "none yet", character=raw.get("character") or name,
         parts=", ".join(f"{i + 1}. {p['name']}" for i, p in enumerate(parts)) or "not planned yet",
@@ -149,7 +149,7 @@ def reply(name, upto):
     said = str(data.get("reply") or "").strip() or text.strip()[:1500]
     new_prompt = str(data.get("new_prompt") or "").strip()
     if new_prompt and "Locked:" not in new_prompt and step:  # the locks always stay
-        new_prompt += " " + slicer_plan.LOCK
+        new_prompt += " " + inpainting_plan.LOCK
     wish = data.get("picture") if isinstance(data.get("picture"), dict) else {}
     instruction = str(wish.get("instruction") or "").strip()
     answer(name, upto, said, new_prompt or None)
@@ -164,7 +164,7 @@ def reply(name, upto):
         if apose is not None and (wish.get("only") or "mannequin with exactly" in instruction or "Remove all the clothes" in instruction):
             start = apose  # a base body or a piece alone: from the A-pose, so all layers fit together (ryan, Nov 24)
         if start < 0:
-            slicer_says(name, "Send me a picture first (📎), then I can change it.")
+            inpainting_says(name, "Send me a picture first (📎), then I can change it.")
         else:
             return start, instruction, str(wish.get("only") or "").strip()  # made by the caller, once Qwen3-VL is let go
     return None
@@ -203,16 +203,16 @@ def doll_ok(picture):
 def base_body(source, instruction, seed=1, only=None, keep_frame=True):
     """A doll base body that passed the check: up to two tries, then plain underwear. Returns (raw, clear, grey,
     note): note says what happened when it wasn't the first try."""
-    import slicer_pictures
+    import picture_tools
     for k in range(2):
         let_go(quiet=False)
-        raw_picture = slicer_pictures.edit(source, instruction, seed + k)
-        clear, grey = slicer_pictures.cut_out(raw_picture, only=only, keep_frame=keep_frame)
+        raw_picture = picture_tools.edit(source, instruction, seed + k)
+        clear, grey = picture_tools.cut_out(raw_picture, only=only, keep_frame=keep_frame)
         if doll_ok(clear):
             return raw_picture, clear, grey, ("" if k == 0 else "(the first try showed body details, so I made it again)")
     let_go(quiet=False)
-    raw_picture = slicer_pictures.edit(source, slicer_plan.BASE_UNDERWEAR, seed)
-    clear, grey = slicer_pictures.cut_out(raw_picture, only=only, keep_frame=keep_frame)
+    raw_picture = picture_tools.edit(source, inpainting_plan.BASE_UNDERWEAR, seed)
+    clear, grey = picture_tools.cut_out(raw_picture, only=only, keep_frame=keep_frame)
     return raw_picture, clear, grey, ("(the smooth doll body came out with body details twice, so this one is in plain "
                                       "grey underwear instead)")
 
@@ -227,10 +227,10 @@ def running(name, on):
 
 def make_picture(name, start, instruction, only=""):
     """A picture edited from the user's picture number start+1, added as the next numbered picture."""
-    import slicer_pictures
+    import picture_tools
     from PIL import Image
-    raw = json.load(open(os.path.join(ROOT, name, "slicer.json")))
-    slicer_says(name, f"Making it from picture {start + 1} (about a minute)…", part_id="_edit", kind="working")
+    raw = json.load(open(os.path.join(ROOT, name, "inpainting.json")))
+    inpainting_says(name, f"Making it from picture {start + 1} (about a minute)…", part_id="_edit", kind="working")
     running(name, True)
     t = time.time()
     try:
@@ -241,15 +241,15 @@ def make_picture(name, start, instruction, only=""):
         if "mannequin with exactly" in instruction or "doll body" in instruction:
             raw_picture, clear, grey, note = base_body(source, instruction, keep_frame=square)
         else:
-            raw_picture = slicer_pictures.edit(source, instruction)
-            clear, grey = slicer_pictures.cut_out(raw_picture, only=only or None, keep_frame=square)
+            raw_picture = picture_tools.edit(source, instruction)
+            clear, grey = picture_tools.cut_out(raw_picture, only=only or None, keep_frame=square)
         index = add_made(name, clear)
         grey.save(os.path.join(ROOT, name, "sources", f"{index + 1:02d}_made_grey.png"))
         raw_picture.save(os.path.join(ROOT, name, "sources", f"{index + 1:02d}_made_raw.png"))  # the edit model's own
         with open(os.path.join(ROOT, name, "edits.jsonl"), "a") as log:  # what was asked, for checking later
             log.write(json.dumps({"picture": index + 1, "from": start + 1, "instruction": instruction, "only": only,
                                   "seconds": round(time.time() - t)}, ensure_ascii=False) + "\n")
-        slicer_says(name, f"Here it is: **#{index + 1}** ({slicer_pictures.SIZE} x {slicer_pictures.SIZE}, background "
+        inpainting_says(name, f"Here it is: **#{index + 1}** ({picture_tools.SIZE} x {picture_tools.SIZE}, background "
                           f"cut out, {round(time.time() - t)} s){(' ' + note) if note else ''}. Tell me what to change, "
                           "or ask for the next one.", sources=[index])
         print(time.strftime("%H:%M:%S"), "picture made", name, index + 1, round(time.time() - t), "s", flush=True)
@@ -295,7 +295,7 @@ def make_3d(name, part_id):
     if os.path.isfile(os.path.join(out, "colour_back_clear.png")) and os.path.isfile(os.path.join(out, "grey_back_clear.png")):
         colours.append(os.path.join(out, "colour_back_clear.png")); greys.append(os.path.join(out, "grey_back_clear.png"))
     if not (os.path.isfile(colour) and os.path.isfile(grey)):
-        slicer_says(name, "This part has no pictures yet: press Make it first.", part_id=part_id)
+        inpainting_says(name, "This part has no pictures yet: press Make it first.", part_id=part_id)
         return
     let_go()  # everything off the GPU: TRELLIS.2 needs it alone
     print(time.strftime("%H:%M:%S"), "3D", name, part_id, flush=True)
@@ -312,7 +312,7 @@ def make_3d(name, part_id):
     done = [line for line in run.stdout.splitlines() if line.startswith("done in")]
     if run.returncode != 0 or not done:
         last = (run.stderr.strip().splitlines() or run.stdout.strip().splitlines() or ["?"])[-1]
-        slicer_says(name, f"The 3D model didn't work: {last[:250]}\nThe log is parts/{part_id}/3d_log.txt.", part_id=part_id)
+        inpainting_says(name, f"The 3D model didn't work: {last[:250]}\nThe log is parts/{part_id}/3d_log.txt.", part_id=part_id)
         return
     result = done[-1].split(": ", 1)[1].strip()
     shutil.copy(result, os.path.join(out, "model.glb.tmp"))
@@ -394,12 +394,12 @@ def boxes_for(picture, words):
 
 
 def piece_boxes(name):
-    """Every piece's boxes on the A-pose picture, found once for all (parts[*]["boxes"] in slicer.json). Qwen3-VL
+    """Every piece's boxes on the A-pose picture, found once for all (parts[*]["boxes"] in inpainting.json). Qwen3-VL
     sometimes adds another piece's boxes to a piece (demon's boot boxes came with the corset, the cape and the head):
     a box found for several pieces stays with the one whose boxes it makes up the largest share of."""
     from PIL import Image
     folder = os.path.join(ROOT, name)
-    raw = json.load(open(os.path.join(folder, "slicer.json")))
+    raw = json.load(open(os.path.join(folder, "inpainting.json")))
     apose = Image.open(os.path.join(folder, "parts", "00_apose", "colour_clear.png"))
     on_grey = Image.new("RGB", apose.size, (128, 128, 128))
     on_grey.paste(apose, (0, 0), apose)
@@ -417,8 +417,8 @@ def piece_boxes(name):
     for p in raw["parts"]:
         if p["id"] in found:
             p["boxes"] = found[p["id"]]
-    json.dump(raw, open(os.path.join(folder, "slicer.json.tmp"), "w"), indent=1, ensure_ascii=False)
-    os.replace(os.path.join(folder, "slicer.json.tmp"), os.path.join(folder, "slicer.json"))
+    json.dump(raw, open(os.path.join(folder, "inpainting.json.tmp"), "w"), indent=1, ensure_ascii=False)
+    os.replace(os.path.join(folder, "inpainting.json.tmp"), os.path.join(folder, "inpainting.json"))
     print(time.strftime("%H:%M:%S"), "boxes", name, {k: len(v) for k, v in found.items()}, flush=True)
     return found
 
@@ -430,7 +430,7 @@ def kind_of(part):
 def reference_picture(raw):
     """A second uploaded picture of the character (the user's reference), on grey, or None."""
     from PIL import Image
-    import slicer_pictures as sp
+    import picture_tools as sp
     sources = raw.get("sources") or []
     made = set(raw.get("made") or [])
     uploads = [s for i, s in enumerate(sources) if i not in made and os.path.isfile(os.path.join(PROJECT, s))]
@@ -441,7 +441,7 @@ def reference_picture(raw):
 
 def make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_path, reference=None):
     """The layer's back view, coloured and grey, in the same frame as its filled front pictures."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     from PIL import Image, ImageOps
     let_go(quiet=False)
     if kind == "base":  # the mannequin turned round, then the same skin as the front
@@ -472,9 +472,9 @@ def make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_pa
 
 def make_eyes(name, part, out):
     """The eyes: found on the A-pose, the iris colour measured, two eyeballs made with a painted iris
-    (slicer_eyes.py): their pictures (the iris texture; the eyeball in grey) and the model at once, with its place."""
+    (inpainting_eyes.py): their pictures (the iris texture; the eyeball in grey) and the model at once, with its place."""
     import numpy as np
-    import slicer_eyes
+    import inpainting_eyes
     from PIL import Image
     folder = os.path.join(ROOT, name)
     apose = Image.open(os.path.join(folder, "parts", "00_apose", "colour_clear.png"))
@@ -484,10 +484,10 @@ def make_eyes(name, part, out):
     let_go(quiet=False)
     boxes = sorted({tuple(b) for b in boxes}, key=lambda b: b[0])[:2]
     if len(boxes) < 2:
-        slicer_says(name, "I couldn't find both eyes on the A-pose picture: try Make it again.", part_id=part["id"])
+        inpainting_says(name, "I couldn't find both eyes on the A-pose picture: try Make it again.", part_id=part["id"])
         return
-    colour = np.mean([slicer_eyes.iris_colour(on_grey, b) for b in boxes], 0)
-    texture = slicer_eyes.iris_texture(colour)
+    colour = np.mean([inpainting_eyes.iris_colour(on_grey, b) for b in boxes], 0)
+    texture = inpainting_eyes.iris_texture(colour)
     alpha = np.asarray(apose.getchannel("A")) > 128
     ys, xs = np.nonzero(alpha)
     fh, fcx, fcy = ys.max() - ys.min(), (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
@@ -497,13 +497,13 @@ def make_eyes(name, part, out):
     # the model in figure heights (y up), centred between the eyes; place.json: where that sits on the A-pose
     mid = np.mean(centres, 0)
     model_centres = [((cx - mid[0]) / fh, -(cy - mid[1]) / fh) for cx, cy in centres]
-    slicer_eyes.eyeballs(texture, model_centres, radius / fh, os.path.join(out, "model.glb.tmp"))
+    inpainting_eyes.eyeballs(texture, model_centres, radius / fh, os.path.join(out, "model.glb.tmp"))
     os.replace(os.path.join(out, "model.glb.tmp"), os.path.join(out, "model.glb"))
     json.dump({"cx": float((mid[0] - fcx) / fh), "cy": float((mid[1] - fcy) / fh), "h": float(2 * radius / fh),
                "w": float((centres[1][0] - centres[0][0] + 2 * radius) / fh), "iris": [float(v) for v in colour]},
               open(os.path.join(out, "place.json"), "w"))
     texture_rgba = texture.convert("RGBA")
-    grey = Image.fromarray(np.full((slicer_eyes.SIZE, slicer_eyes.SIZE, 3), 200, np.uint8))
+    grey = Image.fromarray(np.full((inpainting_eyes.SIZE, inpainting_eyes.SIZE, 3), 200, np.uint8))
     texture_rgba.save(os.path.join(out, "colour_clear.png"))
     grey.save(os.path.join(out, "grey.png"))
     texture.save(os.path.join(out, "colour.png"))
@@ -514,22 +514,22 @@ def make_step(name, part_id):
     """The Make it / Make it again button, by the part's kind:
     apose  the whole character in an A-pose from the uploaded picture (the reference; no 3D)
     base   the A-pose's own body as a grey mannequin (checked), then in the skin's colour from the A-pose
-    piece  cut out of the A-pose by its boxes and completed where it was hidden (slicer_pictures.piece)
+    piece  cut out of the A-pose by its boxes and completed where it was hidden (picture_tools.piece)
     head   the A-pose made bald, the head and neck cut out of it
     then the same as grey clay, lined up on the A-pose's frame like the colour."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     from PIL import Image, ImageOps
     folder = os.path.join(ROOT, name)
     request_file = os.path.join(folder, "parts", part_id, "request.json")
     request = json.load(open(request_file))
-    raw = json.load(open(os.path.join(folder, "slicer.json")))
+    raw = json.load(open(os.path.join(folder, "inpainting.json")))
     part = next(p for p in raw["parts"] if p["id"] == part_id)
     kind = kind_of(part)
     out = os.path.join(folder, "parts", part_id)
     try:
         if request["do"] == "make_back":
             if not os.path.isfile(os.path.join(out, "colour_clear.png")):
-                slicer_says(name, "This part has no pictures yet: press Make it first.", part_id=part_id)
+                inpainting_says(name, "This part has no pictures yet: press Make it first.", part_id=part_id)
                 return
             print(time.strftime("%H:%M:%S"), "back view", name, part_id, flush=True)
             make_back(part, kind, out, Image.open(os.path.join(out, "colour_clear.png")),
@@ -540,14 +540,14 @@ def make_step(name, part_id):
             return
         if request["do"] == "make_3d":
             if part.get("no3d"):
-                slicer_says(name, "The A-pose is the reference the layers are cut from: it isn't made in 3D.", part_id=part_id)
+                inpainting_says(name, "The A-pose is the reference the layers are cut from: it isn't made in 3D.", part_id=part_id)
                 return
             return make_3d(name, part_id)
         print(time.strftime("%H:%M:%S"), "making", name, part_id, kind, flush=True)
         seed = 1 + sum(1 for f in os.listdir(out) if f.startswith("colour_raw"))
         apose_path = os.path.join(folder, "parts", "00_apose", "colour_clear.png")
         if kind != "apose" and not os.path.isfile(apose_path):
-            slicer_says(name, "Make the A-pose first: every layer is cut from it.", part_id=part_id)
+            inpainting_says(name, "Make the A-pose first: every layer is cut from it.", part_id=part_id)
             return
         grey_clear = None
         if kind == "apose" or kind == "legacy":
@@ -572,7 +572,7 @@ def make_step(name, part_id):
             raw_colour, mannequin, _, note = base_body(apose, request["prompt"], seed)
             raw_colour.save(os.path.join(out, "colour_raw.png"))
             if note:
-                slicer_says(name, f"Base body: {note}", part_id=part_id)
+                inpainting_says(name, f"Base body: {note}", part_id=part_id)
             let_go(quiet=False)
             tone = sp.skin_tone(apose)
             colour_clear, colour = sp.tint(mannequin, tone) if tone is not None else (mannequin, None)
@@ -590,7 +590,7 @@ def make_step(name, part_id):
                         real_raw.save(os.path.join(out, "skin_raw.png"))
                         break
                 else:
-                    slicer_says(name, "Base body: the realistic skin came out with body details twice, so it keeps "
+                    inpainting_says(name, "Base body: the realistic skin came out with body details twice, so it keeps "
                                       "the plain skin colour.", part_id=part_id)
             g = ImageOps.grayscale(mannequin.convert("RGB")).convert("RGBA")
             g.putalpha(mannequin.getchannel("A"))
@@ -616,11 +616,11 @@ def make_step(name, part_id):
                 made = sp.piece(source, boxes, part["what"], seed) if boxes else None
                 own = made is not None
             if made is None:
-                slicer_says(name, f"I couldn't find **{part['name']}** on the A-pose or on your picture. Tell me where "
+                inpainting_says(name, f"I couldn't find **{part['name']}** on the A-pose or on your picture. Tell me where "
                                   "it is (for example: in the right hand), or skip it.", part_id=part_id)
                 return
             if own:
-                slicer_says(name, f"**{part['name']}** isn't on the A-pose picture, so I cut it from your picture: it "
+                inpainting_says(name, f"**{part['name']}** isn't on the A-pose picture, so I cut it from your picture: it "
                                   "won't sit in place by itself. In the 3D view use Move to put it where it belongs.",
                             part_id=part_id)
                 json.dump({"own_frame": True}, open(os.path.join(out, "own_frame.json"), "w"))
@@ -639,7 +639,7 @@ def make_step(name, part_id):
             let_go(quiet=False)
             head = sp.cut(bald, boxes[:1]) if boxes else None
             if head is None:
-                slicer_says(name, "I couldn't find the head on the bald picture: try Make it again.", part_id=part_id)
+                inpainting_says(name, "I couldn't find the head on the bald picture: try Make it again.", part_id=part_id)
                 return
             head.save(os.path.join(out, "cut.png"))
             # SAM stops at the chin, leaving bits of the neck: completed like a piece, in place
@@ -685,12 +685,12 @@ def make_step(name, part_id):
 
 def main():
     global _last
-    print("The Slicer's worker: watching", ROOT, flush=True)
+    print("The Inpainting page's worker: watching", ROOT, flush=True)
     while True:
         busy = False
         for name in sorted(os.listdir(ROOT)) if os.path.isdir(ROOT) else []:
             folder = os.path.join(ROOT, name)
-            if not os.path.isfile(os.path.join(folder, "slicer.json")):
+            if not os.path.isfile(os.path.join(folder, "inpainting.json")):
                 continue
             try:
                 if os.path.isfile(os.path.join(folder, "plan_request.json")):
@@ -708,7 +708,7 @@ def main():
                 print(time.strftime("%H:%M:%S"), "ERROR", name, repr(e), flush=True)
                 traceback.print_exc()
                 try:
-                    slicer_says(name, f"That didn't work on my side: {type(e).__name__}: {str(e)[:200]}")
+                    inpainting_says(name, f"That didn't work on my side: {type(e).__name__}: {str(e)[:200]}")
                 except Exception:
                     pass
                 try:
@@ -719,7 +719,7 @@ def main():
                     pass
         if busy:
             _last = time.time()
-        elif (_model is not None or "slicer_pictures" in sys.modules) and _last and time.time() - _last > IDLE:
+        elif (_model is not None or "picture_tools" in sys.modules) and _last and time.time() - _last > IDLE:
             let_go()
             _last = 0.0
         time.sleep(1)

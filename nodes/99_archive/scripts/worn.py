@@ -10,8 +10,8 @@ clear, and the body part lets the piece be snapped exactly onto the base body in
    against the base body), then every face that lies on the base body's skin and has the skin's colour is removed:
    what is left is the piece, fitting the base body.
 
-    python nodes/99_archive/scripts/slicer_worn.py compose <project> <part>
-    python nodes/99_archive/scripts/slicer_worn.py extract <project> <part>
+    python nodes/99_archive/scripts/worn.py compose <project> <part>
+    python nodes/99_archive/scripts/worn.py extract <project> <part>
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -25,7 +25,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.dirname(os.path.dirname(HERE))
-ROOT = os.path.join(PROJECT, "outputs", "slicer")
+ROOT = os.path.join(PROJECT, "outputs", "inpainting")
 SIZE = 2048
 BASE = "01_base_body"
 
@@ -88,7 +88,7 @@ def dress(project, part_id, description, seed=1, margin=0.03):
     """The worn pictures painted instead of composed: the base body's part (in the piece's filled frame) dressed by
     the edit model in the piece, the piece's picture as the reference: the garment fits this body exactly (composed,
     the separately painted legs and leggings were a few pixels apart: skin showed beside them)."""
-    import slicer_pictures as sp
+    import picture_tools as sp
     from scipy import ndimage
     folder = os.path.join(ROOT, project, "parts")
     pdir, bdir = os.path.join(folder, part_id), os.path.join(folder, BASE)

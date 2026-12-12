@@ -9,19 +9,19 @@
 The local picture AI (Qwen-Image-Edit 2511 in ComfyUI, model/comfyui) follows the command on the picture; a reference
 picture, when given, is what it copies a design from. The picture is cut to its figure's shape before (the AI paints
 about one megapixel in the shape it gets) and brought to 2048 x 2048 after (Real-ESRGAN, model/RealESRGAN_x4plus.pth).
-The work is in slicer_pictures.edit (next to this file); ComfyUI is started and stopped by picture_from_prompt.py.
+The work is in picture_tools.edit (next to this file); ComfyUI is started and stopped by picture_from_prompt.py.
 """
 import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import slicer_pictures  # noqa: E402
+import picture_tools  # noqa: E402
 
 
 def generate(picture, command, reference=None, seed=1):
     """The picture made from `picture` by `command` (PIL pictures in and out, 2048 x 2048)."""
-    return slicer_pictures.edit(picture, command, seed=seed, reference=reference)
+    return picture_tools.edit(picture, command, seed=seed, reference=reference)
 
 
 def main():
@@ -35,7 +35,7 @@ def main():
     a = p.parse_args()
     ref = Image.open(a.reference).convert("RGB") if a.reference else None
     generate(Image.open(a.picture).convert("RGB"), a.command, ref, a.seed).save(a.out)
-    slicer_pictures.stop()  # the GPU is free again
+    picture_tools.stop()  # the GPU is free again
     print("wrote", a.out)
 
 

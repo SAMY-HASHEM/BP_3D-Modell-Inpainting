@@ -3,7 +3,7 @@ clothes belong together (the torso with the corset down to where the leggings st
 down to the boots, the boots, ...). Every region comes from the one picture, so they meet at their borders and fit
 together by themselves.
 
-    python nodes/99_archive/scripts/slicer_regions.py <project> <out folder> "name=words" ...
+    python nodes/99_archive/scripts/regions.py <project> <out folder> "name=words" ...
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -18,8 +18,8 @@ from PIL import Image, ImageOps
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
-import slicer_pictures as sp  # noqa: E402
-import slicer_worker as w  # noqa: E402
+import picture_tools as sp  # noqa: E402
+import inpainting_worker as w  # noqa: E402
 
 REGION = ("This picture shows {region} cut out of a character: the parts of it that were hidden behind other things "
           "are missing. Complete only those hidden parts in the same style, colours and materials, and keep every "

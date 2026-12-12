@@ -1,4 +1,4 @@
-"""Running the jobs of scripts/pipeline/nodes_core.py from ComfyUI.
+"""Running the jobs of nodes/5_front_ends/scripts/nodes_core.py from ComfyUI.
 
 The nodes run inside ComfyUI's Python, but TRELLIS.2, the vision AI and our scripts need the project's
 conda environment. So every step runs as its own process: `source activate.sh && <command>`. ComfyUI's
@@ -13,8 +13,10 @@ import numpy as np
 import torch
 from PIL import Image
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-_spec = importlib.util.spec_from_file_location("bp_nodes_core", os.path.join(PROJECT, "scripts", "pipeline", "nodes_core.py"))
+PROJECT = os.path.dirname(os.path.realpath(__file__))  # up to the project (the folder with activate.sh)
+while PROJECT != os.path.dirname(PROJECT) and not os.path.exists(os.path.join(PROJECT, "activate.sh")):
+    PROJECT = os.path.dirname(PROJECT)
+_spec = importlib.util.spec_from_file_location("bp_nodes_core", os.path.join(PROJECT, "nodes", "5_front_ends", "scripts", "nodes_core.py"))
 core = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(core)  # standard library only: safe inside ComfyUI
 

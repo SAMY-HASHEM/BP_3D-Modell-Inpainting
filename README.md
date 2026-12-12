@@ -24,7 +24,7 @@ Samy Hashem
 | `configs/hardware/` | the two machines' profiles: the home PC (24 GB) and the uni server (48 GB) |
 | `scripts/tools/` | renders and comparisons |
 | `blender/` | the Blender add-on (`inpaint_addon.py`) and the node editor (`pipeline_nodes.py`) |
-| `user_interface_model/`, `flows/`, `comfyui/` | the web app's pages (a chat, the data, the city), the node flows as files, the same nodes in ComfyUI |
+| `nodes/5_front_ends/web/`, `flows/`, `comfyui/` | the web app's pages (a chat, the data, the city), the node flows as files, the same nodes in ComfyUI |
 | `docs/` | `STRUCTURE.md` (how it works), `PIPELINE.md` (the pipeline in stages, what won), `REQUIREMENTS.md` (progress), `HOW-TO.md` (running it, settings), `FLOWS.md` (the flows in detail) |
 
 Setup: `./install.sh` (TRELLIS.2) and `./install_mask.sh` (mask AI); then `source activate.sh`.

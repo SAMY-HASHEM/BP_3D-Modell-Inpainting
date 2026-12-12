@@ -1,8 +1,8 @@
 """BP Inpainting: the node pipeline as ComfyUI nodes.
 
 Pictures / video  ->  Sort (data sheet)  ->  Base model  ->  Refine part (x N)  ->  Combine  ->  Hair  ->  Compare
-What each node does is in scripts/pipeline/nodes_core.py, shared with the Blender node editor
-(blender/pipeline_nodes.py), so both do exactly the same. Here only the ComfyUI side: inputs, settings,
+What each node does is in nodes/5_front_ends/scripts/nodes_core.py, shared with the Blender node editor
+(nodes/5_front_ends/blender/pipeline_nodes.py), so both do exactly the same. Here only the ComfyUI side: inputs, settings,
 pictures to show, and the model for ComfyUI's "Preview 3D" node. ComfyUI only re-runs a node when its inputs
 or settings change; on top of that each result stays in outputs/pipeline/<name>/<node>/<settings hash>/.
 Install: link this folder into ComfyUI/custom_nodes (see comfyui/README.md).

@@ -5,7 +5,7 @@ something new may grow (e.g. a statue on the ground). The boxes are drawn see-th
 selected one has an arrow on each side (drag it to move that side) and a dot on each corner (drag it
 to pull that corner anywhere, so a box can take any shape). "Find part in box" selects only one part
 inside the box (e.g. the helmet, by its name and/or a click on it) with a mask AI on this computer
-(scripts/inpainting/find_part.py, installed by install_mask.sh); Box = "Selected faces + empty space" then regenerates
+(nodes/2_masking/2.6_manual_correction/scripts/find_part.py, installed by install_mask.sh); Box = "Selected faces + empty space" then regenerates
 that part and the empty space in the box and keeps every other surface exactly. Every face has one of three colours or none:
 red goes completely, yellow may be changed by the AI, green is never touched; Q starts the brush that paints them (E yellow,
 R green, W erase, Shift + click the whole piece under the mouse, Ctrl + Z undo). Optionally a prompt (and a reference picture)
@@ -14,7 +14,7 @@ current view, and TRELLIS.2 builds that picture's change in 3D.
 
 Where the AI runs ("Where does the AI run?" at the top of the panel):
   Uni server   cloud_worker.py on the uni GPU server, reached through the Sciebo cloud: the same from home and at uni
-  This PC      scripts/server/inpaint_server.py on this computer's GPU; the add-on starts and stops it
+  This PC      nodes/5_front_ends/scripts/inpaint_server.py on this computer's GPU; the add-on starts and stops it
 
 Install: Edit > Preferences > Add-ons > (arrow at the top right) > Install from Disk... > this file.
 Use:     3D view sidebar (N key) > Inpaint tab.
@@ -574,7 +574,7 @@ class INPAINT_GGT_box_sides(bpy.types.GizmoGroup):
 
 
 # ---------------------------------------------------------------- finding a part in the box (the mask AI)
-# Blender takes pictures of the space box from the directions that show it best, scripts/inpainting/find_part.py (in its
+# Blender takes pictures of the space box from the directions that show it best, nodes/2_masking/2.6_manual_correction/scripts/find_part.py (in its
 # own environment, made by install_mask.sh) finds the part in each, and every face in the box is voted on
 # by the pictures that see it.
 
@@ -590,7 +590,7 @@ def mask_ai():
     """The mask AI's Python and script, in the project folder from the add-on preferences."""
     project = os.path.expanduser(bpy.context.preferences.addons[__name__].preferences.project)
     return (os.path.join(project, "conda", "envs", "mask-ai", "bin", "python"),
-            os.path.join(project, "scripts", "inpainting", "find_part.py"))
+            project_script(project, "find_part.py"))
 
 
 def face_centers(model):
@@ -1262,11 +1262,20 @@ PICTURE_ENDS = (".png", ".jpg", ".jpeg", ".webp")
 VIDEO_ENDS = (".mp4", ".mov", ".webm", ".avi", ".mkv", ".m4v")
 
 
+def project_script(project, name):
+    """A script of the project by its name: it lives in one of the nodes (nodes/<process>/<node>/scripts)."""
+    for root, dirs, files in os.walk(os.path.join(project, "nodes")):
+        dirs[:] = [d for d in dirs if d not in ("model", "__pycache__", ".ipynb_checkpoints", "99_archive")]
+        if name in files:
+            return os.path.join(root, name)
+    return os.path.join(project, "nodes", name)  # not there: the caller sees it is missing
+
+
 def project_command(script, *arguments):
-    """The command that runs a script of scripts/inpainting with the project's own Python (outside Blender, also from a
+    """The command that runs a script of the project (any node) with the project's own Python (outside Blender, also from a
     Flatpak Blender); None without the project on this PC."""
     project = project_folder()
-    path = os.path.join(project, "scripts", "inpainting", script)
+    path = project_script(project, script)
     if not os.path.isfile(path) or not os.path.isfile(os.path.join(project, "activate.sh")):
         return None
     command = ["bash", "-c", 'source activate.sh >/dev/null && exec python -u "$@"', "project", path, *map(str, arguments)]
@@ -1276,7 +1285,7 @@ def project_command(script, *arguments):
 
 
 def part_pictures(reference, sides, folder):
-    """The new part's pictures cut out on transparent by the project's background AI (scripts/inpainting/picture_check.py parts,
+    """The new part's pictures cut out on transparent by the project's background AI (nodes/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py parts,
     outside Blender): a video gives its four sides, a picture with a background loses it. Returns (the pictures, "")
     or (None, why not): without the project on this PC the pictures are taken as they are."""
     project = project_folder()
@@ -1395,7 +1404,7 @@ class INPAINT_OT_make_picture(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------- the picture judged and made better, before regenerating
-# scripts/inpainting/picture_check.py (outside Blender): "judge" measures every side's pictures and asks the local vision
+# nodes/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py (outside Blender): "judge" measures every side's pictures and asks the local vision
 # AI, "improve" lets the local picture AI rework the AFTER pictures as the user's words say, "restore" brings the first
 # pictures back. One of them at a time, in the background; the panel shows its last line.
 
@@ -1807,14 +1816,14 @@ class INPAINT_OT_save_job(bpy.types.Operator):
     bl_idname = "inpaint.save_job"
     bl_label = "Save job for server"
     bl_description = ("Pack the model, the marked area, the Picture and the settings into one .zip, "
-                      "to run on the uni GPU server with scripts/server/run_job.py")
+                      "to run on the uni GPU server with nodes/0_common/scripts/run_job.py")
 
     def execute(self, context):
         out = pack_job(self, context)
         if out is None:
             return {"CANCELLED"}
         status["message"] = f"job saved: {os.path.basename(out)}"
-        self.report({"INFO"}, f"Saved {out}: upload it to the server and run scripts/server/run_job.py")
+        self.report({"INFO"}, f"Saved {out}: upload it to the server and run nodes/0_common/scripts/run_job.py")
         return {"FINISHED"}
 
 
@@ -2132,7 +2141,7 @@ class INPAINT_OT_keep_original(bpy.types.Operator):
 
 
 # ---------------------------------------------------------------- the uni server through the Sciebo cloud
-# scripts/server/cloud.py setup saves the cloud login; scripts/server/cloud_worker.py on the server runs the jobs.
+# nodes/0_common/scripts/cloud.py setup saves the cloud login; nodes/0_common/scripts/cloud_worker.py on the server runs the jobs.
 
 CLOUD_CONFIG = os.path.expanduser("~/.config/inpainting3d/cloud.json")
 CLOUD_FOLDER = "inpainting-jobs"
@@ -2343,7 +2352,7 @@ SERVER_STEPS = {
         "commands": ["cd ~/projects/bp_samy_hashem && git pull",
                      "pkill -u $USER -f cloud_worker.py",
                      "source activate.sh",
-                     "nohup python -u scripts/server/cloud_worker.py > outputs/cloud_worker.log 2>&1 &",
+                     "nohup python -u nodes/0_common/scripts/cloud_worker.py > outputs/cloud_worker.log 2>&1 &",
                      "sleep 5; tail -n 5 outputs/cloud_worker.log"],
         "explain": ["",
                     "stop an old worker, if one runs",
@@ -2423,7 +2432,7 @@ class INPAINT_OT_start_local(bpy.types.Operator):
         log = os.path.join(project, "outputs", "local_server.log")
         os.makedirs(os.path.dirname(log), exist_ok=True)
         local_server["log"] = log
-        command = ["bash", "-c", f"source activate.sh && INPAINT_PORT={LOCAL_PORT} exec python -u scripts/server/inpaint_server.py"]
+        command = ["bash", "-c", f"source activate.sh && INPAINT_PORT={LOCAL_PORT} exec python -u nodes/5_front_ends/scripts/inpaint_server.py"]
         if os.path.exists("/.flatpak-info"):  # Blender as a Flatpak: its sandbox can't see the NVIDIA GPU
             command = ["flatpak-spawn", "--host", f"--directory={project}"] + command
         with open(log, "w") as f:

@@ -1,6 +1,6 @@
 """Node 2.7 mask file: a VoxHammer mask for Blender (remade red, kept grey, the voxels).
 
-(Split out of the Slicer's slicer_steps.py, Nov 25.)
+(Split out of the Inpainting page's picture_steps.py, Nov 25.)
 """
 import os
 import sys
@@ -13,7 +13,7 @@ import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.p
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
 import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))
 HERE = os.path.dirname(os.path.realpath(__file__))
-import slicer_page as page  # noqa: E402  (the project's chat and pictures)
+import inpainting_page as page  # noqa: E402  (the project's chat and pictures)
 
 
 def mask_glb(model_path, points, out, grid=64):

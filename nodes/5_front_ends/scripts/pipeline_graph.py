@@ -1,11 +1,11 @@
-"""The pipeline as a graph of nodes: one description, shown in Blender (a Geometry Nodes tree) and on the Slicer page
+"""The pipeline as a graph of nodes: one description, shown in Blender (a Geometry Nodes tree) and on the Inpainting page page
 (developer mode, the "Dev" button). Every node holds its script, the script's address in the project, what it does and
 the day the script was last changed (git).
 
     python nodes/5_front_ends/scripts/pipeline_graph.py                        # outputs/pipeline.json (what the page reads)
     blender -b --python nodes/5_front_ends/scripts/pipeline_graph.py -- --blend outputs/pipeline_nodes.blend
 
-In Blender: open the file, the Geometry Nodes editor shows the tree "Slicer"; select the node "Model generation" and
+In Blender: open the file, the Geometry Nodes editor shows the tree "Inpainting"; select the node "Model generation" and
 press Tab to go inside its pipeline (Tab again to come out). Each step is a node in a frame; the frame shows its script,
 address, description and last change, and the node's own properties (sidebar, N) hold the same.
 """
@@ -24,9 +24,9 @@ PIPELINE = [
     {"name": "Model generation", "description": "One or more pictures of a character become a rigged 3D model built "
      "from the inside to the outside, object by object; the colours come last.",
      "steps": [
-         {"name": "Upload", "script": "nodes/5_front_ends/scripts/slicer_page.py", "call": "new_project / slicer_steps.new",
-          "description": "The character's pictures (front, back, more views) into a new project on the Slicer page."},
-         {"name": "A-pose", "script": "scripts/pipeline/slicer_steps.py", "call": "apose",
+         {"name": "Upload", "script": "nodes/5_front_ends/scripts/inpainting_page.py", "call": "new_project / picture_steps.new",
+          "description": "The character's pictures (front, back, more views) into a new project on the Inpainting page page."},
+         {"name": "A-pose", "script": "scripts/pipeline/picture_steps.py", "call": "apose",
           "description": "The character alone in a wide A-pose, front and back, without lamp light; the back made with "
                          "the front as reference and checked to keep its pose (outline match)."},
          {"name": "Picture generation", "script": "nodes/1_model_generation/1.0_pictures/scripts/picture_generation.py",
@@ -34,10 +34,10 @@ PIPELINE = [
           "description": "A picture and a command in, the picture made from them out: Qwen-Image-Edit 2511 (local, "
                          "ComfyUI), cut to the figure's shape, then Real-ESRGAN to 2048. Its scripts and models are in "
                          "its node folder."},
-         {"name": "Base body", "script": "scripts/pipeline/slicer_steps.py", "call": "base / bare",
+         {"name": "Base body", "script": "scripts/pipeline/picture_steps.py", "call": "base / bare",
           "description": "The character undressed to its own bare body (its own proportions, also a toy figure's), "
                          "then grey clay; front and back."},
-         {"name": "Side views", "script": "scripts/pipeline/slicer_steps.py", "call": "sides",
+         {"name": "Side views", "script": "scripts/pipeline/picture_steps.py", "call": "sides",
           "description": "The A-pose and the base body from the side (its left), head and feet at the front's height: "
                          "forward and backward."},
          {"name": "Base 3D", "script": "nodes/1_model_generation/scripts/make_model.py", "call": "--pictures front side back",
@@ -46,39 +46,39 @@ PIPELINE = [
          {"name": "Rig", "script": "nodes/1_model_generation/1.9_rig/scripts/rig_from_glb.py", "call": "rig head",
           "description": "22 body bones and 30 finger bones from the rig head on TRELLIS.2's latent; every point "
                          "weighted to its bones."},
-         {"name": "12 views", "script": "scripts/pipeline/slicer_steps.py", "call": "photograph / TWELVE",
+         {"name": "12 views", "script": "scripts/pipeline/picture_steps.py", "call": "photograph / TWELVE",
           "description": "Photos of the current model (not generated): 4 level, 4 from 45 degrees above, 4 from 45 "
                          "degrees below; every camera known exactly."},
-         {"name": "Object reference", "script": "nodes/5_front_ends/scripts/slicer_auto.py", "call": "object_reference",
+         {"name": "Object reference", "script": "nodes/5_front_ends/scripts/inpainting_auto.py", "call": "object_reference",
           "description": "The object's own area cut from the A-pose through the skeleton: what the picture model "
                          "copies the object's design from."},
-         {"name": "Put on", "script": "nodes/5_front_ends/scripts/slicer_auto.py", "call": "DRESS",
+         {"name": "Put on", "script": "nodes/5_front_ends/scripts/inpainting_auto.py", "call": "DRESS",
           "description": "The object put on the photos (generated), copying the reference's design and proportions."},
-         {"name": "Line up", "script": "scripts/pipeline/slicer_steps.py", "call": "line_up",
+         {"name": "Line up", "script": "scripts/pipeline/picture_steps.py", "call": "line_up",
           "description": "Each after picture moved and scaled onto its before by the outline (BiRefNet): the picture "
                          "model shifts and stretches."},
-         {"name": "Green marking", "script": "scripts/pipeline/slicer_steps.py", "call": "marked / green_mask",
+         {"name": "Green marking", "script": "scripts/pipeline/picture_steps.py", "call": "marked / green_mask",
           "description": "The picture model paints the object flat green in each view: the 2D mask, without light or "
                          "shadow."},
-         {"name": "Voxel mask", "script": "scripts/pipeline/slicer_steps.py",
+         {"name": "Voxel mask", "script": "scripts/pipeline/picture_steps.py",
           "call": "voxel_mask_from_views / section_mask",
           "description": "On TRELLIS.2's 64^3 grid: each view votes for the voxels it sees; whole smooth sections by "
                          "the skeleton (vest, leg columns), filled solid."},
-         {"name": "Mask in Blender", "script": "scripts/pipeline/slicer_steps.py", "call": "mask_glb",
+         {"name": "Mask in Blender", "script": "scripts/pipeline/picture_steps.py", "call": "mask_glb",
           "description": "The mask as a Blender file: body remade (red), kept (grey), the voxels; on Sciebo."},
          {"name": "VoxHammer", "script": "nodes/3_inversion_generation/3.2_inversion/scripts/inpaint.py", "call": "--method inversion --free / --keep-structure",
           "description": "The model read back into TRELLIS.2's latents, inverted (nodes/3_inversion_generation/3.2_inversion/scripts/inversion.py), the "
                          "mask made new with key-value injection; a free zone of empty space to grow into, or the "
                          "body's structure kept for tight objects."},
-         {"name": "Checks", "script": "scripts/pipeline/slicer_steps.py", "call": "size_check / changed share",
+         {"name": "Checks", "script": "scripts/pipeline/picture_steps.py", "call": "size_check / changed share",
           "description": "Did the masked place really change, did the model grow (the head swam in the bodysuit)? "
                          "Else another seed, or the original back."},
          {"name": "Renders", "script": "nodes/4_judge/scripts/clay_views.py", "call": "front, side, back",
           "description": "Blender pictures of every step's model for the chat and Sciebo."},
-         {"name": "Colours", "script": "nodes/1_model_generation/1.7_colours/scripts/slicer_albedo.py", "call": "albedo / paint",
+         {"name": "Colours", "script": "nodes/1_model_generation/1.7_colours/scripts/albedo.py", "call": "albedo / paint",
           "description": "At the very end: the light taken out of the pictures (colour / clay shading), painted onto "
                          "the finished shapes from all sides (nodes/1_model_generation/1.7_colours/scripts/paint_views.py)."},
-         {"name": "Slicer page", "script": "user_interface_model/slicer.html", "call": "3D view, chat, Dev",
+         {"name": "Inpainting page", "script": "nodes/5_front_ends/web/inpainting.html", "call": "3D view, chat, Dev",
           "description": "The chat with every step, the 3D view (parts, skeleton, one by one), developer mode."},
      ]},
 ]
@@ -111,7 +111,7 @@ def graph():
 
 
 def blend(path):
-    """The graph as Geometry Nodes in Blender: the tree "Slicer" with a group node per group; inside a group, its steps
+    """The graph as Geometry Nodes in Blender: the tree "Inpainting" with a group node per group; inside a group, its steps
     as group nodes in a chain, each in a frame whose text shows its script, address, description and last change."""
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -120,7 +120,7 @@ def blend(path):
         g.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
         g.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
         return g
-    top = geometry_group("Slicer")
+    top = geometry_group("Inpainting")
     t_in, t_out = top.nodes.new("NodeGroupInput"), top.nodes.new("NodeGroupOutput")
     t_in.location, t_out.location = (-400, 0), (600, 0)
     prev = t_in
@@ -170,8 +170,8 @@ def blend(path):
     top.links.new(prev.outputs[0], t_out.inputs[0])
     bpy.ops.mesh.primitive_cube_add()
     cube = bpy.context.active_object
-    cube.name = "Slicer pipeline (open the Geometry Nodes editor)"
-    mod = cube.modifiers.new("Slicer", "NODES")
+    cube.name = "Inpainting pipeline (open the Geometry Nodes editor)"
+    mod = cube.modifiers.new("Inpainting", "NODES")
     mod.node_group = top
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(path))
     print("wrote", path)
