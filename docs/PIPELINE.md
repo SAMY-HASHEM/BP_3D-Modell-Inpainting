@@ -82,6 +82,46 @@ base body's part under it, the shape is clear and the body part snaps it onto th
 body is cut away. Composed from the two pictures the legs and the leggings were a few pixels apart (skin beside
 them): the base body is dressed by the edit model with the piece's picture as the reference instead.
 
+### The Slicer, step by step (Nov 25, `scripts/pipeline/slicer_steps.py`)
+
+The user leads one step at a time; every step's pictures go into the project's chat on the page. Every step makes
+three views (front, side, back), without lamp light, and the shape comes first (grey), the colour at the very end.
+Objects are made from the inside to the outside and put on the rigged base body.
+
+| Term | Meaning |
+|---|---|
+| **Source pictures** | the uploaded pictures of the character (the gunner: #1 front, #2 back) |
+| **A-pose** | the character alone in a wide A-pose (arms 45°, legs apart), front, side and back, without light; the back made with the front as reference and checked to keep its pose (the demon's back had narrower legs and other heels: TRELLIS.2 folded the surface) |
+| **Base body** | the same body bare, uncoloured grey, bald, smooth (no nipples, no genitals): what everything is built on |
+| **Grey / clay** | uncoloured, for the shape; colour only at the very end |
+| **No light** | no lamp light or shadow drawn into the pictures; the 3D program adds light later |
+| **Edit model** | Qwen-Image-Edit 2511 (local, ComfyUI): makes and changes pictures (generated) |
+| **Reference** | a second picture the edit model copies the look from (the original for the bodysuit) |
+| **Multi-diffusion** | TRELLIS.2 with several views (front, side, back) at once for one model (`make_model.py --pictures front side back`) |
+| **Rig / skeleton** | 22 body bones and 30 finger bones in the base body (the rig head, `rig_from_glb.py`), every point weighted to its bones |
+| **Major parts** | upper body, lower body, face (last) |
+| **Object** | one piece of a major part; upper body: body with its tight clothes, neck with its accessories, hands, jacket |
+| **12 views** | the 3D base body from the 4 main directions (level), 4 diagonals from 45° above and 4 from 45° below; the ones from below see between the legs, under the bottom, the crotch |
+| **Before** | photos of the existing 3D base body from the 12 views (rasterised, not generated; every camera known exactly) |
+| **After** | the same photos with the object put on (generated) |
+| **Line-up** | each after moved and scaled (height and width apart) onto its before by the outline (BiRefNet): the edit model shifts and stretches (thin side views came back 7-10 % taller) |
+| **Green marking** | the edit model paints the object flat green in each after; by brightness, a shaded leg passed for black cloth |
+| **2D mask** | per view: where the object is (the green) |
+| **Voxel** | one cube of TRELLIS.2's 64 x 64 x 64 grid around the model (placed as `inpaint.py`'s Placement), about 1.5 cm on a body |
+| **Visibility vote** | each view votes only for the voxels on the surface it sees (by the photo's depth); a voxel is in when 60 % of the views that see it say yes (asking every view, also where the voxel is hidden, lost the bottom and the crotch) |
+| **Solid mask** | the voted surface closed across small gaps, filled inside, one piece: the object and the body under it |
+| **Mask GLB** | the mask for Blender: `body_remade_red`, `body_kept_grey`, `mask_voxels` |
+| **Read back / encode** | the existing 3D model turned into TRELLIS.2's own form (latents: structure, shape, colours) |
+| **Inversion** | TRELLIS.2's steps run backwards from the existing model to noise, its path recorded (VoxHammer, `inversion.py`) |
+| **Regenerate** | forward again: outside the mask the recorded path (unchanged), inside made new after the picture |
+| **Key-value injection** | in every step the new area attends to the exact original around it, so it fits and joins it |
+| **Masked area** | generated entirely new, occupancy too: it can come out bigger or smaller (new pieces floating loose are dropped) |
+| **Free zone** (`--free N`) | empty space within N voxels around the mask where the new object may also grow, connected to it; nothing that exists there changes (a jacket stands off the body) |
+| **Soft edge** (`--soft N`) | a border of N voxels where old and new blend, so the seam does not show |
+| **Kept area** | everything outside the mask: exactly the original |
+| **Albedo / light-free colours** | colours with the light taken out (colour / clay shading), painted onto the finished shapes at the end |
+| **Assembled** | all parts on the base body in the page's 3D view, placed by its frame and bones |
+
 ## The numbers (`scripts/tools/score_model.py`)
 
 The motorcycle girl's models against her de-lit front, side and back (outline: intersection over union; colour: median
