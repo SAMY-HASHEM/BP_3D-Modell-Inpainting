@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T11:28:45 from the folders and pipeline/scenario.json (commit 31f7949 2026-11-30 Masking: the head's and the back's rules only for what the part itself is ("the slice of toast on its).
+Built 2026-11-30T12:02:45 from the folders and pipeline/scenario.json (commit 81af7e6 2026-11-30 Part search: when the words say where ("on its head", "on the floor") the highest or lowest piece is ).
 
 ```mermaid
 flowchart TD

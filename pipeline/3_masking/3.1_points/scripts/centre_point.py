@@ -167,6 +167,12 @@ def split(points, vertices, expected=None, region=None, prefer=None):
     if prefer and len(order) > 1:  # the words say where: the highest (or lowest) piece first
         height = {i: float(np.median(points[per_point == i][:, 1])) for i in order}
         order.sort(key=lambda i: -height[i] if prefer == "high" else height[i])
+    middle_x = (vertices.min(0)[0] + vertices.max(0)[0]) / 2
+    if expected == 2 and region in PAIRS and order:  # the pair touching as one piece across the middle (the toaster's
+        biggest = points[per_point == order[0]]   # feet): split it, not another piece taken for the second (a lump
+        left = (biggest[:, 0] >= middle_x).mean()  # behind its body got a cube and was made again, Nov 30)
+        if 0.25 <= left <= 0.75:
+            order = order[:1]
     if expected and len(order) < expected and (region in PAIRS or expected == 2) and order:
         middle = (vertices.min(0)[0] + vertices.max(0)[0]) / 2  # one piece for a pair: her left and her right
         whole = per_point == order[0]
