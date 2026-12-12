@@ -24,6 +24,13 @@ class TopOfHead(unittest.TestCase):
         self.assertGreater(kept[:, 1].min(), 3 - make_mask.TOP * 2 - 0.01)
         self.assertEqual(len(np.load(os.path.join(folder, "part_piece.npy"))), len(kept))
 
+    def test_a_helmet_reaches_further_down(self):  # Furia's helmet stayed a cap on top (Nov 30)
+        folder = tempfile.mkdtemp()
+        head = np.random.default_rng(0).random((1000, 3)) * [1, 2, 1] + [0, 1, 0]  # y from 1 to 3
+        np.save(os.path.join(folder, "part_points.npy"), head)
+        make_mask.top_of_head(folder, lambda *a: None, bottom=2.0)
+        self.assertLess(np.load(os.path.join(folder, "part_points.npy"))[:, 1].min(), 2.05)
+
     def test_the_cube_starts_at_the_cut(self):  # its empty space in front of the face is out too
         import json
         folder = tempfile.mkdtemp()
