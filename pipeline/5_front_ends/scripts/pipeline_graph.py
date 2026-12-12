@@ -66,14 +66,14 @@ PIPELINE = [
                          "the skeleton (vest, leg columns), filled solid."},
          {"name": "Mask in Blender", "script": "scripts/pipeline/picture_steps.py", "call": "mask_glb",
           "description": "The mask as a Blender file: body remade (red), kept (grey), the voxels; on Sciebo."},
-         {"name": "VoxHammer", "script": "pipeline/3_inversion_generation/3.2_inversion/scripts/inpaint.py", "call": "--method inversion --free / --keep-structure",
-          "description": "The model read back into TRELLIS.2's latents, inverted (pipeline/3_inversion_generation/3.2_inversion/scripts/inversion.py), the "
+         {"name": "VoxHammer", "script": "pipeline/2_inpainting/2.9_inversion/scripts/inpaint.py", "call": "--method inversion --free / --keep-structure",
+          "description": "The model read back into TRELLIS.2's latents, inverted (pipeline/2_inpainting/2.9_inversion/scripts/inversion.py), the "
                          "mask made new with key-value injection; a free zone of empty space to grow into, or the "
                          "body's structure kept for tight objects."},
          {"name": "Checks", "script": "scripts/pipeline/picture_steps.py", "call": "size_check / changed share",
           "description": "Did the masked place really change, did the model grow (the head swam in the bodysuit)? "
                          "Else another seed, or the original back."},
-         {"name": "Renders", "script": "pipeline/4_judge/scripts/clay_views.py", "call": "front, side, back",
+         {"name": "Renders", "script": "pipeline/0_common/scripts/clay_views.py", "call": "front, side, back",
           "description": "Blender pictures of every step's model for the chat and Sciebo."},
          {"name": "Colours", "script": "pipeline/1_model_generation/1.7_colours/scripts/albedo.py", "call": "albedo / paint",
           "description": "At the very end: the light taken out of the pictures (colour / clay shading), painted onto "

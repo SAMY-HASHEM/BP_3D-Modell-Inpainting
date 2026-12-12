@@ -83,11 +83,11 @@ def command_for(job, folder, zip_path, gpu):
         pictures = os.path.join(folder, "pictures")
         if not os.path.isdir(pictures) or not os.listdir(pictures):
             raise ValueError("no pictures in the job")
-        if job.get("loop") == "correct":  # the correction loop (pipeline/4_judge/scripts/correct.py) instead of the grid loop
+        if job.get("loop") == "correct":  # the correction loop (pipeline/1_model_generation/1.4_shape/scripts/correct.py) instead of the grid loop
             sides = job.get("sides", "")
             if not re.fullmatch(r"[a-z, -]{0,80}", sides) or job.get("base_from", "best") not in ("best", "one", "all"):
                 raise ValueError(f"bad correction job: sides {sides!r}, base from {job.get('base_from')!r}")
-            return [sys.executable, "-u", "pipeline/4_judge/scripts/correct.py", pictures, "--name", name,
+            return [sys.executable, "-u", "pipeline/1_model_generation/1.4_shape/scripts/correct.py", pictures, "--name", name,
                     "--out", os.path.join(folder, name), "--rounds", str(rounds), "--threshold", str(threshold),
                     "--base-from", job.get("base_from", "best"), "--zip",
                     "--live", os.path.basename(os.path.normpath(folder))] + (["--sides", sides] if sides else [])
