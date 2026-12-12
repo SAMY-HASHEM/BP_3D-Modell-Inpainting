@@ -76,6 +76,7 @@ def top_of_head(folder, report=print):
         bottom, top = box["centre"][1] - box["size"][1] / 2, box["centre"][1] + box["size"][1] / 2
         if bottom < cut < top:
             box["centre"][1], box["size"][1] = (cut + top) / 2, top - cut
+        box["limit"] = {"axis": 1, "low": cut}  # the mask judge's corrections stay above it
     if result:
         write_json(points_path, result)
     report(f"3.1 a thing put on the head: only the head's top {int(TOP * 100)} % in the mask, the face stays")
@@ -111,6 +112,7 @@ def back_half(folder, report=print):
         back, front = box["centre"][2] - box["size"][2] / 2, box["centre"][2] + box["size"][2] / 2
         if back < middle < front:
             box["centre"][2], box["size"][2] = (back + middle) / 2, middle - back
+        box["limit"] = {"axis": 2, "high": middle}  # the mask judge's corrections stay behind it
     if result:
         write_json(points_path, result)
     report("3.1 a thing put on the back: only the body's back half in the mask, the front stays")

@@ -83,6 +83,26 @@ def inside_space(box, vertices, room=0.0):
     return {**box, "centre": ((a + b) / 2).tolist(), "size": (b - a).tolist()}
 
 
+def within_limit(box):
+    """A cube cut by make_mask (a hat: only above the head's top; a cape: only behind the body's middle) stays cut: its
+    "limit" {"axis": 0-2, "low" or "high": value} is a side the corrections may not grow past (the expected side photo
+    showed Furia's cape billowing forward; the cube grew 0.66 to the front and the shirt front was made again, Nov 30)."""
+    limit = box.get("limit")
+    if not limit or any(box.get("turn", [0, 0, 0])):
+        return box
+    a = int(limit["axis"])
+    low, high = box["centre"][a] - box["size"][a] / 2, box["centre"][a] + box["size"][a] / 2
+    if "low" in limit:
+        low = max(low, float(limit["low"]))
+    if "high" in limit:
+        high = min(high, float(limit["high"]))
+    if high <= low:
+        return box
+    box = dict(box, centre=list(box["centre"]), size=list(box["size"]), corners=None)
+    box["centre"][a], box["size"][a] = (low + high) / 2, high - low
+    return box
+
+
 def around(box, piece, vertices):
     """The smallest grown cube that holds the cube and the whole object (one voxel of room around the object)."""
     fitted = cube_area.fit_box(vertices, piece)
@@ -198,7 +218,7 @@ def judge(model_path, folder, part, change, expected=None, new=None, ai=True, re
         for k, one in enumerate(result["points"]):  # 1: never smaller than its object
             mine = part_points[pieces == k] if pieces is not None and len(pieces) == len(part_points) else part_points
             if len(mine) and cube_area.inside_box(mine, cube_area.corners_of(one["box"])).mean() < 0.99:
-                one["box"] = around(one["box"], mine, vertices)
+                one["box"] = within_limit(dict(around(one["box"], mine, vertices), limit=one["box"].get("limit")))
                 corrections.append({"round": round_, "cube": k + 1, "why": "it was smaller than its object", "grew": "around it"})
         if has_photos:  # 2: never smaller than the expected place
             boxes = [o["box"] for o in result["points"]]
@@ -208,8 +228,10 @@ def judge(model_path, folder, part, change, expected=None, new=None, ai=True, re
                 if key not in largest or amount > largest[key][1]:
                     largest[key] = (direction, amount, why)
             for (k, _), (direction, amount, why) in sorted(largest.items(), key=lambda x: x[0][0]):
+                limit = result["points"][k]["box"].get("limit")
                 grown = inside_space(grow_side(result["points"][k]["box"], direction, amount=amount), vertices,
                                      result["mask"].get("room", 0.0))
+                grown = within_limit(dict(grown, limit=limit)) if limit else grown
                 if np.allclose(grown["size"], result["points"][k]["box"]["size"]) and \
                    np.allclose(grown["centre"], result["points"][k]["box"]["centre"]):
                     continue  # at the edge of TRELLIS.2's space already
