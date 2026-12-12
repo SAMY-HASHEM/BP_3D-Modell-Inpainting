@@ -77,3 +77,16 @@ class FeetLowest(unittest.TestCase):
         label, count = cp.split(points, vertices, expected=2, region="feet", prefer="low")
         self.assertEqual(count, 2)
         self.assertTrue((label[300:] == -1).all())
+
+
+class OffCentre(unittest.TestCase):
+    def test_feet_split_at_their_own_middle(self):  # the toaster: its middle is off to one side (Nov 30)
+        rng = np.random.default_rng(2)
+        feet = rng.random((1700, 3)) * [0.45, 0.35, 0.7] + [-0.21, 0, -0.28]
+        lump = rng.random((240, 3)) * [0.6, 0.2, 0.3] + [-0.1, 0.6, -0.55]  # apart as on the real toaster
+        points = np.concatenate([feet, lump])
+        vertices = np.array([[-0.5, 0, -1], [2.5, 2, 1.0]])  # the model reaches far to one side
+        label, count = cp.split(points, vertices, expected=2, region="feet", prefer="low")
+        self.assertEqual(count, 2)
+        self.assertTrue((label[1700:] == -1).all())
+        self.assertGreater(min((label == 0).sum(), (label == 1).sum()), 500)  # both feet about half
