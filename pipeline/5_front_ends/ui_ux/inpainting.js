@@ -113,7 +113,11 @@ function fit() {
   controls.target.copy(c); camera.position.set(c.x, c.y + r * 0.25, c.z + d); camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
 }
 $("#fit").onclick = fit;
-$("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; $("#layout").textContent = sideBySide ? "Side by side" : "Assembled"; arrange(); fit(); };
+function layoutIs() {  // the layout icon: lit when the parts are assembled
+  const b = $("#layout"); b.classList.toggle("on", !sideBySide);
+  b.setAttribute("aria-label", sideBySide ? "Side by side now: click to assemble" : "Assembled now: click for side by side");
+  b.title = b.getAttribute("aria-label") + " (L)"; }
+$("#layout").onclick = () => { chosenLayout = true; sideBySide = !sideBySide; layoutIs(); arrange(); fit(); };
 
 let shown = 0;  // which project the 3D view shows: goes up at every switch, so a load still under way for the old project is thrown away
 function clear3d() {  // the 3D view empty: every model, the skeleton, the move tool, one by one
@@ -146,7 +150,7 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     g.scene.traverse(m => { if (m.isSkinnedMesh) m.frustumCulled = false; });
     setTimeout(poseTab, 0);
     parts.add(g.scene);
-    if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; }
+    if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; layoutIs(); }
     arrange(); legend(); if (!have) fit();
     let faces = 0;
     for (const id in loaded) loaded[id].object.traverse(m => { if (m.isMesh && m.geometry) faces += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
@@ -363,7 +367,7 @@ gizmo.addEventListener("dragging-changed", e => { controls.enabled = !e.value; i
 let selected = null;
 function select(id) {
   selected = id && loaded[id] ? id : null;
-  if (selected) { if (sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; arrange(); }
+  if (selected) { if (sideBySide) { sideBySide = false; layoutIs(); arrange(); }
                   gizmo.attach(loaded[selected].object); } else gizmo.detach();
   $("#modes").classList.toggle("show", !!selected); legend();
 }
@@ -679,6 +683,41 @@ for (const b of document.querySelectorAll("[data-boxmode]")) b.onclick = () => {
 // a click on a cube (not on the model) makes that cube the active one
 function pointing(on) { EDIT.pointing = on; $("#view").classList.toggle("pointing", on); $("#eppoint")?.classList.toggle("on", on); }
 $("#eppoint").onclick = () => pointing(!EDIT.pointing);
+// ---- the icons' hotkeys (Samy, Dec 2): each icon has its key in its corner; they work while the pointer is over
+// node 3 or node 3 has the whole window, never while typing; the part-move keys (W E R) and the pose keys (Tab, R,
+// X Y Z) win while those are on
+const placeNode = $("#node-place"); let overPlace = false;
+placeNode.addEventListener("pointerenter", () => overPlace = true);
+placeNode.addEventListener("pointerleave", () => overPlace = false);
+const usable = b => b && !b.disabled && !b.closest("[hidden]");
+const press = sel => { const b = typeof sel === "string" ? $(sel) : sel; if (usable(b)) { b.click(); return true; } return false; };
+const KEYS = { p: "#eppoint", g: "[data-boxmode=translate]", s: "[data-boxmode=scale]", r: "[data-boxmode=rotate]",
+               e: "[data-boxmode=shape]", a: "#epreset", ",": "#epgear", n: "#epother", c: "#epconfirm", h: "#epfold",
+               l: "#layout", o: "#one", k: "#bones", ".": "#fit", f: "#viewfull", "?": "#keyshelp" };
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  if (!overPlace && !placeNode.classList.contains("full")) return;
+  if (selected || POSE.turn) return;
+  const k = e.key.toLowerCase();
+  if (e.altKey) { if (k === "r" && press("#posereset")) e.preventDefault(); return; }
+  if (POSE.mode && (k === "r" || k === "tab")) return;
+  if (k === "escape") { $("#epsettings").hidden = true; $("#keys").hidden = true; return; }
+  if (/^[1-9]$/.test(k)) { if (press($("#epcubes").children[+k - 1])) e.preventDefault(); return; }
+  if (KEYS[k] && press(KEYS[k])) e.preventDefault();
+});
+$("#epgear").onclick = () => { $("#epsettings").hidden = !$("#epsettings").hidden; $("#epgear").classList.toggle("on", !$("#epsettings").hidden); };
+$("#epfold").onclick = () => { const f = $("#epcard").classList.toggle("folded"); $("#epfold").innerHTML = f ? "&#43;" : "&#8211;";
+  $("#epfold").title = (f ? "Show the text" : "Fold the text") + " (H)"; };
+$("#viewfull").onclick = () => $(".nodefull[data-full=node-place]").click();
+$("#keyshelp").onclick = () => {
+  const box = $("#keys"); box.hidden = !box.hidden; $("#keyshelp").classList.toggle("on", !box.hidden);
+  if (box.hidden) return;
+  const rows = [...document.querySelectorAll("#node-place [data-key]")].map(b => [b.dataset.key, b.getAttribute("aria-label") || b.title.replace(/ \(.*\)$/, "")]);
+  rows.push(["1–9", "Choose a cube"], ["H", "Fold the AI's text"], ["Esc", "Close a card; leave the whole window"],
+            ["Tab", "Pose mode (a joint chosen)"], ["R", "In pose mode: turn the joint; X/Y/Z: that axis"]);
+  box.replaceChildren(h("b", {}, "Hotkeys (pointer over the 3D view)"),
+    h("table", {}, ...rows.map(([k, t]) => h("tr", {}, h("td", {}, k), h("td", {}, t)))));
+};
 const ray = new THREE.Raycaster(); let downAt = null;
 renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", e => {

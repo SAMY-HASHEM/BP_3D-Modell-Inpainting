@@ -222,11 +222,11 @@ input[type=range] { accent-color: var(--accent); width: 100%; height: 28px; }
             background: rgba(42,45,50,.92); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; z-index: 3; }
 #onebyone.show { display: flex; }
 #onebyone span { min-width: 150px; text-align: center; color: var(--accent); font-weight: 600; }
-#modes { position: absolute; right: 12px; top: 64px; display: none; gap: 6px; z-index: 3; }
+#modes { position: absolute; right: 12px; top: 72px; display: none; gap: 6px; z-index: 3; }
 #posehint { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; padding: 8px 14px;
             background: rgba(42,45,50,.94); border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; white-space: nowrap; }
 #posehint b { color: var(--accent); }
-#posetab { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); z-index: 4; display: flex; gap: 8px; align-items: center; }
+#posetab { position: absolute; right: 12px; flex-direction: row-reverse; top: 50%; transform: translateY(-50%); z-index: 4; display: flex; gap: 8px; align-items: center; }
 .sidetab { writing-mode: vertical-rl; transform: rotate(180deg); min-height: 0; padding: 14px 8px; letter-spacing: .08em; }
 #poselist { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(42,45,50,.94);
             border: 1px solid var(--line); border-radius: 10px; }
@@ -282,10 +282,7 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 #drawwrap #board { height: 380px; }
 
 /* Place: the 3D view, the point and cube tools under it */
-#node-place #view { height: 560px; }
-#node-place #editpanel { margin-top: 12px; }
-#node-place.full #editpanel { flex: none; }
-#editpanel .eprow button { min-height: 42px; }
+#node-place #view { height: 700px; }
 
 /* Chat */
 #node-chat { width: 540px; }
@@ -305,3 +302,38 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 #goal { margin-bottom: 12px; }
 #masksum { margin: 0 0 12px; }
 #makedone b { color: var(--accent); }
+
+/* node 3: every control inside the 3D view, as icons with hotkeys (Dec 2) */
+#editpanel, #epplace { display: contents; }
+.ic { position: relative; width: 46px; height: 46px; min-height: 0; padding: 0; display: grid; place-items: center;
+      background: rgba(51,55,61,.94); }
+.ic svg { width: 22px; height: 22px; }
+.ic kbd { position: absolute; right: 2px; bottom: 1px; font: 600 9px/1 system-ui, sans-serif; color: var(--muted);
+          background: none; border: 0; padding: 0; pointer-events: none; }
+.ic.on { border-color: var(--accent); color: var(--accent); background: rgba(203,185,141,.14); }
+.ic.on kbd { color: var(--accent); }
+.ic:disabled { opacity: .4; cursor: default; }
+.vtop { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; z-index: 5; }
+.vtools { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+.vsep { height: 1px; background: var(--line); margin: 2px 6px; }
+.vcard { position: absolute; z-index: 5; background: rgba(42,45,50,.95); border: 1px solid var(--line); border-radius: 12px;
+         padding: 12px 14px; font-size: 14px; }
+#epnone { left: 12px; top: 12px; max-width: 360px; margin: 0; }
+#epcard { left: 70px; top: 12px; max-width: 390px; max-height: calc(100% - 90px); overflow: auto; padding-right: 34px; }
+#epcard p { margin: 0 0 10px; }
+#epcard .eprow { margin: 0 0 8px; }
+#epcard .eprow:last-of-type { margin-bottom: 0; }
+#epcard.folded #epsay, #epcard.folded #epcubes { display: none; }
+#epconfirm kbd { font-size: 11px; opacity: .7; margin-left: 4px; }
+.fold { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 8px; }
+.vpop { left: 56px; top: 0; width: 330px; display: flex; flex-direction: column; gap: 10px; }
+.vpop[hidden] { display: none; }
+.vpop label { display: flex; flex-direction: column; gap: 4px; }
+.vpop select { width: 100%; }
+#keys { right: 12px; top: 66px; width: 300px; max-height: calc(100% - 140px); overflow: auto; }
+#keys table { width: 100%; border-collapse: collapse; }
+#keys td { padding: 3px 0; vertical-align: top; }
+#keys td:first-child { width: 64px; color: var(--accent); font-weight: 600; }
+#node-place .legend { left: 70px; right: 70px; }
+#onebyone { top: 72px; }
+#posehint { top: 72px; }
