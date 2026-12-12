@@ -190,6 +190,7 @@ function full(node, button) {
     was.marker.replaceWith(was.node);
     was.node.classList.remove("full");
     was.button.innerHTML = "&#9974;"; was.button.title = "This node on the whole screen (again: back)";
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (was.node === node) { layout(); return; }
   }
   const marker = document.createComment("its place on the floor");
@@ -198,9 +199,18 @@ function full(node, button) {
   node.classList.add("full");
   button.innerHTML = "&#10529;"; button.title = "Back to the floor (Esc)";
   lifted = { node, button, marker };
+  // the real full screen (Samy, Dec 2): the browser's own, no top bar and no tabs; Esc (the browser's) puts it back.
+  // Without a click or a key (a #full= link) the browser says no: then the whole page window, as before.
+  node.requestFullscreen?.().catch(() => {});
   drawWires();
 }
-for (const b of $$(".nodefull")) b.addEventListener("click", () => full($("#" + b.dataset.full), b));
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && lifted) full(lifted.node, lifted.button);  // left with the browser's Esc
+});
+for (const b of $$(".nodefull")) b.addEventListener("click", () => {
+  const fs = b.dataset.full === "node-place" && $("#viewfull");  // node 3: its 3D view on the whole screen (Dec 2)
+  if (fs && !lifted) fs.click(); else full($("#" + b.dataset.full), b);
+});
 addEventListener("keydown", e => {
   if (e.key === "Escape" && lifted && !e.target.closest("input, textarea")) full(lifted.node, lifted.button);
 });

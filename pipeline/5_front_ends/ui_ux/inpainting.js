@@ -696,7 +696,7 @@ const KEYS = { p: "#eppoint", g: "[data-boxmode=translate]", s: "[data-boxmode=s
                l: "#layout", o: "#one", k: "#bones", ".": "#fit", f: "#viewfull", "?": "#keyshelp" };
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
-  if (!overPlace && !placeNode.classList.contains("full")) return;
+  if (!overPlace && !placeNode.classList.contains("full") && document.fullscreenElement !== view) return;
   if (selected || POSE.turn) return;
   const k = e.key.toLowerCase();
   if (e.altKey) { if (k === "r" && press("#posereset")) e.preventDefault(); return; }
@@ -708,7 +708,18 @@ addEventListener("keydown", e => {
 $("#epgear").onclick = () => { $("#epsettings").hidden = !$("#epsettings").hidden; $("#epgear").classList.toggle("on", !$("#epsettings").hidden); };
 $("#epfold").onclick = () => { const f = $("#epcard").classList.toggle("folded"); $("#epfold").innerHTML = f ? "&#43;" : "&#8211;";
   $("#epfold").title = (f ? "Show the text" : "Fold the text") + " (H)"; };
-$("#viewfull").onclick = () => $(".nodefull[data-full=node-place]").click();
+// the 3D view alone on the whole monitor, the browser's real full screen (Samy, Dec 2): every icon, the card and the
+// poses are inside it; F, the icon again or the browser's Esc: back
+$("#viewfull").onclick = () => {
+  if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
+  else view.requestFullscreen?.().catch(e => alert("The browser did not allow full screen: " + e.message));
+};
+document.addEventListener("fullscreenchange", () => {
+  const on = document.fullscreenElement === view;
+  $("#viewfull").classList.toggle("on", on);
+  $("#viewfull").title = (on ? "Leave the full screen" : "The 3D view on the whole screen") + " (F)";
+  setTimeout(() => { resize(); wake(); }, 50);
+});
 $("#keyshelp").onclick = () => {
   const box = $("#keys"); box.hidden = !box.hidden; $("#keyshelp").classList.toggle("on", !box.hidden);
   if (box.hidden) return;

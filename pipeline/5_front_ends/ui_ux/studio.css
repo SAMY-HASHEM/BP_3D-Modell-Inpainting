@@ -337,3 +337,12 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 #node-place .legend { left: 70px; right: 70px; }
 #onebyone { top: 72px; }
 #posehint { top: 72px; }
+
+/* the browser's real full screen (Dec 2): the node alone on the whole monitor */
+.node.full:fullscreen { left: 0 !important; top: 0 !important; right: 0; bottom: 0; width: 100vw; height: 100vh;
+  border-radius: 0; border: 0; box-shadow: none; padding: 10px; background: var(--panel); }
+.node.full:fullscreen::backdrop { background: var(--deep); }
+#node-place.full:fullscreen > h2 { display: none; }  /* node 3: only the 3D view; F or Esc: back */
+#node-place.full:fullscreen #view { border-radius: 0; }
+#view:fullscreen { border: 0; border-radius: 0; }
+#view:fullscreen::backdrop { background: var(--deep); }
