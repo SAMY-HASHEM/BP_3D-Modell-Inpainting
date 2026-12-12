@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T22:10:07 from the folders and pipeline/scenario.json (commit c82cd49 2026-11-29 Masking: a hat masks only the head's top 20 % (35 % still cut through Furia's eyes)).
+Built 2026-11-30T00:17:35 from the folders and pipeline/scenario.json (commit 0acd780 2026-11-29 Masking: for a hat the cube starts at the cut too (its empty space in front of the face let VoxHammer).
 
 ```mermaid
 flowchart TD

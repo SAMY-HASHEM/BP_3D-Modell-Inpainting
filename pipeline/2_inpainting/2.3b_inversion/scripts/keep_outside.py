@@ -4,9 +4,10 @@ VoxHammer keeps the area outside the mask on the original's path, but the whole 
 grid and made again: fine detail far from the edit is lost (Furia's shirt pattern, 337,000 faces: 15 to 19 % of the
 surface outside the mask "changed" with every edit, Nov 29). Here the model is put together again, as refine_region.py
 does for a zoomed region:
-    kept   every face of the original whose middle lies outside the mask (its own UVs and texture: nothing changed)
-    new    every face of VoxHammer's model whose middle lies inside the mask grown by one voxel (it overlaps the
-           original there, so no gap opens at the seam)
+    kept   every face of the original whose middle lies outside the mask grown by CUT voxels (its own UVs and texture)
+    new    every face of VoxHammer's model whose middle lies inside the mask grown by GROW voxels (it overlaps the
+           original there, so no gap opens at the seam), and its faces standing clear of the original near the mask
+           (a hat's brim reaching past the cube)
 joined into one mesh with one texture (the next edit takes exactly one), as model_seed<N>.glb; VoxHammer's own model
 stays as model_seed<N>_whole.glb.
 
@@ -21,7 +22,11 @@ import json
 import numpy as np
 
 GRID = 64   # the mask's grid (TRELLIS.2's 64^3, as cube_area and inpaint.py)
-GROW = 1    # voxels the new part reaches past the mask, over the original's edge
+CUT = 1     # voxels past the mask the original's faces are taken away (the mask's points miss some voxels: Furia's red
+            # head showed through the top hat in patches, Nov 30)
+GROW = 2    # voxels the new part reaches past the mask, over the original's edge
+NEAR = 4    # new faces standing clear of the original (more than FAR voxels away) come in this close to the mask
+FAR = 2     # (a brim wider than the cube was cut off)
 
 
 def load(path):
@@ -85,10 +90,16 @@ def keep_outside(original_path, made_path, points, out_path):
     """Writes out_path: the original outside the mask, the made model inside it. Returns a few numbers."""
     import trimesh
     original, made = load(original_path), load(made_path)
-    inside = mask_grid(np.asarray(original.vertices), points)
-    reach = mask_grid(np.asarray(original.vertices), points, GROW)
+    from scipy.spatial import cKDTree
+    vertices = np.asarray(original.vertices)
+    inside = mask_grid(vertices, points, CUT)
+    reach = mask_grid(vertices, points, GROW)
+    near = mask_grid(vertices, points, NEAR)
+    voxel = float(np.ptp(vertices, 0).max()) / GRID
+    apart, _ = cKDTree(original.triangles_center).query(made.triangles_center)
+    centres = made.triangles_center
     kept = np.nonzero(~inside(original.triangles_center))[0]
-    new = np.nonzero(reach(made.triangles_center))[0]
+    new = np.nonzero(reach(centres) | (near(centres) & (apart > FAR * voxel)))[0]
     parts = []
     if len(kept):
         parts.append(original.submesh([kept], append=True))
