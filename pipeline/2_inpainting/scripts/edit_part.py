@@ -97,7 +97,7 @@ def chat_reporter(project):
     return report
 
 
-def run(folder, until=None, report=print, ai=True, sheet=False):
+def run(folder, until=None, report=print, ai=True, sheet=False, mask_settings=None):
     """The edit in `folder` (with request.json) from where it stands. Returns result.json's content, or the state where
     it stopped ({"stopped": step, ...})."""
     request = read_json(os.path.join(folder, "request.json"))
@@ -125,7 +125,8 @@ def run(folder, until=None, report=print, ai=True, sheet=False):
         pass
     # the masking environment
     import make_mask
-    masked = make_mask.run(folder, os.path.basename(project), "points" if until in ("points", "centre") else None, ai, report)
+    masked = make_mask.run(folder, os.path.basename(project), "points" if until in ("points", "centre") else None, ai, report,
+                           mask_settings)
     if masked.get("stopped"):
         return masked
     try:
@@ -179,6 +180,7 @@ def main():
     p.add_argument("--until", choices=["points"], help="stop after the points (for the user to move them)")
     p.add_argument("--no-ai", action="store_true", help="the judges without the vision AI")
     p.add_argument("--chat", action="store_true", help="every step and judge also in the project's chat on the page")
+    p.add_argument("--mask", help='mask settings replacing the AI\'s, as JSON: \'{"room": 0}\' (use, grow, room)')
     p.add_argument("--check-sheet", action="store_true", help="a before / after picture from three sides (Blender)")
     a = p.parse_args()
     if a.edit:
@@ -189,7 +191,8 @@ def main():
         from edit_request import new_request
         folder = new_request(a.project, a.part, a.change, a.picture)
     report = chat_reporter(a.project) if a.chat else print
-    print(json.dumps(run(folder, a.until, report, ai=not a.no_ai, sheet=a.check_sheet), indent=1, default=str))
+    print(json.dumps(run(folder, a.until, report, ai=not a.no_ai, sheet=a.check_sheet,
+                         mask_settings=json.loads(a.mask) if a.mask else None), indent=1, default=str))
 
 
 if __name__ == "__main__":

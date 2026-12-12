@@ -38,8 +38,9 @@ def newer(a, b):
     return not os.path.exists(b) or os.path.getmtime(a) > os.path.getmtime(b)
 
 
-def run(folder, project=None, until=None, ai=True, report=print):
-    """The masking environment for the edit in `folder`. Returns {"stopped": "points", ...} or the mask's judge."""
+def run(folder, project=None, until=None, ai=True, report=print, settings=None):
+    """The masking environment for the edit in `folder`. Returns {"stopped": "points", ...} or the mask's judge.
+    settings: mask settings that replace the AI's ({"use", "grow", "room"}; a test may set them)."""
     import centre_point
     request = read_json(os.path.join(folder, "request.json"))
     judged = read_json(os.path.join(folder, "prompt_judge.json")) if os.path.isfile(os.path.join(folder, "prompt_judge.json")) else {}
@@ -51,6 +52,12 @@ def run(folder, project=None, until=None, ai=True, report=print):
         # something added onto the body (boots on the feet, a hat) keeps centre_point's mask too, the part AND the space
         # around it: with only the empty space VoxHammer made nothing (1 new voxel for boots, Nov 26 night): the body's
         # surface there has to be made new as well, as the booted foot
+        if settings:
+            centre_point.move(folder, 0, mask=settings)
+            result = read_json(points_path)
+            result["moved"] = False
+            write_json(points_path, result)
+            report(f"3.1 the mask's settings set by the test: {settings}")
     if until == "points":
         return {"stopped": "points", "points": read_json(points_path)}
     judge_path = os.path.join(folder, "mask_judge.json")

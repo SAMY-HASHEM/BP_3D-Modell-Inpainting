@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T02:54:50 from the folders and pipeline/scenario.json (commit 736a842 2026-11-26 Masking: an added thing (boots, a hat) masks the part and the space around it, not only the space).
+Built 2026-11-26T03:42:42 from the folders and pipeline/scenario.json (commit 5a99669 2026-11-26 Result judge: the expected photo's figure from the model as it was plus all that is not background, a).
 
 ```mermaid
 flowchart TD

@@ -8,7 +8,7 @@ tests (e.g. a hand becoming a hand holding a knife) so that there is test data t
 Every test is an item of the queue (playground/night_tests/queue.json), read again before every test: tests can be
 added, changed or skipped while it runs. An item:
     {"id": "t01_boots", "base": "test_25nov_1556_mushroom", "part": "feet", "change": "short red boots",
-     "picture": "path/to/part.png" (optional), "project": "night_mushroom" (optional: tests with the same project
+     "picture": "path/to/part.png" (optional), "mask": {"room": 0} (optional: the mask's settings instead of the AI's), "project": "night_mushroom" (optional: tests with the same project
      build on each other, the loop of edits), "ai": true, "skip": false}
 Each test runs edit_part.py's whole edit in its own process (a crash or a hang costs that test only; at most
 --per-test minutes), in playground/outputs/inpainting/<project>/ (so the Inpainting page shows it the next day),
@@ -91,7 +91,7 @@ def run_one(item, minutes, out):
     except Exception as e:  # noqa: BLE001
         log(f"   chat: {e}")
     cmd = [sys.executable, _paths.script("edit_part.py"), folder, "--edit", os.path.basename(edit), "--chat"] + \
-          ([] if item.get("ai", True) else ["--no-ai"])
+          ([] if item.get("ai", True) else ["--no-ai"]) + (["--mask", json.dumps(item["mask"])] if item.get("mask") else [])
     with open(os.path.join(edit, "night_log.txt"), "w") as f:
         try:
             code = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT, timeout=minutes * 60,
@@ -167,9 +167,19 @@ def main():
     p.add_argument("--queue", default=os.path.join(HOME, "queue.json"))
     p.add_argument("--per-test", type=float, default=80, help="minutes at most per test")
     p.add_argument("--no-upload", action="store_true")
+    p.add_argument("--until", help="the end as HH:MM today (instead of --hours)")
+    p.add_argument("--wait-pid", type=int, help="start when this process (a runner before this one) has ended")
     a = p.parse_args()
     os.makedirs(HOME, exist_ok=True)
+    if a.wait_pid:
+        log(f"waiting for the runner {a.wait_pid} to end")
+        while os.path.exists(f"/proc/{a.wait_pid}"):
+            time.sleep(20)
     deadline = time.time() + a.hours * 3600
+    if a.until:
+        h, m = map(int, a.until.split(":"))
+        now = time.localtime()
+        deadline = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, h, m, 0, 0, 0, -1))
     day = time.strftime("%Y-%m-%d")
     done_path = os.path.join(HOME, "results.json")
     cloud_folder = f"night_tests_{day}"
