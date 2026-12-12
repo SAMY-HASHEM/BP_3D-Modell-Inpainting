@@ -764,8 +764,19 @@ class Page(BaseHTTPRequestHandler):
                     return self.answer({"error": "not there"}, 404)
                 kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
                 return self.send(open(path, "rb").read(), kind, extra=[("Cache-Control", "no-cache")])
-            if address.path == "/":
+            if address.path == "/" and not VIEW_ONLY:  # the Studio (ui_ux/): its addresses from here, not from studio/
+                html = open(os.path.join(UI_UX, "index.html"), "rb").read().replace(b'<base href="../">', b'<base href="./">', 1)
+                return self.send(html, "text/html; charset=utf-8", extra=[("Cache-Control", "no-store")])
+            if address.path == "/old":
+                self.send_response(301)
+                self.send_header("Location", "old/")
+                self.end_headers()
+                return
+            if address.path in ("/", "/old/"):  # the old page (web/inpainting.html), kept until the Studio has everything;
+                # a guest's page (--view-only) is still the old one (the Studio has no view-only yet)
                 html = open(PAGE, "rb").read()
+                if address.path == "/old/":  # its addresses are relative to the root
+                    html = html.replace(b"<head>", b'<head>\n<base href="../">', 1)
                 if VIEW_ONLY:  # the same page, its controls that change something hidden, and a banner saying so
                     html = html.replace(b"</head>", VIEW_ONLY_HEAD.encode() + b"</head>", 1)
                 return self.send(html, "text/html; charset=utf-8", extra=[("Cache-Control", "no-store")])
