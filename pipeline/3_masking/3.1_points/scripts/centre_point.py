@@ -115,6 +115,17 @@ def in_straight_band(points, masks, maps, views, report=print, margin=0.03):
     return points[keep]
 
 
+CLEARER = [(r"\b(?<!bow )tie\b", "necktie")]  # words the part finder mixes up: Furia's "tie" was found on her belt
+# and the back of her trousers, and most of the torso was made again (Nov 30)
+
+
+def clearer(words):
+    """The words for the part finder, with the ones it mixes up said clearly."""
+    for pattern, better in CLEARER:
+        words = re.sub(pattern, better, words)
+    return words
+
+
 def find_in_photos(pictures, words, figures=None, report=print):
     """The part's mask in each photo (None where it is not seen, or where the whole figure was taken for it), and a
     note per photo. figures: per photo, where the model is (its silhouette). Frees the GPU afterwards."""
@@ -235,7 +246,7 @@ def find(model_path, words, out, project=None, expected=None, report=print):
     pictures, maps, views = photos(model_path)
     from views12 import photograph
     figures = [np.isfinite(d) for d in photograph.depths]
-    masks, notes = find_in_photos(pictures, words, figures, report)
+    masks, notes = find_in_photos(pictures, clearer(words), figures, report)
     seen = sum(m is not None for m in masks)
     points, how = np.zeros((0, 3)), "none"
     if seen >= 2:
