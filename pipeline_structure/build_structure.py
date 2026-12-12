@@ -1,10 +1,12 @@
 """The pipeline's structure, read from the folders (they are the one truth; this file is never edited by hand).
 
-    python pipeline_structure/build_structure.py          writes structure.json, structure.md and, when something
-                                                         changed, a snapshot in history/
+    python pipeline_structure/build_structure.py              writes structure.json (the live data, for the map)
+    python pipeline_structure/build_structure.py --snapshot   and, when the structure changed, structure.md and a
+                                                             snapshot in history/ (the git hook, before every commit)
 
-Runs by itself before every git commit (.git/hooks/pre-commit adds structure.md and the new snapshot to the commit)
-and whenever the map is opened (the Inpainting page's Dev button: /structure).
+Runs whenever the map is opened (the Inpainting page's Dev button: /structure), and before every git commit with
+--snapshot (.git/hooks/pre-commit adds structure.md and the new snapshot to the commit): the history holds the states
+that were committed, not the half-done ones seen while working.
 
     structure.json   the live data with dates and sizes (rebuilt every time; not in git)
     structure.md     the structure as a table + a Mermaid diagram (in git, rewritten only when the structure changed)
@@ -313,11 +315,15 @@ def page_with(s):
 
 
 def main():
+    import sys
     s = build()
     path = os.path.join(HERE, "structure.json")  # always fresh (dates, sizes); not in git
     with open(path + ".new", "w") as f:
         json.dump(s, f, indent=1)
     os.replace(path + ".new", path)
+    if "--snapshot" not in sys.argv[1:]:
+        print(f"structure: {sum(len(p['nodes']) for p in s['processes'])} nodes (structure.json)")
+        return
     hist = os.path.join(HERE, "history")
     os.makedirs(hist, exist_ok=True)
     known = sorted(f for f in os.listdir(hist) if f.endswith(".json"))
