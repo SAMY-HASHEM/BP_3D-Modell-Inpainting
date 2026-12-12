@@ -90,7 +90,8 @@ def chat_path(name):
 
 
 def save(path, data):
-    json.dump(data, open(path + ".tmp", "w"), indent=1, ensure_ascii=False)
+    with open(path + ".tmp", "w") as f:  # closed (and so written out) before it takes the old file's place
+        json.dump(data, f, indent=1, ensure_ascii=False)
     os.replace(path + ".tmp", path)  # whole or not at all
 
 
@@ -105,6 +106,10 @@ def step_message(plan, index):
 
 
 def new_chat(name, plan):
+    if plan.get("start") == "model":  # the scenario's second choice: an own 3D model, inpainted right away
+        return {"messages": [{"who": "inpainting", "text": f"A new project from your own 3D model: **{name}**.\nI'm importing "
+                              "it now; when it is ready you choose the parts to edit, one at a time."}],
+                "step": 0, "announced": {}, "planned": True}
     if not plan.get("sources") and not plan.get("source"):
         return {"messages": [{"who": "inpainting", "text": f"A new character: **{name}**.\nSend me one or more pictures of "
                               "it with the picture button below (or drop or paste them here). Front, back, coloured or grey: all help. "
@@ -174,6 +179,9 @@ def follow(name, plan, chat):
                 "buttons": ["remake_pictures"] if part.get("no3d") else ["make_3d", "remake_pictures"]})
             if apose_done:  # the reference has no 3D step: on to the next part
                 next_step(plan, chat)
+        if "model" in files and seen.get("model") != stamp["model"] and part.get("quiet"):  # the scenario's own
+            seen["model"] = stamp["model"]; changed = True  # models (an import, the edits) say themselves what they are
+            continue
         if "model" in files and seen.get("model") != stamp["model"]:
             seen["model"] = stamp["model"]; changed = True
             chat["messages"].append({"who": "inpainting", "part": part["id"],
@@ -214,7 +222,8 @@ def chat_state(name):
         m["n"] = i
     return {"messages": chat["messages"], "step": chat["step"], "parts": {p["id"]: p for p in plan["parts"]},
             "source_url": plan.get("source_url"), "source_urls": plan.get("source_urls", []), "waiting": waiting(name),
-            "thinking": unanswered(name) is not None}
+            "thinking": unanswered(name) is not None, "start": plan.get("start"), "ready": plan.get("ready"),
+            "importing": plan.get("importing"), "edits": plan.get("edits", [])}
 
 
 def waiting(name):
@@ -470,6 +479,13 @@ def state(name):
                            if os.path.isfile(os.path.join(PROJECT, src)) else None for i, src in enumerate(sources)]
     if any(plan["source_urls"]):
         plan["source_url"] = next(u for u in plan["source_urls"] if u)
+    base = os.path.join(folder, "base_3d")  # the scenario's meeting point: a rigged model, ready to edit
+    ready = _json(os.path.join(base, "ready.json"))
+    if ready is None and os.path.isfile(os.path.join(base, "shape.glb")):
+        ready = {"source": "generated", "rigged": os.path.isfile(os.path.join(base, "rig.npz")), "how": "made first"}
+    plan["ready"] = ready
+    plan["importing"] = os.path.isfile(os.path.join(folder, "import_request.json"))
+    plan["edits"] = edits_state(name)
     return plan
 
 
@@ -542,6 +558,131 @@ def ask_plan(folder, note=""):
     save(os.path.join(folder, "plan_request.json"), {"do": "plan", "note": note, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
 
 
+# ---- the scenario's second choice (an own 3D model, 2.0 import) and the edits part by part (2.1 to 2.5)
+MODEL_FILES = (".glb", ".gltf", ".obj", ".ply", ".stl", ".fbx")
+EDIT_FILES = ("centre.jpg", "check.jpg", "before.png", "after_seed1.png", "after_seed2.png", "part_picture.png",
+              "model_seed1.glb", "model_seed2.glb", "mask_blender.glb")
+BASE_FILES = ("shape.glb", "rig_rigged.glb", "uploaded.glb", "rig.jpg")
+SERVABLE = set(FILES) | set(EDIT_FILES) | set(BASE_FILES)
+EDIT_ID = re.compile(r"^\d\d_[a-z0-9_]{1,30}$")
+
+
+def new_model_project(name, model):
+    """A new project from the user's own 3D model: sources/model.<ext> and the request to import it (the worker reads
+    it, joins its meshes and rigs it when it has no skeleton: 2.0 import)."""
+    name = (name or "").strip().lower().replace(" ", "_")
+    if not NAME.match(name):
+        raise ValueError("a name with letters, digits, - and _ only (at most 40)")
+    ext = os.path.splitext(str((model or {}).get("name", "")))[1].lower()
+    if ext not in MODEL_FILES:
+        raise ValueError(f"a 3D model is one of {', '.join(MODEL_FILES)}")
+    data = base64.b64decode(str(model.get("data", "")).split(",", 1)[-1])
+    if not data:
+        raise ValueError("the model file is empty")
+    if len(data) > 400e6:
+        raise ValueError("the model is over 400 MB")
+    folder = os.path.join(ROOT, name)
+    if os.path.exists(folder):
+        raise ValueError(f"there is a project {name!r} already")
+    os.makedirs(os.path.join(folder, "sources"))
+    path = os.path.join(folder, "sources", "model" + ext)
+    with open(path, "wb") as f:
+        f.write(data)
+    save(os.path.join(folder, "inpainting.json"), {"name": name, "start": "model", "sources": [], "parts": []})
+    save(os.path.join(folder, "import_request.json"), {"file": os.path.relpath(path, PROJECT), "file_name": model.get("name"),
+                                                      "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    return name
+
+
+def _json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def edits_state(name):
+    """Every edit of the project, for the page: the request, where it stands, the point and the box, the judges, the
+    result, and its pictures and models (addresses with their times)."""
+    folder = os.path.join(ROOT, name, "edits")
+    out = []
+    for edit in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        here = os.path.join(folder, edit)
+        request = _json(os.path.join(here, "request.json"))
+        if not EDIT_ID.match(edit) or not request:
+            continue
+        files = {f.replace(".", "_"): f"files/{name}/edits/{edit}/{f}?t={int(os.path.getmtime(os.path.join(here, f)))}"
+                 for f in EDIT_FILES if os.path.isfile(os.path.join(here, f))}
+        centre, result, run = (_json(os.path.join(here, f)) for f in ("centre.json", "result.json", "run.json"))
+        stage = ("done" if result else "working" if run and run.get("until") is None else
+                 "finding" if run else "placed" if centre else "asked")
+        out.append({"id": edit, "part": request.get("part"), "change": request.get("change"), "stage": stage,
+                    "model": os.path.relpath(request.get("model", ""), os.path.join(ROOT, name)),
+                    "centre": centre and {k: centre.get(k) for k in ("centre", "ai_centre", "box", "how", "found_in", "of",
+                                                                     "region", "voxels", "pieces", "moved")},
+                    "centre_check": _json(os.path.join(here, "centre_check.json")),
+                    "mask": _json(os.path.join(here, "mask.json")), "result": result, "files": files})
+    return out
+
+
+def edit_folder(name, edit):
+    if not EDIT_ID.match(str(edit or "")):
+        raise ValueError(f"no edit {edit!r}")
+    folder = os.path.join(os.path.dirname(plan_path(name)), "edits", edit)
+    if not os.path.isfile(os.path.join(folder, "request.json")):
+        raise ValueError(f"no edit {edit!r}")
+    return folder
+
+
+def new_edit(name, part, change, picture=None):
+    """2.1: a request (which part, what it should become, its picture), and the AI is asked for the centre point."""
+    import tempfile
+    from edit_request import new_request
+    project = os.path.dirname(plan_path(name))
+    running = [e for e in edits_state(name) if e["stage"] in ("finding", "working")]
+    if running:
+        raise ValueError(f"wait: the edit of the {running[0]['part']} is still being made")
+    path = None
+    if picture:
+        data = base64.b64decode(str(picture.get("data", "")).split(",", 1)[-1])
+        if len(data) > 30e6:
+            raise ValueError("the part's picture is over 30 MB")
+        path = os.path.join(tempfile.mkdtemp(), "part" + (os.path.splitext(str(picture.get("name", "")))[1].lower() or ".png"))
+        with open(path, "wb") as f:
+            f.write(data)
+    folder = new_request(project, part, change, path)
+    save(os.path.join(folder, "run.json"), {"until": "centre", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+    return os.path.basename(folder)
+
+
+def edit_box(name, edit, centre=None, box=None):
+    """2.2: the user moved the point and/or changed the box (its place, size, turn; use, grow, room)."""
+    from centre_point import move
+    folder = edit_folder(name, edit)
+    if box is not None:
+        box = {k: v for k, v in box.items() if k in ("centre", "size", "turn", "use", "grow", "room")}
+        if "use" in box:
+            from cube_area import USES
+            if box["use"] not in USES:
+                raise ValueError(f"the box's use is one of {', '.join(USES)}")
+        for k in ("centre", "size", "turn"):
+            if k in box and (len(box[k]) != 3 or not all(isinstance(v, (int, float)) for v in box[k])):
+                raise ValueError(f"the box's {k} is three numbers")
+        if "size" in box and min(box["size"]) <= 0:
+            raise ValueError("the box needs a size")
+    with LOCK:
+        return move(folder, centre, box)
+
+
+def edit_go(name, edit):
+    """On from the point: the mask, the picture of the change, VoxHammer, the judge (the worker)."""
+    folder = edit_folder(name, edit)
+    if os.path.isfile(os.path.join(folder, "result.json")):
+        raise ValueError("this edit is done: ask for a new one")
+    save(os.path.join(folder, "run.json"), {"until": None, "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
+
+
 class Page(BaseHTTPRequestHandler):
     def log_message(self, *args):  # quiet: the page asks every two seconds
         pass
@@ -599,7 +740,7 @@ class Page(BaseHTTPRequestHandler):
                 name, rel = address.path[len("/files/"):].split("/", 1)
                 folder = os.path.realpath(os.path.join(ROOT, name))
                 path = os.path.realpath(os.path.join(folder, urllib.parse.unquote(rel)))
-                if not path.startswith(folder + os.sep) or os.path.basename(path) not in FILES:
+                if not path.startswith(folder + os.sep) or os.path.basename(path) not in SERVABLE:
                     return self.answer({"error": "not allowed"}, 403)
                 return self.file(path)
             return self.answer({"error": "no such page"}, 404)
@@ -617,7 +758,18 @@ class Page(BaseHTTPRequestHandler):
                 place_by_hand(data.get("project", ""), data.get("id"), data.get("manual"))
                 return self.answer({"saved": True})
             if urllib.parse.urlparse(self.path).path == "/api/new":
+                if data.get("model"):  # the scenario's second choice: an own 3D model
+                    return self.answer({"name": new_model_project(data.get("name"), data.get("model"))})
                 return self.answer({"name": new_project(data.get("name"), data.get("files"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit":
+                return self.answer({"edit": new_edit(data.get("project", ""), data.get("part"), data.get("change"), data.get("picture"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_box":
+                return self.answer({"centre": edit_box(data.get("project", ""), data.get("edit"), data.get("centre"), data.get("box"))})
+            if urllib.parse.urlparse(self.path).path == "/api/edit_go":
+                if data.get("box") is not None:
+                    edit_box(data.get("project", ""), data.get("edit"), None, data.get("box"))
+                edit_go(data.get("project", ""), data.get("edit"))
+                return self.answer({"going": True})
             if urllib.parse.urlparse(self.path).path == "/api/say":
                 say(data.get("project", ""), data.get("text", ""), data.get("action"), data.get("part"), data.get("files"))
                 return self.answer({"saved": True})

@@ -1,0 +1,74 @@
+"""The Inpainting page's scenario: a project from an own 3D model, the edit's stages, and the box the user may send.
+
+    cd pipeline/5_front_ends/tests && python -m unittest discover -s .
+"""
+import base64
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "scripts"))
+import inpainting_page as page  # noqa: E402
+
+
+class Scenario(unittest.TestCase):
+    def setUp(self):
+        self.old = page.ROOT
+        page.ROOT = tempfile.mkdtemp()
+
+    def tearDown(self):
+        page.ROOT = self.old
+
+    def glb(self):
+        import trimesh
+        path = os.path.join(page.ROOT, "ball.glb")
+        trimesh.creation.icosphere().export(path)
+        with open(path, "rb") as f:
+            return {"name": "ball.glb", "data": "data:model/gltf-binary;base64," + base64.b64encode(f.read()).decode()}
+
+    def test_an_own_model(self):
+        name = page.new_model_project("My Knight", self.glb())
+        self.assertEqual(name, "my_knight")
+        st = page.chat_state(name)
+        self.assertTrue(st["importing"])
+        self.assertIsNone(st["ready"])
+        self.assertIn("own 3D model", st["messages"][0]["text"])
+        with self.assertRaises(ValueError):
+            page.new_model_project("my_knight", self.glb())  # there already
+        with self.assertRaises(ValueError):
+            page.new_model_project("other", {"name": "x.png", "data": "data:,abc"})
+        with self.assertRaises(ValueError):  # nothing to edit before the model is in
+            page.new_edit(name, "boots", "sneakers")
+
+    def test_an_edit_goes_through_its_stages(self):
+        name = page.new_model_project("knight", self.glb())
+        base = os.path.join(page.ROOT, name, "base_3d")
+        os.makedirs(base)
+        open(os.path.join(base, "shape.glb"), "wb").close()
+        os.remove(os.path.join(page.ROOT, name, "import_request.json"))
+        edit = page.new_edit(name, "boots", "red sneakers")
+        self.assertEqual(page.edits_state(name)[0]["stage"], "finding")
+        with self.assertRaises(ValueError):  # one edit at a time
+            page.new_edit(name, "hat", "a straw hat")
+        folder = page.edit_folder(name, edit)
+        os.remove(os.path.join(folder, "run.json"))
+        with open(os.path.join(folder, "centre.json"), "w") as f:
+            json.dump({"centre": [0, 0, 0], "how": "found", "box": {"centre": [0, 0, 0], "size": [1, 1, 1], "use": "space"}}, f)
+        self.assertEqual(page.edits_state(name)[0]["stage"], "placed")
+        moved = page.edit_box(name, edit, [0.1, 0, 0], {"size": [2, 1, 1], "use": "part_space", "grow": 3})
+        self.assertTrue(moved["moved"])
+        self.assertEqual(moved["box"]["size"], [2, 1, 1])
+        for bad in ({"use": "everything"}, {"size": [0, 1, 1]}, {"centre": [1, 2]}):
+            with self.assertRaises(ValueError):
+                page.edit_box(name, edit, None, bad)
+        page.edit_go(name, edit)
+        self.assertEqual(page.edits_state(name)[0]["stage"], "working")
+        with self.assertRaises(ValueError):
+            page.edit_folder(name, "../../etc")
+
+
+if __name__ == "__main__":
+    unittest.main()

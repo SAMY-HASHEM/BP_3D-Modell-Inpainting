@@ -7,8 +7,8 @@ The user's request (2.1: which part, what it should become, a picture of it) ->
     2.4 the picture    a photo of the model from the side that shows the part best (2.4a), the picture model paints
                        the change on it (the part's picture as the design to copy)
     2.5b inversion     VoxHammer: the masked area made new to fit the picture, everything else kept exactly
-    the judge          how much of the mask really changed; under half, once more with another seed (the user's rule:
-                       a masked place that did not change is made again)
+    the judge          2.5b change_check: did the masked area's surface really change, did the rest stay? A masked
+                       place that did not change is made again with another seed (the user's rule)
     -> result.json (accepted: the next edit starts from it) and check.jpg (before / after from three sides)
 
     python pipeline/2_inpainting/scripts/edit_part.py <project> --part boots --change "short red sneakers" [--picture p.png] [--until centre]
@@ -31,7 +31,6 @@ import numpy as np
 
 PY = sys.executable
 BLENDER = os.environ.get("BLENDER") or os.path.join(_paths.PROJECT, "blender", "blender")
-CHANGED = 0.5  # the share of the mask that must really change (else another seed; 0.4 let one small shoe pass)
 SEEDS = (1, 2)
 LEVEL = [(0, 0), (90, 0), (180, 0), (270, 0)]  # the photos the picture model paints on: front, her left, back, right
 
@@ -193,23 +192,28 @@ def run(folder, until=None, report=print):
     if mask["verdict"] == "redo":
         report("the box's judge says redo: " + "; ".join(f["say"] for f in mask["findings"]))
         return {"stopped": "mask", "judge": mask}
+    import change_check
+    points = np.load(os.path.join(folder, "mask_points.npy"))
     best = None
     for seed in SEEDS:
         step_picture(folder, request, centre, seed, report)
         model, voxels, new = step_inversion(folder, request, mask, seed, report)
-        changed = new / max(mask.get("voxels", 0), 1)
-        report(f"   seed {seed}: {new:,} of {voxels:,} voxels new; {changed:.0%} of the mask's {mask.get('voxels', 0):,}")
-        if model and (best is None or changed > best[1]):
-            best = (model, changed, seed)
-        if model and changed >= CHANGED:
+        if not model:
+            continue
+        judged = change_check.check(request["model"], model, points)
+        report(f"   seed {seed}: {judged['say']}")
+        score = judged["inside"] - (1 if judged["verdict"] == "spilled" else 0)
+        if best is None or score > best[1]:
+            best = (model, score, seed, judged)
+        if judged["verdict"] == "ok":
             break
     if best is None:
         result = {"accepted": False, "model": None, "say": "the inversion failed twice: see log_seed*.txt"}
     else:
-        model, changed, seed = best
-        result = {"accepted": changed >= CHANGED, "model": model, "seed": seed, "changed": round(changed, 3),
-                  "say": "the masked area changed" if changed >= CHANGED else
-                         f"only {changed:.0%} of the masked area changed: look at it before going on",
+        model, _, seed, judged = best
+        result = {"accepted": judged["verdict"] == "ok", "model": model, "seed": seed, "changed": judged["inside"],
+                  "outside": judged["outside"], "judge": judged,
+                  "say": judged["say"] if judged["verdict"] == "ok" else judged["say"] + ": look at it before going on",
                   "check": check_sheet(folder, request["model"], model, request["part"])}
     result["made"] = time.strftime("%Y-%m-%d %H:%M:%S")
     write_json(os.path.join(folder, "result.json"), result)

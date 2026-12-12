@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-25T23:50:14 from the folders and pipeline/scenario.json (commit ed3a9a6 2026-11-25 inpainting_auto.py: the base body's make_model.py called at its new place (process 1's scripts)).
+Built 2026-11-26T00:01:24 from the folders and pipeline/scenario.json (commit 29d9b4d 2026-11-25 build_structure.py: snapshots and structure.md only from the commit hook (--snapshot); opening the ma).
 
 ```mermaid
 flowchart TD
@@ -91,7 +91,7 @@ flowchart TD
 | 2.4d line up | line_up.py | — | — | yes | 2026-11-25 |
 | 2.4e marking | marking.py | — | — | yes | 2026-11-25 |
 | 2.5a encode | — | — | — | yes | 2026-11-25 |
-| 2.5b inversion | inpaint.py, inversion.py | edit_judge.py, grid_judge.py, size_check.py | — | yes | 2026-11-25 |
+| 2.5b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, size_check.py | — | yes | 2026-11-25 |
 | 2.5c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-25 |
 | 2.6 colours | — | — | — | yes | 2026-11-25 |
 
