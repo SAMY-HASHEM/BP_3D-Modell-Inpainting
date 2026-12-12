@@ -64,6 +64,29 @@ class Import(unittest.TestCase):
         import import_check
         self.assertNotIn("size", [f["what"] for f in import_check.check(os.path.join(self.folder, "g"))["findings"]])
 
+    def test_old_specular_glossiness_colours_are_read(self):  # Furia: red skin, white in the page's 3D view
+        import json, struct, trimesh
+        box = trimesh.creation.box()
+        path = os.path.join(self.folder, "old.glb")
+        box.export(path)
+        data = open(path, "rb").read()
+        n = struct.unpack("<I", data[12:16])[0]
+        doc = json.loads(data[20:20 + n])
+        doc["materials"] = [{"name": "Piel", "extensions": {"KHR_materials_pbrSpecularGlossiness": {
+            "diffuseFactor": [0.77, 0.03, 0.03, 1.0], "glossinessFactor": 0.5}}}]
+        doc["meshes"][0]["primitives"][0]["material"] = 0
+        doc["extensionsUsed"] = doc["extensionsRequired"] = ["KHR_materials_pbrSpecularGlossiness"]
+        body = json.dumps(doc).encode(); body += b" " * (-len(body) % 4)
+        rest = data[20 + n:]
+        out = struct.pack("<II", len(body), 0x4E4F534A) + body + rest
+        open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 12 + len(out)) + out)
+        self.assertEqual(im.standard_materials(path), 1)
+        mesh, how = im.textured(trimesh.load(path, force="mesh"))  # a colour without UVs: one colour, not grey
+        self.assertEqual(how, "one colour")
+        colour = np.asarray(mesh.visual.material.baseColorTexture.convert("RGB"))[0, 0]
+        self.assertGreater(int(colour[0]), 150)
+        self.assertLess(int(colour[1]), 30)
+
     def test_giant_far_props_are_left_out(self):  # the Among Us file: arms and glasses 100x the body, far away
         body = textured_box((200, 80, 120), [0, 0, 0])
         prop = textured_box((20, 20, 20), [5000, 0, 0])
