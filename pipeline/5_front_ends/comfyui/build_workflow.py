@@ -132,12 +132,12 @@ picture shows is skipped.
 **5 Final**: Combine (the head wins where parts overlap) -> Hair strands (Blender Geometry Nodes)
 -> Compare: base vs final, in colour and as clay.
 
-ComfyUI only re-runs what changed. Every result also stays in `outputs/pipeline/<name>/<node>/`,
+ComfyUI only re-runs what changed. Every result also stays in `playground/outputs/pipeline/<name>/<node>/`,
 so a restart computes nothing twice. The GPU runs one node at a time."""
 
 
 def layout():
-    pictures = node("BP_Pictures", (0, 0), "1 Pictures", name="morrigan", folder="pictures/local model")
+    pictures = node("BP_Pictures", (0, 0), "1 Pictures", name="morrigan", folder="playground/pictures/local model")
     added = node("BP_AddPicture", (0, 200), "Add picture (switch on to use)", mode=4, pictures=ref(pictures))
     video = node("BP_AddVideo", (0, 560), "Add video (switch on to use)", mode=4, pictures=ref(added), frames=12)
     node("PreviewImage", (360, 0), "all pictures", size=(420, 380), images=ref(pictures, 1))

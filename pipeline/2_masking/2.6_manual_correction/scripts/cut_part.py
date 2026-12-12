@@ -7,7 +7,7 @@ book instead: its other sides from the picture AI, its own 3D model, placed in 3
 colours from its own model. This writes that picture (the part on grey, square, with a margin) and a data sheet as
 data_sheet.py writes one, so the flow's part nodes take it as they take an uploaded picture.
 
-    python pipeline/2_masking/2.6_manual_correction/scripts/cut_part.py outputs/x/work/03_edit/<id> --out outputs/x/work/03a_cut/<id> [--what "a golden tiara"]
+    python pipeline/2_masking/2.6_manual_correction/scripts/cut_part.py playground/outputs/x/work/03_edit/<id> --out playground/outputs/x/work/03a_cut/<id> [--what "a golden tiara"]
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

@@ -3,11 +3,11 @@
 For trying settings (resolution, steps, guidance, faces ...) on the same pictures without sitting next
 to it. By default one job at a time, so only one GPU of the shared server is used.
 
-    python3 pipeline/99_archive/scripts/try_settings.py pictures/dasle/view_*.png --try "--resolution 1536 --max-tokens 49152" \
+    python3 pipeline/99_archive/scripts/try_settings.py playground/pictures/dasle/view_*.png --try "--resolution 1536 --max-tokens 49152" \
         --try "--steps 50" --try "--guidance 10" --parallel 1
 
 Every --try is added to the common options (--common, default "--resolution 1024 --steps 25").
-Results land in outputs/cloud/ as usual; a summary line per job is printed when it is done.
+Results land in playground/outputs/cloud/ as usual; a summary line per job is printed when it is done.
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

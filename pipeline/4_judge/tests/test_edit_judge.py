@@ -1,9 +1,13 @@
-"""The judge's verdict (scripts/pipeline/edit_judge.py: verdict_of), without GPU, AI or pictures."""
+"""The judge's verdict (pipeline/4_judge/scripts/edit_judge.py: verdict_of), without GPU, AI or pictures."""
 import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "pipeline"))
+_d = os.path.dirname(os.path.realpath(__file__))  # up to the project (the folder with activate.sh)
+while _d != os.path.dirname(_d) and not os.path.exists(os.path.join(_d, "activate.sh")):
+    _d = os.path.dirname(_d)
+sys.path.insert(0, os.path.join(_d, "pipeline", "0_common", "scripts"))
+import _paths  # noqa: E402,F401  (every node's scripts)
 from edit_judge import verdict_of  # noqa: E402
 
 

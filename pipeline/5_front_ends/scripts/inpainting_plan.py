@@ -5,7 +5,7 @@ Always: 00 the whole character in an A-pose, 01 the base body (the same body wit
 a matte grey shop mannequin: what every piece is put on), then every piece Qwen3-VL finds made alone: hair, what is worn on the
 head, each piece of clothing (empty, as on an invisible mannequin), gloves, shoes, accessories, props.
 
-    python pipeline/5_front_ends/scripts/inpainting_plan.py outputs/inpainting/<name>      # reads its sources/, writes its inpainting.json
+    python pipeline/5_front_ends/scripts/inpainting_plan.py playground/outputs/inpainting/<name>      # reads its sources/, writes its inpainting.json
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -204,7 +204,7 @@ def make_plan(folder, cpu=False, note="", model=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("folder", help="outputs/inpainting/<name> with its pictures in sources/")
+    p.add_argument("folder", help="playground/outputs/inpainting/<name> with its pictures in sources/")
     p.add_argument("--cpu", action="store_true")
     p.add_argument("--note", default="", help="what the user wrote with the pictures")
     a = p.parse_args()

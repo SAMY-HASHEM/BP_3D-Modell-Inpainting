@@ -1,8 +1,8 @@
 # Generated 3D models and logs (large files, can be regenerated)
-outputs/
+playground/outputs/
 
 # Input pictures from the internet (belong to other artists)
-pictures/
+playground/pictures/
 
 # PyCharm personal settings
 .idea/

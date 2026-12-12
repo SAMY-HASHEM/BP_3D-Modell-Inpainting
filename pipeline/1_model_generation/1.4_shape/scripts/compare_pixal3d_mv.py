@@ -13,7 +13,7 @@ so every view needs its camera. A sheet doesn't say them; they are made here:
 
     source activate.sh
     python pipeline/1_model_generation/1.4_shape/scripts/compare_pixal3d_mv.py grey_front.png:0 grey_a.png:auto grey_back.png:180 grey_b.png:auto \
-        --colour colour_front.png colour_a.png colour_back.png colour_b.png --fit P3.glb --name P7 --out outputs/x
+        --colour colour_front.png colour_a.png colour_back.png colour_b.png --fit P3.glb --name P7 --out playground/outputs/x
 
 --colour: the colour step sees these views instead (the same order and angles: recommendation 1, the shape from grey
 views, the colours from coloured ones); they are framed the same way, by their own sheet's front figure.

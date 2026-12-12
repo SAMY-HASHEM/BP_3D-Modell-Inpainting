@@ -1,8 +1,8 @@
-"""Tests of the web page's back end (scripts/pipeline/flow_page.py) and of the edit node, without GPU, server or browser.
+"""Tests of the web page's back end (pipeline/5_front_ends/scripts/flow_page.py) and of the edit node, without GPU, server or browser.
 
     python -W ignore::ResourceWarning -m unittest discover tests      # any Python 3, from the project folder
 
-Everything is written into a temporary folder: the project's own flows/ and pictures/ are not touched.
+Everything is written into a temporary folder: the project's own flows/ and playground/pictures/ are not touched.
 """
 import json
 import os
@@ -15,8 +15,12 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(PROJECT, "scripts", "pipeline"))
+_d = os.path.dirname(os.path.realpath(__file__))  # up to the project (the folder with activate.sh)
+while _d != os.path.dirname(_d) and not os.path.exists(os.path.join(_d, "activate.sh")):
+    _d = os.path.dirname(_d)
+sys.path.insert(0, os.path.join(_d, "pipeline", "0_common", "scripts"))
+import _paths  # noqa: E402,F401  (every node's scripts)
+PROJECT = _paths.PROJECT
 
 import accounts  # noqa: E402
 import flow as flows  # noqa: E402
@@ -31,10 +35,10 @@ class InTemporaryProject(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         root = os.path.realpath(self.temporary.name)
         self.root = root
-        patches = [mock.patch.object(core, "PROJECT", root), mock.patch.object(core, "OUTPUTS", os.path.join(root, "outputs")),
+        patches = [mock.patch.object(core, "PROJECT", root), mock.patch.object(core, "OUTPUTS", os.path.join(root, "playground", "outputs")),
                    mock.patch.object(page, "FLOWS", os.path.join(root, "flows")),
                    mock.patch.object(page, "HAND", os.path.join(root, "flows", "hand")),
-                   mock.patch.object(page, "UPLOADS", os.path.join(root, "pictures", "uploads")),
+                   mock.patch.object(page, "UPLOADS", os.path.join(root, "playground", "pictures", "uploads")),
                    mock.patch.object(page, "GPU_HERE", True),  # a computer with a GPU; WithoutAGpu tests the other one
                    mock.patch.object(page, "vision_ai_here", lambda: True)]  # nothing is asked: the vision AI counts as there
         for one in patches:
@@ -55,19 +59,19 @@ class InTemporaryProject(unittest.TestCase):
 class Uploads(InTemporaryProject):
     def test_a_picture_is_saved_under_the_project_and_role(self):
         path = self.upload("demo", "object", "front.png")
-        self.assertEqual(path, "pictures/uploads/demo/object/front.png")
+        self.assertEqual(path, "playground/pictures/uploads/demo/object/front.png")
         self.assertTrue(os.path.isfile(os.path.join(self.root, path)))
 
     def test_a_name_cannot_leave_the_upload_folder(self):
         path = self.upload("demo", "part", "..%2F..%2F..%2Fevil.png")
-        self.assertTrue(path.startswith("pictures/uploads/demo/part/"))
+        self.assertTrue(path.startswith("playground/pictures/uploads/demo/part/"))
         self.assertNotIn("..", path)
 
     def test_only_pictures_and_videos(self):  # and a .glb of the object (the run starts from it), never of the part
         for role, name in (("object", "script.py"), ("object", "noending"), ("part", "model.glb")):
             with self.assertRaises(ValueError):
                 self.upload("demo", role, name)
-        self.assertEqual(self.upload("demo", "object", "model.glb"), "pictures/uploads/demo/object/model.glb")
+        self.assertEqual(self.upload("demo", "object", "model.glb"), "playground/pictures/uploads/demo/object/model.glb")
 
     def test_project_name_and_role_are_checked(self):
         with self.assertRaises(ValueError):
@@ -112,13 +116,13 @@ class CreatingAFlow(InTemporaryProject):
         self.assertNotIn("what", next(n for n in made["nodes"] if n["id"] == "part_sheet"))  # no prompt: the local AI says what it is
 
     def test_an_upload_folder_linked_elsewhere_keeps_its_files(self):
-        # /home full (Nov 19): pictures/uploads/<flow> linked to /tmp; its files were deleted as "taken off the page"
+        # /home full (Nov 19): playground/pictures/uploads/<flow> linked to /tmp; its files were deleted as "taken off the page"
         elsewhere = tempfile.mkdtemp()
         os.makedirs(page.UPLOADS, exist_ok=True)
         os.symlink(elsewhere, os.path.join(page.UPLOADS, "demo"))
         made = self.create()
         self.assertTrue(os.path.isfile(os.path.join(elsewhere, "object", "front.png")))
-        self.assertEqual(made["nodes"][0]["files"], ["pictures/uploads/demo/object/front.png"])
+        self.assertEqual(made["nodes"][0]["files"], ["playground/pictures/uploads/demo/object/front.png"])
 
     def test_a_part_with_several_pictures_gets_no_made_sides(self):
         made = self.create(parts=2)
@@ -242,10 +246,10 @@ class YourOwnModel(InTemporaryProject):
             self.upload("demo", "part", "sword.glb", b"glTF model")
 
     def test_the_base_node_takes_the_given_model(self):
-        glb = os.path.join(self.root, "pictures", "uploads", "demo", "object", "robot.glb")
+        glb = os.path.join(self.root, "playground", "pictures", "uploads", "demo", "object", "robot.glb")
         os.makedirs(os.path.dirname(glb), exist_ok=True)
         open(glb, "wb").write(b"glTF model")
-        job = core.base_model({"name": "demo", "path": ""}, given="pictures/uploads/demo/object/robot.glb")
+        job = core.base_model({"name": "demo", "path": ""}, given="playground/pictures/uploads/demo/object/robot.glb")
         self.assertEqual(job["steps"], [])
         self.assertEqual(os.path.normpath(job["outputs"]["model"]["glb"]), os.path.normpath(glb))
 
@@ -504,22 +508,22 @@ class OverHttp(WithServer):
         self.assertEqual(self.ask("/api/run", body, {"X-Flow-Page": "1", "Origin": "http://evil.example"})[0], 403)
 
     def test_only_pictures_out_of_the_open_folders(self):
-        os.makedirs(os.path.join(self.root, "pictures"))
-        open(os.path.join(self.root, "pictures", "a.png"), "wb").write(b"x")
+        os.makedirs(os.path.join(self.root, "playground", "pictures"))
+        open(os.path.join(self.root, "playground", "pictures", "a.png"), "wb").write(b"x")
         open(os.path.join(self.root, "secret.png"), "wb").write(b"x")
-        open(os.path.join(self.root, "pictures", "notes.txt"), "wb").write(b"x")
-        self.assertEqual(self.ask("/file/pictures/a.png")[0], 200)
-        for path in ("/file/secret.png", "/file/pictures/../secret.png", "/file/pictures/notes.txt", "/file/pictures/%2e%2e/secret.png"):
+        open(os.path.join(self.root, "playground", "pictures", "notes.txt"), "wb").write(b"x")
+        self.assertEqual(self.ask("/file/playground/pictures/a.png")[0], 200)
+        for path in ("/file/secret.png", "/file/playground/pictures/../secret.png", "/file/playground/pictures/notes.txt", "/file/playground/pictures/%2e%2e/secret.png"):
             self.assertEqual(self.ask(path)[0], 404, path)
 
     def test_a_folder_linked_into_outputs_is_shown(self):
         # /home full: a run's work folder moved elsewhere and linked back (Nov 19)
         elsewhere = tempfile.mkdtemp()
         open(os.path.join(elsewhere, "b.png"), "wb").write(b"x")
-        os.makedirs(os.path.join(self.root, "outputs"), exist_ok=True)
-        os.symlink(elsewhere, os.path.join(self.root, "outputs", "moved"))
-        self.assertEqual(self.ask("/file/outputs/moved/b.png")[0], 200)
-        self.assertEqual(self.ask("/file/outputs/moved/../../secret.png")[0], 404)
+        os.makedirs(os.path.join(self.root, "playground", "outputs"), exist_ok=True)
+        os.symlink(elsewhere, os.path.join(self.root, "playground", "outputs", "moved"))
+        self.assertEqual(self.ask("/file/playground/outputs/moved/b.png")[0], 200)
+        self.assertEqual(self.ask("/file/playground/outputs/moved/../../secret.png")[0], 404)
 
     def test_upload_then_create_as_the_page_does(self):
         mine = {"X-Flow-Page": "1", "Content-Type": "application/octet-stream"}
@@ -569,7 +573,7 @@ class Accounts(WithServer):
 
     def test_nothing_without_a_login(self):
         self.assertEqual(self.ask("/api/flows")[0], 401)
-        self.assertEqual(self.ask("/file/pictures/a.png")[0], 401)
+        self.assertEqual(self.ask("/file/playground/pictures/a.png")[0], 401)
         self.assertEqual(self.ask("/api/run", b'{"flow": "demo"}', self.mine)[0], 401)
         self.assertEqual(self.ask("/api/upload?flow=demo&role=object&name=a.png", b"x", {"X-Flow-Page": "1"})[0], 401)
         code, body = self.ask("/app")  # the pages lead to the login page

@@ -10,7 +10,7 @@ points, and scale + turn + shift (Umeyama, the worst 30 % left out) put the tile
 
     python pipeline/99_archive/scripts/refine_face_tiles.py head.glb --camera head.json --picture head_input_rgba.png \
         --source colour_front_rgba.png --tile 380 480 720 800 --tile 640 480 980 800 \
-        --tile 380 720 720 1030 --tile 640 720 980 1030 --out outputs/x/tiles
+        --tile 380 720 720 1030 --tile 640 720 980 1030 --out playground/outputs/x/tiles
 
 Step 1 makes each tile's model (compare_pixal3d.py at --resolution, ~12 min each at 1536; one after another, a
 made tile is kept); step 2 writes <out>/refined.glb and <out>/moves.jpg (how far the face moved, per pixel).

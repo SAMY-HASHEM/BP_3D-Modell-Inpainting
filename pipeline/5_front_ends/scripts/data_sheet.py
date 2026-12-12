@@ -17,8 +17,8 @@ single views and says what each one is good for.
 
 Writes into --out: sheet.json, views/*.png, contact.jpg (all views with their tags, to check at a glance).
 
-    python pipeline/5_front_ends/scripts/data_sheet.py pictures/girl.jpg --role object --out outputs/girl/work/01_sheet
-    python pipeline/5_front_ends/scripts/data_sheet.py pictures/crown.mp4 --role part --out outputs/girl/work/01_sheet_part
+    python pipeline/5_front_ends/scripts/data_sheet.py playground/pictures/girl.jpg --role object --out playground/outputs/girl/work/01_sheet
+    python pipeline/5_front_ends/scripts/data_sheet.py playground/pictures/crown.mp4 --role part --out playground/outputs/girl/work/01_sheet_part
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))

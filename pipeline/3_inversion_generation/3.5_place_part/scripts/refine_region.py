@@ -22,7 +22,7 @@ cut to the AI's box of the part, grown by the same margin. Each one has its role
 colours, shape only (grey sculpt) or colours only (another version).
 
 Usage (TRELLIS.2 environment):
-    python pipeline/3_inversion_generation/3.5_place_part/scripts/refine_region.py outputs/ninja.glb pictures/ninja/front.png --part head
+    python pipeline/3_inversion_generation/3.5_place_part/scripts/refine_region.py playground/outputs/ninja.glb playground/pictures/ninja/front.png --part head
     python pipeline/3_inversion_generation/3.5_place_part/scripts/refine_region.py model.glb picture.png --picture-box 1200 300 1900 1100 --start random
     python pipeline/3_inversion_generation/3.5_place_part/scripts/refine_region.py base.glb --sorted 01_sort/sorted.json --part head --method repaint
 """

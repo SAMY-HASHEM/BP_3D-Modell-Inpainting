@@ -34,7 +34,7 @@ The 3D viewer is ComfyUI's own **Preview 3D** node (connect `model_3d`).
 - The heavy work runs in the project's environment (`source activate.sh`), not in ComfyUI's Python; ComfyUI's own
   models are not used, so the GPU is free for TRELLIS.2 (one node at a time).
 - ComfyUI re-runs a node only when its inputs or settings change. Every result is also kept in
-  `outputs/pipeline/<name>/<node>/<settings hash>/` (with `settings.json`, `log.txt`, `compare.jpg`), so the same
+  `playground/outputs/pipeline/<name>/<node>/<settings hash>/` (with `settings.json`, `log.txt`, `compare.jpg`), so the same
   settings are never computed twice, even after a restart.
 - **Cancel** in ComfyUI stops the running script.
 

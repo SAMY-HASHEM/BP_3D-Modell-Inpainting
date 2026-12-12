@@ -20,7 +20,7 @@ render of the same side and of the next side, lists defects (floating, broken, m
 gives 1-10. The best candidate has the highest measured score (the lower of kept and part); the AI's score breaks
 ties within 5 points and is written down next to it. Nothing is chosen by hand, and Claude does not choose.
 
-    python pipeline/4_judge/scripts/edit_judge.py --edit outputs/edits/girl_crown --original girl.glb \
+    python pipeline/4_judge/scripts/edit_judge.py --edit playground/outputs/edits/girl_crown --original girl.glb \
         --candidates seed1.glb seed2.glb --out folder [--step colours] [--no-ai]
 
 Writes judge.json (all numbers, "best", "verdict": pass / redo) and compare.jpg.

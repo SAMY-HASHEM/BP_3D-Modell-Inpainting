@@ -4,7 +4,7 @@ Two halves (swappable): left the Inpainting page (the source picture, the locked
 in order, the centre always first, each with its prompt and its two reference pictures, coloured and grey), right the
 3D environment (every part's model shown live as soon as it is there, each one on or off).
 
-A project is a folder outputs/inpainting/<name>/ with its plan, inpainting.json, and per part parts/<id>/:
+A project is a folder playground/outputs/inpainting/<name>/ with its plan, inpainting.json, and per part parts/<id>/:
 colour.png (the coloured reference), grey.png (the same as grey clay), model.glb (the part in 3D). The page asks
 every two seconds and loads what is new, so a part made by a script (or by hand) appears by itself.
 
@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PROJECT = _paths.PROJECT
 PAGE = os.path.join(PROJECT, "pipeline", "5_front_ends", "web", "inpainting.html")
-ROOT = os.path.join(PROJECT, "outputs", "inpainting")
+ROOT = os.path.join(PROJECT, "playground", "outputs", "inpainting")
 FILES = ("colour.png", "grey.png", "colour_back_clear.png", "grey_back_clear.png", "model.glb")  # what a part can have
 EDITABLE = ("prompt", "grey_prompt", "what", "name")  # what the page may change in a part
 
@@ -54,7 +54,7 @@ def projects():
 
 class _Lock:
     """One writer at a time for the plans and the chats, across threads and across programs (the page server and
-    the worker both write a chat: a file lock, outputs/inpainting/.lock)."""
+    the worker both write a chat: a file lock, playground/outputs/inpainting/.lock)."""
     def __init__(self):
         self.thread = threading.RLock()
         self.depth = 0
@@ -369,7 +369,7 @@ def add_made(name, picture):
 
 def delete(name, what, target=None):
     """Delete from the page: a whole project, a part's pictures and model, or one numbered picture. Nothing is gone
-    at once: it is moved to outputs/inpainting/.trash/ (a project) or outputs/inpainting/<name>/trash/ (the rest)."""
+    at once: it is moved to playground/outputs/inpainting/.trash/ (a project) or playground/outputs/inpainting/<name>/trash/ (the rest)."""
     import shutil
     with LOCK:
         folder = os.path.dirname(plan_path(name))
@@ -377,7 +377,7 @@ def delete(name, what, target=None):
         if what == "project":
             os.makedirs(os.path.join(ROOT, ".trash"), exist_ok=True)
             shutil.move(folder, os.path.join(ROOT, ".trash", f"{name}_{stamp}"))
-            return f"project {name} moved to outputs/inpainting/.trash/{name}_{stamp}"
+            return f"project {name} moved to playground/outputs/inpainting/.trash/{name}_{stamp}"
         trash = os.path.join(folder, "trash", stamp)
         os.makedirs(trash, exist_ok=True)
         plan = json.load(open(plan_path(name)))

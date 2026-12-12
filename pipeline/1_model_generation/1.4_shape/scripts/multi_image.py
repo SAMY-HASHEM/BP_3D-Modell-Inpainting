@@ -2,10 +2,10 @@
 
 Usage:
     source activate.sh
-    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py pictures/front.png pictures/back.png
-    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py pictures/front.png pictures/back.png --mode stochastic --resolution 1536
+    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py playground/pictures/front.png playground/pictures/back.png
+    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py playground/pictures/front.png playground/pictures/back.png --mode stochastic --resolution 1536
     # colour pictures for everything, a grey clay render only for structure and shape:
-    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py pictures/m40.jpg pictures/m41.jpg --shape-only pictures/m44_clay.jpg
+    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py playground/pictures/m40.jpg playground/pictures/m41.jpg --shape-only playground/pictures/m44_clay.jpg
     # grey views for the shape, a colour picture of another version (e.g. with extra wings) only for the colours:
     python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py grey_front.png grey_back.png --shape-only --colour-only colour.png
 
@@ -17,7 +17,7 @@ unchanged flow models and mixes what they say.
     stochastic      every step uses only one picture, taking turns: 1, 2, ..., 1, 2, ... (no extra time)
 
 The first picture is the main one: TRELLIS.2 decides the object's orientation from the pictures, so
-put the front view first. The model is saved as outputs/<first picture>_multi<n>_<mode>_<resolution>_seed<seed>.glb.
+put the front view first. The model is saved as playground/outputs/<first picture>_multi<n>_<mode>_<resolution>_seed<seed>.glb.
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -150,7 +150,7 @@ def main():
                         help="pictures used only for structure and shape, not for colours (e.g. clay renders)")
     parser.add_argument("--colour-only", nargs="+", default=[],
                         help="pictures used only for the colours, not for the shape (e.g. another version)")
-    parser.add_argument("--out", help="the model's file (default: outputs/<name>.glb)")
+    parser.add_argument("--out", help="the model's file (default: playground/outputs/<name>.glb)")
     parser.add_argument("--max-tokens", type=int,
                         help="limit for the fine stage (TRELLIS.2 default 49152); lower it when 1536 runs out of "
                              "GPU memory: the resolution then drops a little instead")

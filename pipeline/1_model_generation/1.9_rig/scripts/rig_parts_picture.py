@@ -1,5 +1,5 @@
 """The picture of a named rig (rig_parts.py): the parts in colours and the bones on them, from the front and from the
-character's right side.    python rig_parts_picture.py outputs/x/rigged     (reads rigged_draw.npz, writes rigged.jpg)"""
+character's right side.    python rig_parts_picture.py playground/outputs/x/rigged     (reads rigged_draw.npz, writes rigged.jpg)"""
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
 import _paths  # noqa: E402,F401  (every node's scripts; _paths.PROJECT, _paths.script("name.py"))

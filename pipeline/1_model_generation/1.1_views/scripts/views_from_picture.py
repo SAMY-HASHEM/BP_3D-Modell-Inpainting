@@ -22,12 +22,12 @@ Without pictures, --prompt first makes the front picture. Two ways to make a mis
 
 Usage (TRELLIS.2 environment; ComfyUI is started if it isn't running):
     source activate.sh
-    python pipeline/1_model_generation/1.1_views/scripts/views_from_picture.py pictures/bee/bee-front.png pictures/bee/bee-side.png pictures/bee/bee-back.png
-    python pipeline/1_model_generation/1.1_views/scripts/views_from_picture.py pictures/knight/knight.jpg --way sheet
+    python pipeline/1_model_generation/1.1_views/scripts/views_from_picture.py playground/pictures/bee/bee-front.png playground/pictures/bee/bee-side.png playground/pictures/bee/bee-back.png
+    python pipeline/1_model_generation/1.1_views/scripts/views_from_picture.py playground/pictures/knight/knight.jpg --way sheet
     python pipeline/1_model_generation/1.1_views/scripts/views_from_picture.py --prompt "a small wooden treasure chest with iron bands"
-    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py outputs/views/bee-front_angles/view_*.png --resolution 1024 --steps 25
+    python pipeline/1_model_generation/1.4_shape/scripts/multi_image.py playground/outputs/views/bee-front_angles/view_*.png --resolution 1024 --steps 25
 
-Writes outputs/views/<front picture>_<way>/view_<k>_<angle>deg.png (front first, as views_from_video.py does),
+Writes playground/outputs/views/<front picture>_<way>/view_<k>_<angle>deg.png (front first, as views_from_video.py does),
 made.txt (which views were made by Qwen) and overview.jpg; for the sheet also sheet.png.
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
@@ -167,7 +167,7 @@ def main():
     parser.add_argument("--way", choices=["angles", "sheet"], default="angles")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--megapixels", type=float, default=1.6, help="size of the whole sheet (--way sheet)")
-    parser.add_argument("--out", help="the folder to write (a flow node's); default outputs/views/<front picture>_<way>")
+    parser.add_argument("--out", help="the folder to write (a flow node's); default playground/outputs/views/<front picture>_<way>")
     parser.add_argument("--sheet", metavar="WHAT", help="also write sheet.json, a data sheet as data_sheet.py writes one: "
                         "the four views in turning order (the front first) are the base and the sides; WHAT = what they show")
     args = parser.parse_args()

@@ -4,7 +4,7 @@ Pictures / video  ->  Sort (data sheet)  ->  Base model  ->  Refine part (x N)  
 What each node does is in pipeline/5_front_ends/scripts/nodes_core.py, shared with the Blender node editor
 (pipeline/5_front_ends/blender/pipeline_nodes.py), so both do exactly the same. Here only the ComfyUI side: inputs, settings,
 pictures to show, and the model for ComfyUI's "Preview 3D" node. ComfyUI only re-runs a node when its inputs
-or settings change; on top of that each result stays in outputs/pipeline/<name>/<node>/<settings hash>/.
+or settings change; on top of that each result stays in playground/outputs/pipeline/<name>/<node>/<settings hash>/.
 Install: link this folder into ComfyUI/custom_nodes (see comfyui/README.md).
 """
 import json
@@ -34,8 +34,8 @@ class Pictures:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {
-            "name": ("STRING", {"default": "morrigan", "tooltip": "the character's name: outputs/pipeline/<name>"}),
-            "folder": ("STRING", {"default": "pictures/local model", "tooltip": "relative to the project folder"}),
+            "name": ("STRING", {"default": "morrigan", "tooltip": "the character's name: playground/outputs/pipeline/<name>"}),
+            "folder": ("STRING", {"default": "playground/pictures/local model", "tooltip": "relative to the project folder"}),
         }}
 
     @classmethod

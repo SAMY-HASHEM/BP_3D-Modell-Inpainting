@@ -16,8 +16,8 @@ transparency (input_rgba.png), which it puts on white with a 20% border itself. 
 instead, Hi3D took the black as part of the picture and made swollen, grainy shapes (the first run, Nov 21).
 
     source activate.sh
-    python pipeline/99_archive/scripts/compare_hi3d.py "pictures/worior girl /anastasiia-akimova-3-4.jpg" --crop 212 0 944 1573 \
-        --name warrior --out outputs/hi3d_compare
+    python pipeline/99_archive/scripts/compare_hi3d.py "playground/pictures/worior girl /anastasiia-akimova-3-4.jpg" --crop 212 0 944 1573 \
+        --name warrior --out playground/outputs/hi3d_compare
 
 Writes into <out>/<name>/: picture.png, input_input.png (TRELLIS.2's), input_rgba.png (Hi3D's), A_trellis2.glb,
 structure64.glb, B_hi3d.glb, C_hi3d.glb and report.json (times, GPU memory, faces). A model already there is kept.
@@ -85,7 +85,7 @@ def main():
     parser.add_argument("picture")
     parser.add_argument("--crop", nargs=4, type=int, metavar=("X0", "Y0", "X1", "Y1"), help="one figure of a sheet")
     parser.add_argument("--name", required=True)
-    parser.add_argument("--out", default="outputs/hi3d_compare")
+    parser.add_argument("--out", default="playground/outputs/hi3d_compare")
     parser.add_argument("--resolution", type=int, default=1024, choices=[512, 1024, 1536])
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--hi3d-steps", type=int, default=25)

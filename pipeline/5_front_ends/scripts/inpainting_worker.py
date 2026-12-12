@@ -1,6 +1,6 @@
 """The Inpainting page's worker: does what the page asks for, one job at a time on one GPU.
 
-Every second it looks into outputs/inpainting/*/:
+Every second it looks into playground/outputs/inpainting/*/:
 - a plan_request.json: Qwen3-VL looks at the pictures and the parts are planned (inpainting_plan.py);
 - a message you typed that has no answer yet: Qwen3-VL answers it in the chat. It sees your pictures, the plan, the
   step you are on and the chat so far, and it can change the current step's prompt when you ask for that.
@@ -24,7 +24,7 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = _paths.PROJECT
-ROOT = os.path.join(PROJECT, "outputs", "inpainting")
+ROOT = os.path.join(PROJECT, "playground", "outputs", "inpainting")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "generation"))
 import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)

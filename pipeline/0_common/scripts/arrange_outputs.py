@@ -1,15 +1,15 @@
-"""outputs/<object>/: one folder per object, everything of it inside.
+"""playground/outputs/<object>/: one folder per object, everything of it inside.
 
-    outputs/robot_bee/v01_base_one_view_in0_view1_1536_seed42.glb     its models as versions, the title says how
+    playground/outputs/robot_bee/v01_base_one_view_in0_view1_1536_seed42.glb     its models as versions, the title says how
                       v02_corrected_round1_kept_3_of_4_parts.glb      each was made (PICKED = the seed judge's pick)
                       versions.md      every version: its title, when it was made, where it came from
                       work/            what the programs need (the flows' node folders, the correction loop's steps)
 
 The models in work/ are put next to it as versions by hard links (the same file under a second name, no extra room).
 
-  1. the results downloaded from the uni server (outputs/cloud/*.glb, named <job>_<date>__<file>) are MOVED into
+  1. the results downloaded from the uni server (playground/outputs/cloud/*.glb, named <job>_<date>__<file>) are MOVED into
      their object's folder. Jobs sent from Blender are called geometry_0 or model: they go to _unnamed/<name>
-  2. every flow's models (outputs/<flow>/work/02_base, 04_inpaint_*) are linked, the seed judge's pick marked PICKED
+  2. every flow's models (playground/outputs/<flow>/work/02_base, 04_inpaint_*) are linked, the seed judge's pick marked PICKED
 
     python pipeline/0_common/scripts/arrange_outputs.py            # shows what it would do
     python pipeline/0_common/scripts/arrange_outputs.py --do       # does it (run again any time: what is there is left alone)
@@ -26,7 +26,7 @@ import shutil
 import time
 
 PROJECT = _paths.PROJECT
-OUT = os.path.join(PROJECT, "outputs")
+OUT = os.path.join(PROJECT, "playground", "outputs")
 MODELS = OUT
 DATE = r"_?20\d{6}-\d{6}"
 UNNAMED = ("geometry", "model", "view_", "picture", "in0_", "in1_", "base")  # names that don't say what the object is
@@ -115,7 +115,7 @@ def from_flows():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="outputs/<object>: one folder per object, its models as versions")
+    parser = argparse.ArgumentParser(description="playground/outputs/<object>: one folder per object, its models as versions")
     parser.add_argument("--do", action="store_true", help="really move and link (without it: only shows the plan)")
     parser.add_argument("--more", nargs=3, action="append", metavar=("OBJECT", "TITLE", "FILE"), default=[],
                         help="one more model to put there (linked), e.g. a result of the Blender add-on")

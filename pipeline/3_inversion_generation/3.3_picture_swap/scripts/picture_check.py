@@ -17,11 +17,11 @@
              part.json; run again with the same files, it answers at once.
 
     source activate.sh
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py judge outputs/blender/geometry_0_picture_seed1 --what "a new robot head"
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py improve outputs/blender/geometry_0_picture_seed1 --prompt "..."
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py restore outputs/blender/geometry_0_picture_seed1
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py parts "pictures/robot head 2/helmet.mp4" --out outputs/blender/part
-    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py parts crown.jpg --sides pictures/crown_sides --out outputs/blender/part
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py judge playground/outputs/blender/geometry_0_picture_seed1 --what "a new robot head"
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py improve playground/outputs/blender/geometry_0_picture_seed1 --prompt "..."
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py restore playground/outputs/blender/geometry_0_picture_seed1
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py parts "playground/pictures/robot head 2/helmet.mp4" --out playground/outputs/blender/part
+    python pipeline/3_inversion_generation/3.3_picture_swap/scripts/picture_check.py parts crown.jpg --sides playground/pictures/crown_sides --out playground/outputs/blender/part
 
 <stem> is the picture's path without ".png". Its sides are <stem>.png and <stem>_side1.png ..., each with _before.png,
 _mask.png and, from the add-on, _old.png (where the part that goes shows). judge writes <stem>_judge.json.

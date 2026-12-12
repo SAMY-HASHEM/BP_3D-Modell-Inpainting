@@ -19,8 +19,8 @@ its own file changed. So new code can be tested on the server without logging in
 
 Usage (TRELLIS.2 environment, on the server, after python3 pipeline/0_common/scripts/cloud.py setup there):
     source activate.sh
-    nohup python -u pipeline/0_common/scripts/cloud_worker.py > outputs/cloud_worker.log 2>&1 &     # keeps running
-    tail -f outputs/cloud_worker.log                                               # watch it
+    nohup python -u pipeline/0_common/scripts/cloud_worker.py > playground/outputs/cloud_worker.log 2>&1 &     # keeps running
+    tail -f playground/outputs/cloud_worker.log                                               # watch it
     python pipeline/0_common/scripts/cloud_worker.py --once                                          # one round only
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
@@ -40,7 +40,7 @@ import zipfile
 import cloud
 from cloud import PROJECT_DIR, Cloud
 
-WORK = os.path.join(PROJECT_DIR, "outputs", "cloud_jobs")
+WORK = os.path.join(PROJECT_DIR, "playground", "outputs", "cloud_jobs")
 CODE_URL = "https://github.com/SAMY-HASHEM/BP_3D-Modell-Inpainting.git"  # public: no login needed
 FREE_MIB = 2000  # a GPU with less memory in use than this is free
 # the settings a picture -> model job may use, with their checks, and which script knows them

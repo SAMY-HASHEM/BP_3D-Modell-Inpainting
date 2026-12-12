@@ -2,8 +2,8 @@
  "name": "girl_crown",
  "about": "The crown (a video of it turning) onto the girl's head (a sculpt sheet with five views). TRELLIS.2 runs on the uni server.",
  "nodes": [
-  {"id": "object", "type": "input", "label": "00 Input: the girl", "files": ["pictures/tetiana-kravchuk-sculpt.jpg"]},
-  {"id": "part", "type": "input", "label": "00 Input: the crown", "files": ["pictures/crownrenderspin.mp4"]},
+  {"id": "object", "type": "input", "label": "00 Input: the girl", "files": ["playground/pictures/tetiana-kravchuk-sculpt.jpg"]},
+  {"id": "part", "type": "input", "label": "00 Input: the crown", "files": ["playground/pictures/crownrenderspin.mp4"]},
   {"id": "object_sheet", "type": "data_sheet", "role": "object", "in": {"pictures": "object"}},
   {"id": "part_sheet", "type": "data_sheet", "role": "part", "in": {"pictures": "part"}},
   {"id": "base_42", "type": "base", "seed": 42, "where": "server", "in": {"data": "object_sheet"}},

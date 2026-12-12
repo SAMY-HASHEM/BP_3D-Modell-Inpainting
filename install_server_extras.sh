@@ -54,7 +54,7 @@ ollama)
         nohup "$OLLAMA" serve > "$PROJECT/outputs/ollama.log" 2>&1 &
         sleep 5
     fi
-    "$OLLAMA" pull qwen3.6:27b || echo "qwen3.6:27b could not be pulled: the judges then only measure (see outputs/ollama.log)"
+    "$OLLAMA" pull qwen3.6:27b || echo "qwen3.6:27b could not be pulled: the judges then only measure (see playground/outputs/ollama.log)"
     echo "Ollama must run when a job comes. After a restart of the server:  nohup $OLLAMA serve > $PROJECT/outputs/ollama.log 2>&1 &"
     ;;
 unirig)

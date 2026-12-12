@@ -159,7 +159,7 @@ class PicturesNode(BPNode, bpy.types.Node):
     bl_idname, bl_label, bl_width_default = "BPPictures", "00 Pictures", 260
     settings = ("character", "folder")
     character: StringProperty(name="Name", default="morrigan")
-    folder: StringProperty(name="Folder", default="pictures/local model", subtype="DIR_PATH")
+    folder: StringProperty(name="Folder", default="playground/pictures/local model", subtype="DIR_PATH")
 
     def init(self, context):
         self.outputs.new("BPPicturesSocket", "pictures")
@@ -310,7 +310,7 @@ class InputNode(BPNode, bpy.types.Node):
     """00: pictures (1..n), videos, or both, of one thing: the object, or the part that is put onto it"""
     bl_idname, bl_label, bl_width_default = "BPInput", "00 Input (pictures / videos)", 280
     settings = ("flow", "path", "more")
-    flow: StringProperty(name="Name", default="girl_crown", description="the flow's name: its results are in outputs/<name>/work")
+    flow: StringProperty(name="Name", default="girl_crown", description="the flow's name: its results are in playground/outputs/<name>/work")
     path: StringProperty(name="File or folder", default="", subtype="FILE_PATH")
     more: StringProperty(name="More", default="", description="more files or folders, separated by ;")
 
@@ -655,7 +655,7 @@ class BP_OT_new_pipeline(bpy.types.Operator):
     """A new BP Pipeline tree with all nodes connected (as the ComfyUI workflow)"""
     bl_idname, bl_label = "bp.new_pipeline", "New pipeline"
     character: StringProperty(name="Name", default="morrigan")
-    folder: StringProperty(name="Pictures folder", default="pictures/local model", subtype="DIR_PATH")
+    folder: StringProperty(name="Pictures folder", default="playground/pictures/local model", subtype="DIR_PATH")
 
     def invoke(self, context, event):
         return context.window_manager.invoke_props_dialog(self)
@@ -704,8 +704,8 @@ class BP_OT_new_inpaint_flow(bpy.types.Operator):
     edit -> shape -> judge -> details -> judge -> colours -> judge (the same as flows/girl_crown.json)"""
     bl_idname, bl_label = "bp.new_inpaint_flow", "New inpainting flow"
     flow: StringProperty(name="Name", default="girl_crown")
-    object_path: StringProperty(name="Object: file or folder", default="pictures/tetiana-kravchuk-sculpt.jpg", subtype="FILE_PATH")
-    part_path: StringProperty(name="Part: file or folder", default="pictures/crownrenderspin.mp4", subtype="FILE_PATH")
+    object_path: StringProperty(name="Object: file or folder", default="playground/pictures/tetiana-kravchuk-sculpt.jpg", subtype="FILE_PATH")
+    part_path: StringProperty(name="Part: file or folder", default="playground/pictures/crownrenderspin.mp4", subtype="FILE_PATH")
 
     def invoke(self, context, event):
         return context.window_manager.invoke_props_dialog(self, width=420)
@@ -814,12 +814,12 @@ def auto_fetch():
 
 
 def runs():
-    folder = os.path.join(PROJECT, "outputs", "server_runs") if PROJECT else ""
+    folder = os.path.join(PROJECT, "playground", "outputs", "server_runs") if PROJECT else ""
     return sorted(os.listdir(folder), reverse=True) if folder and os.path.isdir(folder) else []
 
 
 def run_files(run, *types):
-    folder = os.path.join(PROJECT, "outputs", "server_runs", run)
+    folder = os.path.join(PROJECT, "playground", "outputs", "server_runs", run)
     found = []
     for root, _, files in os.walk(folder):
         found += [os.path.join(root, f) for f in files if f.lower().endswith(types)]
@@ -841,13 +841,13 @@ def inpaint_ready():
 
 
 def has_pictures():
-    folder = os.path.join(PROJECT or "", "pictures")
+    folder = os.path.join(PROJECT or "", "playground", "pictures")
     return bool(PROJECT) and os.path.isdir(folder) and any(os.scandir(folder))
 
 
 def get_code():
     """The project from GitHub, into the home folder (no Git needed). A Git checkout is left to Git. Replaces only the
-    code: pictures/ and outputs/ stay."""
+    code: playground/pictures/ and playground/outputs/ stay."""
     import io
     import shutil
     import urllib.request
@@ -1076,7 +1076,7 @@ class BP_PT_server(bpy.types.Panel):
             box = layout.box()
             box.label(text=run[-34:], icon="FILE_FOLDER")
             for path in run_files(run, ".glb", "heatmap_r1.jpg", "heatmap_r2.jpg", "heatmap_r3.jpg", "contact.jpg", "01_data_sheet.jpg"):
-                label = os.path.relpath(path, os.path.join(PROJECT, "outputs", "server_runs", run))
+                label = os.path.relpath(path, os.path.join(PROJECT, "playground", "outputs", "server_runs", run))
                 box.operator("bp.server_open", text=label[-36:], icon="MESH_DATA" if path.endswith(".glb") else "IMAGE_DATA").path = path
 
 
@@ -1104,7 +1104,7 @@ def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.types.NODE_MT_add.append(add_menu)
-    bpy.types.Scene.bp_pictures = StringProperty(name="Pictures", default="pictures/monster", subtype="DIR_PATH")
+    bpy.types.Scene.bp_pictures = StringProperty(name="Pictures", default="playground/pictures/monster", subtype="DIR_PATH")
     bpy.types.WindowManager.bp_user = StringProperty(name="Login name")
     bpy.types.WindowManager.bp_password = StringProperty(name="App password", subtype="PASSWORD")
 

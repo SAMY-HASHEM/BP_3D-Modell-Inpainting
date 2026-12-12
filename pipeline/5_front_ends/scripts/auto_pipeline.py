@@ -17,8 +17,8 @@ Every step is its own process (the GPU is free again after it). Results: <out>/<
 summary.md (the scores of every round). With --zip: a small zip for the cloud worker (models, sheets, scores).
 
 Usage (TRELLIS.2 environment):
-    python pipeline/5_front_ends/scripts/auto_pipeline.py "pictures/robot fly" --name robot_fly
-    python pipeline/5_front_ends/scripts/auto_pipeline.py pictures/monster --name monster --rounds 3 --threshold 85 --zip
+    python pipeline/5_front_ends/scripts/auto_pipeline.py "playground/pictures/robot fly" --name robot_fly
+    python pipeline/5_front_ends/scripts/auto_pipeline.py playground/pictures/monster --name monster --rounds 3 --threshold 85 --zip
 """
 import os as _os, sys as _sys  # this node's scripts/ (with the link to _paths.py) first, also inside Blender
 _sys.path.insert(0, _os.path.dirname(_os.path.realpath(__file__)))
@@ -79,7 +79,7 @@ def main():
     parser = argparse.ArgumentParser(description="The whole grid-loop pipeline for one character")
     parser.add_argument("pictures", help="the folder with the character's pictures (and/or a video)")
     parser.add_argument("--name", required=True)
-    parser.add_argument("--out", help="default: outputs/<name>/work/auto")
+    parser.add_argument("--out", help="default: playground/outputs/<name>/work/auto")
     parser.add_argument("--base", help="a base model that is there already (.glb): step 02 is left out. E.g. the seed "
                         "judge's pick from one view, when the pictures are free renders that don't fit together")
     parser.add_argument("--rounds", type=int, default=3)
@@ -90,7 +90,7 @@ def main():
     parser.add_argument("--zip", action="store_true", help="also a small zip of the results (for the cloud worker)")
     parser.add_argument("--live", help="the cloud job's name: send every in-between result at once")
     args = parser.parse_args()
-    out = os.path.abspath(args.out or os.path.join(PROJECT, "outputs", args.name, "work", "auto"))
+    out = os.path.abspath(args.out or os.path.join(PROJECT, "playground", "outputs", args.name, "work", "auto"))
     os.makedirs(out, exist_ok=True)
     start = time.time()
     summary = {"name": args.name, "threshold": args.threshold, "rounds": []}
@@ -145,7 +145,7 @@ def main():
     elif not run(command, os.path.join(base_dir, "log.txt"), model if "multi_image" in command[0] else None):
         return 1
     if not args.base and "generate.py" in command[0]:  # generate.py names its result itself
-        made = sorted((os.path.join(PROJECT, "outputs", f) for f in os.listdir(os.path.join(PROJECT, "outputs"))
+        made = sorted((os.path.join(PROJECT, "playground", "outputs", f) for f in os.listdir(os.path.join(PROJECT, "playground", "outputs"))
                        if f.endswith(".glb")), key=os.path.getmtime)[-1]
         shutil.move(made, model)
 

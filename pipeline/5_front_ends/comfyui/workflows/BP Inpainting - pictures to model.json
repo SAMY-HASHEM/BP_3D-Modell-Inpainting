@@ -40,7 +40,7 @@
    },
    "widgets_values": [
     "morrigan",
-    "pictures/local model"
+    "playground/pictures/local model"
    ],
    "title": "1 Pictures"
   },
@@ -192,7 +192,7 @@
     "Node name for S&R": "MarkdownNote"
    },
    "widgets_values": [
-    "## BP Inpainting: pictures -> 3D model\n\n**1 Pictures**: the character's folder (relative to the project). Own pictures or a video? Switch\n**Add picture** / **Add video** on (Ctrl+B) and upload in them.\n\n**2 Data sheet**: the vision AI sorts every view: shape only (grey), colour only (other version),\nwhich part each close-up shows. Check the sheet before the GPU spends time.\n\n**3 Base model**: the whole figure (TRELLIS.2), with renders and a clay render (shape alone).\n\n**4 Parts**, from easy to hard: each part zoomed in from its one sharpest picture. *auto* = colours\nonly (shape kept); the head also regenerates its shape. Back and butt are left out (no good colour\npicture of them yet).\n\n**5 Final**: Combine (the head wins where parts overlap) -> Hair strands (Blender Geometry Nodes)\n-> Compare: base vs final, in colour and as clay.\n\nComfyUI only re-runs what changed. Every result also stays in `outputs/pipeline/<name>/<node>/`,\nso a restart computes nothing twice. The GPU runs one node at a time."
+    "## BP Inpainting: pictures -> 3D model\n\n**1 Pictures**: the character's folder (relative to the project). Own pictures or a video? Switch\n**Add picture** / **Add video** on (Ctrl+B) and upload in them.\n\n**2 Data sheet**: the vision AI sorts every view: shape only (grey), colour only (other version),\nwhich part each close-up shows. Check the sheet before the GPU spends time.\n\n**3 Base model**: the whole figure (TRELLIS.2), with renders and a clay render (shape alone).\n\n**4 Parts**, from easy to hard: each part zoomed in from its one sharpest picture. *auto* = colours\nonly (shape kept); the head also regenerates its shape. Back and butt are left out (no good colour\npicture of them yet).\n\n**5 Final**: Combine (the head wins where parts overlap) -> Hair strands (Blender Geometry Nodes)\n-> Compare: base vs final, in colour and as clay.\n\nComfyUI only re-runs what changed. Every result also stays in `playground/outputs/pipeline/<name>/<node>/`,\nso a restart computes nothing twice. The GPU runs one node at a time."
    ],
    "title": "How to use"
   },

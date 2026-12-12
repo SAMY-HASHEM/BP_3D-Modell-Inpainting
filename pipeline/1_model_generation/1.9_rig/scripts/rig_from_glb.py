@@ -6,8 +6,8 @@ Blender builds the skinned model: an armature with those bones, each vertex weig
 A hand's weight is shared out to the nearest finger bone, so the fingers move too.
 
     source activate.sh
-    python pipeline/1_model_generation/1.9_rig/scripts/rig_from_glb.py model.glb --out outputs/rigged/model      # model_rigged.glb, .npz, .jpg
-    python pipeline/1_model_generation/1.9_rig/scripts/rig_from_glb.py model.glb --out outputs/rigged/model --joints views   # an unusual pose
+    python pipeline/1_model_generation/1.9_rig/scripts/rig_from_glb.py model.glb --out playground/outputs/rigged/model      # model_rigged.glb, .npz, .jpg
+    python pipeline/1_model_generation/1.9_rig/scripts/rig_from_glb.py model.glb --out playground/outputs/rigged/model --joints views   # an unusual pose
 
 --joints views: the joints found on 12 pictures of the model (rig_views.py, GEM-X's 77-point finder) and the weights from
 the bones each point wraps around (wrap_weights): for a model that does not stand in a T or A pose (Mai, Nov 22: hands on her hips, the rig head put

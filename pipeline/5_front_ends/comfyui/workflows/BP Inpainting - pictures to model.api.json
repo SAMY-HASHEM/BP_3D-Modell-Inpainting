@@ -3,7 +3,7 @@
   "class_type": "BP_Pictures",
   "inputs": {
    "name": "morrigan",
-   "folder": "pictures/local model"
+   "folder": "playground/pictures/local model"
   },
   "_meta": {
    "title": "1 Pictures"
