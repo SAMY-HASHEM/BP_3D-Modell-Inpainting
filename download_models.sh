@@ -70,7 +70,7 @@ for group in $WANTED; do
         ;;
     mask)
         if [ -d "$CONDA_DIR/envs/mask-ai" ]; then
-            conda run -n mask-ai python "$PROJECT_DIR/pipeline/2_masking/2.6_manual_correction/scripts/find_part.py" --download
+            conda run -n mask-ai python "$PROJECT_DIR/pipeline/2_inpainting/2.3c_manual_correction/scripts/find_part.py" --download
         else
             echo "  skipped: no mask-ai environment (./install_mask.sh)"
         fi

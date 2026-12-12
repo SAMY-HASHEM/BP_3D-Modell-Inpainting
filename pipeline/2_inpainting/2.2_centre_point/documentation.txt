@@ -1,0 +1,14 @@
+NODE 2.2  CENTRE POINT
+======================
+
+What it does
+------------
+The AI puts the point where the part is: 12 photos of the model in its colours from known cameras, Grounding DINO + SAM 2.1 find the part's name in each, the photos vote it into TRELLIS.2's voxels; the point is the part's middle and a box is fitted around it. A part that is not there yet (a hat on a bald head) gets the skeleton's region instead. The user can then move the point; the box goes with it.
+
+Goes in      the request (2.1) and the model
+Comes out    centre.json (the point, the box), part_points.npy, centre.jpg (the 12 photos: part red, point yellow, box blue)
+Judge        centre_check (found in enough photos, not the whole model, not in many places; a point the user moved is ok)
+
+    python pipeline/2_inpainting/2.2_centre_point/scripts/centre_point.py model.glb "boots" --out <edit folder>
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

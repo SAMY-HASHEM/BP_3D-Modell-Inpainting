@@ -3,9 +3,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-  /* Layout: a node editor. A top bar with the whole project in numbers, an endless canvas with one frame per process
-     (nodes left to right, wires between them, wrapped rows run back through a channel), a drawer for the node you click.
-     One calm dark look on purpose (long sessions, same family as the Inpainting page). */
+  /* Layout: the scenario as a node editor. The User at the top with the two choices, the paths side by side, where they
+     meet, then the inpainting process: one column per step (several nodes of one step stacked in a frame), its loop back,
+     the end. A top bar with the project in numbers, a drawer for what you click. Calm and dark on purpose (long sessions). */
   :root {
     color-scheme: dark;
     --ground: #15171a;  --panel: #1b1e22;  --card: #22262b;  --card-hi: #292e34;
@@ -14,6 +14,7 @@
     --gen: #8cb8cf;     --gen-soft: #8cb8cf1f;   /* 1 model generation: steel blue */
     --inp: #d4b483;     --inp-soft: #d4b4831f;   /* 2 inpainting: sand */
     --sup: #9aa3ad;     --sup-soft: #9aa3ad14;   /* support */
+    --you: #b8a9d6;     --you-soft: #b8a9d61a;   /* the user and the decisions: soft lilac */
     --ok: #93c79f;      --miss: #e08a80;
     --f-head: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
     --f-body: Inter, "Segoe UI", system-ui, sans-serif;
@@ -58,11 +59,15 @@
   .wire { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: opacity .2s, stroke-width .2s; }
   .wire.flow { stroke-dasharray: 2 12; stroke-width: 2.4; opacity: .9; animation: flow 1.4s linear infinite; }
   .wire.gen { stroke: var(--gen); } .wire.inp { stroke: var(--inp); }
-  .wire.between { stroke: url(#crossing); opacity: .8; stroke-width: 3; }
+  .wire.you { stroke: var(--you); } .wire.meet { stroke: url(#crossing); opacity: .8; }
+  .wire.loop { stroke-dasharray: 7 7; } .wire.loop.flow { stroke-dasharray: 2 12; }
+  .bus { fill: none; stroke-width: 2; opacity: .4; stroke-linecap: round; transition: opacity .2s; }
+  .bus.gen { stroke: var(--gen); } .bus.inp { stroke: var(--inp); } .bus.hot { opacity: .95; }
   .wire.hot { opacity: 1; stroke-width: 3.4; }
   @keyframes flow { to { stroke-dashoffset: -28; } }
   @media (prefers-reduced-motion: reduce) { .wire.flow { animation: none; } }
-  .wlabel { font: 500 12px var(--f-mono); fill: var(--dim); }
+  .wlabel { font: 500 13px var(--f-mono); fill: var(--text); }
+  .wbox { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
 
   .frame { position: absolute; border-radius: 18px; border: 1px solid var(--line-soft); }
   .frame.gen { background: linear-gradient(180deg, var(--gen-soft), transparent 140px); }
@@ -73,6 +78,39 @@
   .frame.gen h2 .n { color: var(--gen); } .frame.inp h2 .n { color: var(--inp); } .frame.sup h2 .n { color: var(--sup); }
   .frame header p { margin: 0; color: var(--dim); font-size: 13.5px; }
   .frame header code { font: 500 12.5px var(--f-mono); color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; }
+  /* a step of several nodes, one column: its frame and title; a single step's caption */
+  .group { position: absolute; border: 1px dashed var(--line); border-radius: 14px; background: #ffffff04; }
+  .group .ghead { position: absolute; left: 14px; right: 12px; top: 9px; display: flex; flex-direction: column; gap: 1px; }
+  .group .ghead div { display: flex; align-items: baseline; justify-content: space-between; }
+  .group .ghead b, .cap b { font: 600 13px var(--f-mono); }
+  .group.inp .ghead b, .cap.inp b { color: var(--inp); } .group.gen .ghead b, .cap.gen b { color: var(--gen); }
+  .group .ghead span { font: 500 12.5px/1.3 var(--f-body); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .group .ghead i { font: 400 11px var(--f-mono); color: var(--faint); font-style: normal; }
+  .cap { position: absolute; font: 500 12.5px/1.35 var(--f-body); color: var(--dim); display: flex; align-items: flex-end; gap: 0 6px; flex-wrap: wrap; align-content: flex-end; }
+  /* the User, a decision, the meeting point, the end */
+  .special { position: absolute; cursor: pointer; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+             padding: 12px 34px; transition: filter .15s, opacity .2s; }
+  .special:hover { filter: brightness(1.12); }
+  .special .sk { display: flex; align-items: center; gap: 7px; font: 600 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--you); }
+  .special .ico { width: 18px; height: 18px; display: inline-grid; place-items: center; }
+  .special .ico svg { width: 18px; height: 18px; }
+  .special .ico.q { border: 1.5px solid currentColor; border-radius: 50%; font: 700 11px var(--f-mono); letter-spacing: 0; width: 17px; height: 17px; }
+  .special h3 { margin: 4px 0 0; font: 700 19px/1.15 var(--f-head); }
+  .special p { margin: 4px 0 0; color: var(--dim); font-size: 13px; line-height: 1.35; }
+  .special.user { background: var(--card); border: 1px solid var(--you); border-radius: 18px; box-shadow: 0 0 0 4px var(--you-soft), 0 12px 30px #00000059; }
+  .special.user h3 { font-size: 23px; }
+  .special.user p { font-size: 14.5px; color: var(--text); }
+  .special.decision { padding: 10px 36px; }
+  .special.decision .shape { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible; }
+  .special.decision .shape polygon { fill: var(--card); stroke: var(--you); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .special.decision { z-index: 0; isolation: isolate; }
+  .special.meet, .special.end { border-radius: 99px; background: var(--card); border: 1.5px solid transparent;
+             background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(90deg, var(--gen), var(--inp)) border-box; }
+  .special.end { background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(90deg, var(--inp), var(--inp)) border-box; }
+  .special.meet .sk, .special.end .sk { color: var(--dim); }
+  .special.meet h3, .special.end h3 { font-size: 17px; }
+  .special.sel { filter: brightness(1.18); }
+  .special.faded, .group.faded, .cap.faded { opacity: .22; }
   .band { position: absolute; font: 600 12px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); white-space: nowrap; display: flex; gap: 12px; }
   .band span { color: var(--faint); letter-spacing: .04em; }
 
@@ -91,8 +129,10 @@
   .node .foot span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .node .foot svg { width: 13px; height: 13px; flex: none; }
   .node .judge.yes { color: var(--ok); } .node .judge.no { color: var(--faint); }
-  .node .sock { position: absolute; top: calc(var(--nh) / 2 - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--ground); border: 2px solid var(--accent); }
-  .node .sock.in { left: -7px; } .node .sock.out { right: -7px; }
+  .node.compact .about { -webkit-line-clamp: 2; margin-top: 4px; }
+  .node.compact { padding-block: 10px 9px; }
+  .node.reuse { background: transparent; border-style: dashed; border-color: var(--gen); box-shadow: none; }
+  .node.reuse .pill { color: var(--gen); }
   .node.empty { background: transparent; border-style: dashed; box-shadow: none; }
   .node.empty::before { opacity: .35; }
   .node.empty h3 { color: var(--dim); }
@@ -166,7 +206,7 @@
 
 <div id="canvas" aria-label="The pipeline as nodes. Scroll or drag to move, Ctrl+scroll or pinch to zoom, click a node to open it.">
   <div id="world">
-    <svg id="wires" width="1" height="1" aria-hidden="true">
+    <svg id="wires" width="1" height="1" aria-hidden="true" style="z-index:0">
       <defs><linearGradient id="crossing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8cb8cf"/><stop offset="1" stop-color="#d4b483"/></linearGradient></defs>
     </svg>
   </div>
@@ -175,6 +215,8 @@
 <div class="legend" aria-label="Legend">
   <span><i style="background:var(--gen)"></i>1 Model generation</span>
   <span><i style="background:var(--inp)"></i>2 Inpainting</span>
+  <span><i style="background:var(--you)"></i>the user's choices</span>
+  <span><i style="background:transparent;border-top:2px dashed var(--dim);height:0"></i>the loop</span>
   <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.2" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg>has a judge</span>
   <span><i style="background:transparent;border:1px dashed var(--faint);height:10px;width:16px"></i>to build</span>
 </div>
@@ -197,113 +239,309 @@
   const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === "class") e.className = v; else if (k === "html") e.innerHTML = v; else e.setAttribute(k, v); }
     for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : String(k)); return e; };
+  const h_ = h;  // the same, where h is a height
   const svgNS = "http://www.w3.org/2000/svg";
   const ICON = {
     file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
     noshield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>',
     chip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
   };
   const gb = b => b >= 1e9 ? (b / 1e9).toFixed(b >= 1e10 ? 0 : 1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : b > 0 ? Math.max(1, Math.round(b / 1e3)) + " KB" : "0";
-  const minor = id => +String(id).split(".")[1] || 0;
-  const KIND = { "1_model_generation": "gen", "2_inpainting": "inp" };
 
-  // ---- sizes and layout (canvas units)
-  const NW = 236, NH = 140, GX = 64, ROWGAP = 104, PAD = 40, HEAD = 96, COLS = 5, BAND = 34;
+  // ---- sizes (canvas units)
+  const NW = 236, NH = 140, NHS = 112, GX = 64, GY = 84, ROWGAP = 104, PAD = 40, HEAD = 96, COLS = 5;
+  const STACK = 12, GPAD = 16, GHEAD = 56, CAP = 44;  // a step of several nodes (its frame), a step's caption
+  const DW = 248, DH = 112, UW = 330, UH = 132, MW = 360, MH = 78, EMPTY = 150, LOOPH = 72;
   const world = $("#world"), wires = $("#wires");
-  let nodesById = {}, boxes = {}, worldW = 0, worldH = 0;
+  let nodesById = {}, items = {}, boxes = {}, ports = {}, worldW = 0, worldH = 0;
+  const procOf = key => (S.processes || []).find(p => p.key === key);
+  const isRow = it => !!it.loop || (it.resolved || []).some(s => s.nodes.length > 1);
 
-  function build() {
-    world.querySelectorAll(".frame,.node,.band").forEach(e => e.remove());
-    wires.querySelectorAll("path,text").forEach(e => e.remove());
-    nodesById = {}; boxes = {};
-    const P = Object.fromEntries((S.processes || []).map(p => [p.key, p]));
-    const gen = P["1_model_generation"], inp = P["2_inpainting"];
-    const rowsOf = [];
-    const chunks = (nodes, band) => { const out = []; for (let i = 0; i < nodes.length; i += COLS) out.push({ nodes: nodes.slice(i, i + COLS), band: i ? null : band, of: nodes }); return out; };
-    if (gen) rowsOf.push({ proc: gen, kind: "gen", rows: chunks(gen.nodes) });
-    if (inp) rowsOf.push({ proc: inp, kind: "inp", rows: [
-      ...chunks(inp.nodes.filter(n => minor(n.id) <= 7), "Masking"),
-      ...chunks(inp.nodes.filter(n => minor(n.id) > 7), "Regeneration")].filter(r => r.nodes.length) });
-    const support = (S.processes || []).filter(p => p.kind === "support");
-    const cols = Math.max(...rowsOf.flatMap(f => f.rows.map(r => r.nodes.length)), 3);
-    const frameW = PAD * 2 + cols * NW + (cols - 1) * GX;
-    let y = 0;
-    for (const f of rowsOf) {
-      const rowsH = f.rows.length * NH + (f.rows.length - 1) * ROWGAP + f.rows.filter(r => r.band).length * BAND;
-      const fh = HEAD + rowsH + PAD;
-      const driver = (f.proc.driver || []).map(d => d.name);
-      const fr = h("section", { class: "frame " + f.kind, style: `left:0;top:${y}px;width:${frameW}px;height:${fh}px` },
-        h("header", {}, h("h2", {}, h("span", { class: "n" }, f.proc.key.split("_")[0] + " "), f.proc.title),
-          h("p", {}, `${f.proc.nodes.length} nodes`, driver.length ? [" · runs as one with ", h("code", {}, driver.join(", "))] : "")));
-      world.append(fr);
-      let ry = y + HEAD;
-      for (const r of f.rows) {
-        if (r.band) { world.append(h("div", { class: "band", style: `left:${PAD}px;top:${ry - (ry > y + HEAD ? 30 : 0)}px` }, r.band, h("span", {}, `${r.of[0].id} – ${r.of[r.of.length - 1].id}`))); ry += ry > y + HEAD ? 0 : BAND; }
-        r.nodes.forEach((n, i) => place(n, f.kind, PAD + i * (NW + GX), ry, NW));
-        ry += NH + ROWGAP;
-      }
-      y += fh + 72;
+  // ---- measuring (first pass): how much room each part of the scenario needs
+  function columns(it) {  // a process laid out as one row of steps (and its loop's decision)
+    const cols = [];
+    for (const s of it.resolved || []) {
+      const multi = s.nodes.length > 1;
+      cols.push({ kind: "step", s, multi, w: multi ? NW + 2 * GPAD : NW,
+                  h: multi ? GHEAD + s.nodes.length * NHS + (s.nodes.length - 1) * STACK + GPAD : NH });
+      if (it.loop && s.step === it.loop.after) cols.push({ kind: "loop", w: DW + 90, h: DH });  // 90: its "no" label
     }
-    if (support.length) {
-      const sw = (frameW - PAD * 2 - (support.length - 1) * GX) / support.length;
-      const fh = HEAD + NH + PAD;
-      world.append(h("section", { class: "frame sup", style: `left:0;top:${y}px;width:${frameW}px;height:${fh}px` },
-        h("header", {}, h("h2", {}, h("span", { class: "n" }, "· "), "Support"), h("p", {}, "used by every node; no step of the pipeline itself"))));
-      support.forEach((p, i) => place(p.nodes[0], "sup", PAD + i * (sw + GX), y + HEAD, sw, p));
-      y += fh;
+    return cols;
+  }
+  function measure(it) {
+    if (it.node) return { w: NW, h: NH };
+    if (it.meet || it.end) return { w: MW, h: MH };
+    if (it.choice) {
+      const top = it.kind === "user" ? { w: UW, h: UH } : { w: DW, h: DH };
+      const ps = it.paths.map(p => p.flow.length ? measureFlow(p.flow) : { w: EMPTY, h: 0 });
+      const pw = ps.reduce((a, b) => a + b.w, 0) + GX * (ps.length - 1);
+      return { w: Math.max(top.w, pw), h: top.h + GY + Math.max(...ps.map(p => p.h)) };
     }
-    worldW = frameW; worldH = y;
-    wires.setAttribute("width", worldW); wires.setAttribute("height", worldH);
-    for (const e of S.edges || []) wire(e);
+    if (it.process) {
+      if (isRow(it)) { const c = columns(it);
+        return { w: PAD * 2 + c.reduce((a, b) => a + b.w, 0) + GX * (c.length - 1),
+                 h: HEAD + CAP + Math.max(...c.map(x => x.h)) + (it.loop ? LOOPH : 0) + PAD }; }
+      const n = (it.resolved || []).length, cols = Math.min(COLS, n), rows = Math.ceil(n / COLS);
+      return { w: PAD * 2 + cols * NW + (cols - 1) * GX, h: HEAD + rows * NH + (rows - 1) * ROWGAP + PAD };
+    }
+    return { w: 0, h: 0 };
+  }
+  function measureFlow(list) {
+    const m = list.map(measure);
+    return { w: Math.max(0, ...m.map(x => x.w)), h: m.reduce((a, b) => a + b.h, 0) + GY * Math.max(0, m.length - 1) };
   }
 
-  function place(n, kind, x, y, w, proc) {
-    nodesById[n.id] = n; boxes[n.id] = { x, y, w, kind };
+  // ---- placing (second pass): every part at its place, with the ports its wires attach to
+  const DOWN = [0, 1], RIGHT = [1, 0];
+  const port = (x, y, dir) => ({ x, y, dir });
+  function flowPorts(id, x, y, w, h) {  // a part of the vertical flow: in at the top, out at the bottom
+    ports[id] = { in: [port(x + w / 2, y, DOWN)], out: [port(x + w / 2, y + h, DOWN)], box: { x, y, w, h } };
+  }
+  function placeFlow(list, x, w, y) {
+    for (const it of list) { const m = measure(it); placeItem(it, x, w, y); y += m.h + GY; }
+  }
+  function placeItem(it, x, w, y) {
+    const m = measure(it), cx = x + w / 2, left = cx - m.w / 2;
+    if (it.node) {
+      const n = nodeOf(it.node); if (!n) return;
+      const id = it.id || it.node;
+      place(n, kindOf(n), cx - NW / 2, y, NW, { mapId: id, reuse: it.reuse });
+      flowPorts(id, cx - NW / 2, y, NW, NH);
+    } else if (it.meet || it.end) {
+      special(it, it.meet ? "meet" : "end", cx - MW / 2, y, MW, MH);
+      flowPorts(it.meet || it.end, cx - MW / 2, y, MW, MH);
+    } else if (it.choice) {
+      const top = it.kind === "user" ? { w: UW, h: UH } : { w: DW, h: DH };
+      special(it, it.kind === "user" ? "user" : "decision", cx - top.w / 2, y, top.w, top.h);
+      const by = y + top.h;
+      ports[it.choice] = { in: [port(cx, y, DOWN)], via: {}, box: { x: cx - top.w / 2, y, w: top.w, h: top.h },
+                           out: [port(cx, by, DOWN), port(cx - top.w / 2, y + top.h / 2, [-1, 0]), port(cx + top.w / 2, y + top.h / 2, RIGHT)] };
+      const ps = it.paths.map(p => p.flow.length ? measureFlow(p.flow) : { w: EMPTY, h: 0 });
+      const pw = ps.reduce((a, b) => a + b.w, 0) + GX * (ps.length - 1);
+      let px = cx - pw / 2;
+      const deepest = Math.max(...ps.map(q => q.h));
+      it.paths.forEach((p, i) => {
+        if (p.flow.length) placeFlow(p.flow, px, ps[i].w, by + GY);
+        else ports[it.choice].via[p.label] = { x: px + ps[i].w / 2, y: by + GY + deepest };  // a lane of its own
+        px += ps[i].w + GX; });
+    } else if (it.process) {
+      placeProcess(it, left, y, m.w, m.h);
+    }
+  }
+  function nodeOf(id) { for (const p of S.processes || []) for (const n of p.nodes) if (n.id === id) return n; return null; }
+  function kindOf(n) { return n.process === "1_model_generation" ? "gen" : n.process === "2_inpainting" ? "inp" : "sup"; }
+
+  function placeProcess(it, x, y, w, h) {
+    const p = procOf(it.process); if (!p) return;
+    const kind = p.key === "1_model_generation" ? "gen" : "inp";
+    const driver = (p.driver || []).map(d => d.name);
+    const count = (it.resolved || []).reduce((a, s) => a + s.nodes.length, 0);
+    world.append(h_("section", { class: "frame " + kind, style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px` },
+      h_("header", {}, h_("h2", {}, h_("span", { class: "n" }, p.key.split("_")[0] + " "), p.title),
+        h_("p", {}, `${count} nodes in ${(it.resolved || []).length} steps`, driver.length ? [" · runs as one with ", h_("code", {}, driver.join(", "))] : ""))));
+    const steps = it.resolved || [];
+    const frame = { top: y, bottom: y + h, left: x };
+    if (!isRow(it)) {  // a grid, COLS to a row; a wrapped row runs back through the channel
+      steps.forEach((s, i) => {
+        const n = nodeOf(s.nodes[0]), nx = x + PAD + (i % COLS) * (NW + GX), ny = y + HEAD + Math.floor(i / COLS) * (NH + ROWGAP);
+        place(n, kind, nx, ny, NW, {});
+        ports[s.id] = { proc: p.key, frame, in: [port(nx, ny + NH / 2, RIGHT), port(nx + NW / 2, ny, DOWN)],
+                        out: [port(nx + NW, ny + NH / 2, RIGHT), port(nx + NW / 2, ny + NH, DOWN)], box: { x: nx, y: ny, w: NW, h: NH } };
+      });
+      return;
+    }
+    const cols = columns(it), tallest = Math.max(...cols.map(c => c.h));
+    const mid = y + HEAD + CAP + tallest / 2;
+    let cx = x + PAD;
+    for (const c of cols) {
+      const top = mid - c.h / 2;
+      if (c.kind === "loop") {
+        special(it.loop, "decision", cx, top, DW, DH);
+        ports[it.loop.id] = { proc: p.key, in: [port(cx, mid, RIGHT)], box: { x: cx, y: top, w: DW, h: DH },
+                              out: [port(cx + DW, mid, RIGHT), port(cx + DW / 2, top + DH, DOWN)], loopY: y + h - PAD - LOOPH / 2 + 8 };
+      } else if (!c.multi) {
+        const n = nodeOf(c.s.nodes[0]);
+        if (c.s.title) world.append(h_("div", { class: "cap " + kind, style: `left:${cx}px;top:${top - CAP}px;width:${NW}px;height:${CAP - 6}px` }, h_("b", {}, c.s.step), " ", c.s.title));
+        place(n, kind, cx, top, NW, {});
+        ports[c.s.id] = { proc: p.key, frame, in: [port(cx, mid, RIGHT), port(cx + NW / 2, top, DOWN)], out: [port(cx + NW, mid, RIGHT), port(cx + NW / 2, top + NH, DOWN)],
+                          back: port(cx + NW / 2, top + NH, [0, -1]), box: { x: cx, y: top, w: NW, h: NH } };
+      } else {  // several nodes, one step: a frame, the nodes stacked, a bus on each side
+        world.append(h_("div", { class: "group " + kind, "data-id": c.s.id, style: `left:${cx}px;top:${top}px;width:${c.w}px;height:${c.h}px` },
+          h_("div", { class: "ghead" }, h_("div", {}, h_("b", {}, c.s.step), h_("i", {}, `${c.s.nodes.length} nodes, one step`)), h_("span", {}, c.s.title || ""))));
+        const ys = [];
+        c.s.nodes.forEach((id, k) => { const ny = top + GHEAD + k * (NHS + STACK); ys.push(ny + NHS / 2);
+          place(nodeOf(id), kind, cx + GPAD, ny, NW, { compact: true, group: c.s.id }); });
+        for (const side of [0, 1]) {  // the bus: the step's wire splits to every node of it, and joins again
+          const bx = side ? cx + c.w - GPAD / 2 : cx + GPAD / 2, nx = side ? cx + c.w - GPAD : cx + GPAD;
+          let d = `M${bx},${Math.min(ys[0], mid)} V${Math.max(ys[ys.length - 1], mid)}`;
+          for (const yy of ys) d += ` M${bx},${yy} H${nx}`;
+          const b = document.createElementNS(svgNS, "path"); b.setAttribute("d", d); b.setAttribute("class", "bus " + kind); b.dataset.group = c.s.id; wires.append(b);
+        }
+        ports[c.s.id] = { proc: p.key, frame, in: [port(cx, mid, RIGHT), port(cx + c.w / 2, top, DOWN)], out: [port(cx + c.w, mid, RIGHT)],
+                          box: { x: cx, y: top, w: c.w, h: c.h } };
+      }
+      cx += c.w + GX;
+    }
+  }
+
+  function build() {
+    world.querySelectorAll(".frame,.node,.group,.cap,.special").forEach(e => e.remove());
+    wires.querySelectorAll("path,text,line,rect").forEach(e => e.remove());
+    nodesById = {}; items = {}; boxes = {}; ports = {};
+    const flow = (S.scenario && S.scenario.flow) || [];
+    const m = measureFlow(flow);
+    const support = (S.processes || []).filter(p => p.kind === "support");
+    worldW = Math.max(m.w, 900);
+    placeFlow(flow, 0, worldW, 0);
+    let y = m.h + 96;
+    if (support.length) {
+      const sw = (worldW - PAD * 2 - (support.length - 1) * GX) / support.length, fh = HEAD + NH + PAD;
+      world.append(h_("section", { class: "frame sup", style: `left:0;top:${y}px;width:${worldW}px;height:${fh}px` },
+        h_("header", {}, h_("h2", {}, h_("span", { class: "n" }, "· "), "Support"), h_("p", {}, "used by every node; no step of the scenario itself"))));
+      support.forEach((p, i) => place(p.nodes[0], "sup", PAD + i * (sw + GX), y + HEAD, sw, {}));
+      y += fh;
+    }
+    worldH = y;
+    wires.setAttribute("width", worldW); wires.setAttribute("height", worldH);
+    for (const e of (S.scenario && S.scenario.edges) || []) wire(e);
+  }
+
+  function place(n, kind, x, y, w, o) {
+    if (!n) return;
+    const id = o.mapId || n.id, nh = o.compact ? NHS : NH;
+    nodesById[id] = n; boxes[id] = { x, y, w, kind };
     const empty = n.state === "empty";
-    const about = n.documentation || (n.scripts[0] && n.scripts[0].about) || "";
+    const about = o.reuse ? "The same node as in 1 Model generation: the uploaded model goes through the rigging there."
+                          : n.documentation || (n.scripts[0] && n.scripts[0].about) || "";
     const nScripts = n.scripts.length + n.judges.length;
     const models = n.models.reduce((a, m) => a + m.bytes, 0);
-    const el = h("article", { class: `node ${kind}${empty ? " empty" : ""}`, tabindex: "0", role: "button",
-                              "aria-label": `${n.id} ${n.title}`, "data-id": n.id, style: `left:${x}px;top:${y}px;--nw:${w}px;--nh:${NH}px` },
-      kind !== "sup" ? h("span", { class: "sock in" }) : null, kind !== "sup" ? h("span", { class: "sock out" }) : null,
-      h("div", { class: "top" }, kind !== "sup" ? h("span", { class: "num" }, n.id) : null, h("h3", {}, n.title), empty ? h("span", { class: "pill" }, "to build") : null),
-      h("p", { class: "about" }, empty ? about.replace(/^Not built yet\.\s*/, "") : about),
-      h("div", { class: "foot" },
-        h("span", { html: ICON.file + `${nScripts}` , title: "scripts" }),
-        kind !== "sup" ? (n.judges.length ? h("span", { class: "judge yes", html: ICON.shield + `${n.judges.length} judge${n.judges.length > 1 ? "s" : ""}` })
-                                          : (!empty ? h("span", { class: "judge no", html: ICON.noshield + "no judge" }) : null)) : null,
-        models ? h("span", { html: ICON.chip + gb(models), title: "local AI models" }) : null));
-    el.addEventListener("click", ev => { if (!moved) open(n.id); });
-    el.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(n.id); } });
-    el.addEventListener("pointerenter", () => hot(n.id, true));
-    el.addEventListener("pointerleave", () => hot(n.id, false));
+    const el = h_("article", { class: `node ${kind}${empty ? " empty" : ""}${o.compact ? " compact" : ""}${o.reuse ? " reuse" : ""}`, tabindex: "0", role: "button",
+                              "aria-label": `${n.id} ${n.title}`, "data-id": id, "data-group": o.group || null, style: `left:${x}px;top:${y}px;--nw:${w}px;--nh:${nh}px` },
+      h_("div", { class: "top" }, kind !== "sup" ? h_("span", { class: "num" }, n.id) : null, h_("h3", {}, n.title),
+        empty ? h_("span", { class: "pill" }, "to build") : o.reuse ? h_("span", { class: "pill" }, "same node") : null),
+      h_("p", { class: "about" }, empty ? about.replace(/^Not built yet\.\s*/, "") : about),
+      h_("div", { class: "foot" },
+        h_("span", { html: ICON.file + `${nScripts}`, title: "scripts" }),
+        kind !== "sup" ? (n.judges.length ? h_("span", { class: "judge yes", html: ICON.shield + `${n.judges.length} judge${n.judges.length > 1 ? "s" : ""}` })
+                                          : (!empty ? h_("span", { class: "judge no", html: ICON.noshield + "no judge" }) : null)) : null,
+        models ? h_("span", { html: ICON.chip + gb(models), title: "local AI models" }) : null));
+    el.addEventListener("click", () => { if (!moved) open(id); });
+    el.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(id); } });
+    el.addEventListener("pointerenter", () => { hot(id, true); if (o.group) hot(o.group, true); });
+    el.addEventListener("pointerleave", () => { hot(id, false); if (o.group) hot(o.group, false); });
     world.append(el);
   }
 
+  // the User, a decision, the meeting point, the end: not folders, but places in the scenario
+  function special(it, kind, x, y, w, hgt) {
+    const id = it.choice || it.id || it.meet || it.end;
+    items[id] = { ...it, kind };
+    boxes[id] = { x, y, w, kind: kind === "meet" ? "meet" : kind === "end" ? "inp" : "you" };
+    const kicker = { user: "Start", decision: "Decision", meet: "Both paths meet", end: "End" }[kind];
+    const shape = kind === "decision"
+      ? `<svg class="shape" viewBox="0 0 ${w} ${hgt}" preserveAspectRatio="none" aria-hidden="true"><polygon points="22,1 ${w - 22},1 ${w - 1},${hgt / 2} ${w - 22},${hgt - 1} 22,${hgt - 1} 1,${hgt / 2}"/></svg>` : "";
+    const el = h_("article", { class: `special ${kind}`, tabindex: "0", role: "button", "aria-label": `${it.title}: ${it.ask || it.about || ""}`, "data-id": id,
+                               style: `left:${x}px;top:${y}px;width:${w}px;height:${hgt}px`, html: shape },
+      h_("div", { class: "sk" }, kind === "user" ? h_("span", { class: "ico", html: ICON.user }) : kind === "decision" ? h_("span", { class: "ico q" }, "?") : null, kicker),
+      h_("h3", {}, it.title),
+      it.ask ? h_("p", {}, it.ask) : kind === "meet" || kind === "end" ? null : null);
+    el.addEventListener("click", () => { if (!moved) open(id); });
+    el.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(id); } });
+    el.addEventListener("pointerenter", () => hot(id, true));
+    el.addEventListener("pointerleave", () => hot(id, false));
+    world.append(el);
+  }
+
+  // ---- wires
+  function facing(list, a, b) {  // of a node's ports, the one that faces the other end best
+    const v = [b.x - a.x, b.y - a.y], l = Math.hypot(...v) || 1;
+    return list.reduce((best, q) => (q.dir[0] * v[0] + q.dir[1] * v[1]) / l > (best.dir[0] * v[0] + best.dir[1] * v[1]) / l ? q : best);
+  }
+  const centre = P => ({ x: P.box.x + P.box.w / 2, y: P.box.y + P.box.h / 2 });
+  function elbow(pts, r = 16) {  // a path through right-angled corners, each rounded
+    let d = `M${pts[0][0]},${pts[0][1]}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [p, q, s] = [pts[i - 1], pts[i], pts[i + 1]];
+      const l1 = Math.hypot(q[0] - p[0], q[1] - p[1]), l2 = Math.hypot(s[0] - q[0], s[1] - q[1]), rr = Math.min(r, l1 / 2, l2 / 2);
+      if (!l1 || !l2) continue;
+      d += ` L${q[0] - (q[0] - p[0]) / l1 * rr},${q[1] - (q[1] - p[1]) / l1 * rr} Q${q[0]},${q[1]} ${q[0] + (s[0] - q[0]) / l2 * rr},${q[1] + (s[1] - q[1]) / l2 * rr}`;
+    }
+    const z = pts[pts.length - 1]; return d + ` L${z[0]},${z[1]}`;
+  }
   function wire(e) {
-    const a = boxes[e.from], b = boxes[e.to]; if (!a || !b) return;
-    const x1 = a.x + a.w, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2;
-    let d;
-    if (Math.abs(y1 - y2) < 1 && x2 > x1) { const c = (x2 - x1) / 2; d = `M${x1},${y1} C${x1 + c},${y1} ${x2 - c},${y2} ${x2},${y2}`; }
-    else {  // a wrapped row: out to the right, down into the channel, back left, down into the next row
-      const r = 18, xa = x1 + 30, xb = x2 - 30, cy = a.y + NH + (b.y - a.y - NH) / 2;
-      d = `M${x1},${y1} H${xa - r} Q${xa},${y1} ${xa},${y1 + r} V${cy - r} Q${xa},${cy} ${xa - r},${cy} H${xb + r} Q${xb},${cy} ${xb},${cy + r} V${y2 - r} Q${xb},${y2} ${xb + r},${y2} H${x2}`;
-      if (e.between) {
-        const t = document.createElementNS(svgNS, "text"); t.setAttribute("x", (xa + xb) / 2); t.setAttribute("y", cy - 9);
-        t.setAttribute("text-anchor", "middle"); t.setAttribute("class", "wlabel"); t.textContent = "the rigged base body goes into inpainting";
-        wires.append(t);
+    const A = ports[e.from], B = ports[e.to]; if (!A || !B) return;
+    let d = "", lx, ly;
+    if (e.loop) {  // the way back: down from the decision, along the frame's floor, up into the step it returns to
+      const a = A.out.find(o => o.dir[1] > 0), b = B.back || B.in[0], r = 18, yy = A.loopY;
+      d = `M${a.x},${a.y} V${yy - r} Q${a.x},${yy} ${a.x - r},${yy} H${b.x + r} Q${b.x},${yy} ${b.x},${yy - r} V${b.y}`;
+      lx = (a.x + b.x) / 2; ly = yy - 10;
+    } else {
+      const inside = A.proc && A.proc === B.proc;  // inside a process: out right, in left
+      let a = inside ? A.out[0] : facing(A.out, centre(A), centre(B)), b = inside ? B.in[0] : null;
+      let pre = "";
+      const lane = A.via && A.via[e.label];
+      if (lane) {  // an empty path ("yes"): out of the decision towards its lane, then straight down it
+        const side = Math.abs(lane.x - centre(A).x) > A.box.w / 2 - 12;  // the lane beside the decision: out of its side
+        a = side ? A.out.find(o => o.dir[0] * (lane.x - centre(A).x) > 0) || A.out[0] : A.out.find(o => o.dir[1] > 0);
+        pre = side ? elbow([[a.x, a.y], [lane.x, a.y], [lane.x, lane.y]]) :
+          elbow([[a.x, a.y], [a.x, a.y + GY / 3], [lane.x, a.y + GY / 3], [lane.x, lane.y]]);
+        a = { x: lane.x, y: lane.y, dir: DOWN };
+        lane.label = { x: lane.x, y: (A.box.y + A.box.h + lane.y) / 2 };
+      }
+      if (!b) b = facing(B.in, a, centre(B));
+      if (!inside && B.frame && !A.frame) {  // into a process: under its title, along the gutter, into the step's side
+        const yy = B.frame.top + HEAD - 24, gx = B.in[0].x - 22;
+        a = a.dir[1] > 0 ? a : A.out.find(o => o.dir[1] > 0) || a;
+        d = elbow([[a.x, a.y], [a.x, yy], [gx, yy], [gx, B.in[0].y], [B.in[0].x, B.in[0].y]]);
+        lx = (a.x + gx) / 2; ly = yy;
+      } else if (!inside && A.frame && !B.frame) {  // out of a process: down past its floor, across, into the next part
+        const o = A.out.find(q => q.dir[1] > 0) || a, yy = b.y - GY / 2;
+        d = elbow([[o.x, o.y], [o.x, yy], [b.x, yy], [b.x, b.y]]);
+        lx = (o.x + b.x) / 2; ly = yy;
+      }
+      const join = items[e.to] && (items[e.to].kind === "meet" || items[e.to].kind === "end");
+      if (join && !d) {  // into the meeting point: down, along one shared line, in (the paths visibly join)
+        const yy = b.y - GY / 2;
+        const route = elbow([[a.x, a.y], [a.x, yy], [b.x, yy], [b.x, b.y]]);
+        d = pre ? pre + " " + route.replace(/^M/, "L") : route;
+        if (!lx) { lx = a.x; ly = (a.y + yy) / 2; }
+        if (lane) ({ x: lx, y: ly } = lane.label);
+      } else if (d) { /* routed above */ } else if (a.dir[0] > 0 && b.dir[0] > 0 && b.x < a.x) {  // a wrapped row: out, down the channel, back, down, in
+        const r = 18, xa = a.x + 30, xb = b.x - 30, cy = (a.y + b.y) / 2;
+        d = `M${a.x},${a.y} H${xa - r} Q${xa},${a.y} ${xa},${a.y + r} V${cy - r} Q${xa},${cy} ${xa - r},${cy} H${xb + r} Q${xb},${cy} ${xb},${cy + r} V${b.y - r} Q${xb},${b.y} ${xb + r},${b.y} H${b.x}`;
+        lx = (xa + xb) / 2; ly = cy - 10;
+      } else {
+        const dist = Math.hypot(b.x - a.x, b.y - a.y), c = Math.max(36, Math.min(220, dist * 0.45));
+        const p1 = [a.x + a.dir[0] * c, a.y + a.dir[1] * c], p2 = [b.x - b.dir[0] * c, b.y - b.dir[1] * c];
+        d = (pre ? pre + " " : `M${a.x},${a.y} `) + `C${p1[0]},${p1[1]} ${p2[0]},${p2[1]} ${b.x},${b.y}`;
+        const t = pre ? 0 : dist < 260 ? 0.5 : 0.32, u = 1 - t;  // the label near the start: it says which way was chosen
+        lx = u * u * u * a.x + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * b.x;
+        ly = u * u * u * a.y + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * b.y;
+        if (lane) ({ x: lx, y: ly } = lane.label);
       }
     }
-    const cls = e.between ? "between" : a.kind;
+    const cls = boxes[e.from] ? boxes[e.from].kind : "inp";
     for (const extra of ["", " flow"]) {
       const p = document.createElementNS(svgNS, "path"); p.setAttribute("d", d);
-      p.setAttribute("class", `wire ${cls}${extra}`); p.dataset.from = e.from; p.dataset.to = e.to;
-      if (extra && e.between) p.setAttribute("stroke", "#e6d4b0");
+      p.setAttribute("class", `wire ${cls}${extra}${e.loop ? " loop" : ""}`); p.dataset.from = e.from; p.dataset.to = e.to;
       wires.append(p);
     }
+    if (e.label) {
+      const t = document.createElementNS(svgNS, "text"); t.setAttribute("x", lx); t.setAttribute("y", ly);
+      t.setAttribute("text-anchor", "middle"); t.setAttribute("dominant-baseline", "middle"); t.setAttribute("class", "wlabel");
+      t.textContent = e.label; wires.append(t);
+      const bb = t.getBBox(), r = document.createElementNS(svgNS, "rect");  // a backdrop: the wire must not show through
+      r.setAttribute("x", bb.x - 7); r.setAttribute("y", bb.y - 4); r.setAttribute("width", bb.width + 14); r.setAttribute("height", bb.height + 8);
+      r.setAttribute("rx", 7); r.setAttribute("class", "wbox"); wires.insertBefore(r, t);
+    }
   }
-  function hot(id, on) { wires.querySelectorAll(`path[data-from="${CSS.escape(id)}"],path[data-to="${CSS.escape(id)}"]`).forEach(p => p.classList.toggle("hot", on)); }
+  function hot(id, on) {
+    wires.querySelectorAll(`path.wire[data-from="${CSS.escape(id)}"],path.wire[data-to="${CSS.escape(id)}"],path.bus[data-group="${CSS.escape(id)}"]`)
+      .forEach(p => p.classList.toggle("hot", on));
+  }
+
 
   // ---- numbers in the bar
   function stats() {
@@ -327,9 +565,10 @@
   // ---- the drawer
   let selected = null;
   function open(id) {
+    if (items[id]) return openSpecial(id);
     const n = nodesById[id]; if (!n) return;
     selected = id;
-    document.querySelectorAll(".node.sel").forEach(e => e.classList.remove("sel"));
+    document.querySelectorAll(".node.sel,.special.sel").forEach(e => e.classList.remove("sel"));
     document.querySelector(`.node[data-id="${CSS.escape(id)}"]`)?.classList.add("sel");
     const kind = boxes[id].kind, proc = (S.processes || []).find(p => p.key === n.process);
     const models = n.models.reduce((a, m) => a + m.bytes, 0);
@@ -355,9 +594,31 @@
     $("#drawer").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false"); $("#drawer").scrollTop = 0;
     $("#close").focus({ preventScroll: true });
   }
+  function openSpecial(id) {
+    const it = items[id]; selected = id;
+    document.querySelectorAll(".node.sel,.special.sel").forEach(e => e.classList.remove("sel"));
+    document.querySelector(`.special[data-id="${CSS.escape(id)}"]`)?.classList.add("sel");
+    const title = x => { if (!x) return ""; if (x.startsWith("step:")) return "step " + x.slice(5);
+      const n = nodeOf(x.replace(/@again$/, "")); return n ? `${n.id} ${n.title}` : (items[x] ? items[x].title : x); };
+    const outs = ((S.scenario && S.scenario.edges) || []).filter(e => e.from === id);
+    const ins = ((S.scenario && S.scenario.edges) || []).filter(e => e.to === id);
+    const kicker = { user: "Start", decision: "Decision", meet: "Both paths meet", end: "End" }[it.kind];
+    $("#dbody").replaceChildren(...[
+      h("div", { class: "d-kicker", style: "--accent:var(--you)" }, kicker),
+      h("h2", { style: "text-transform:none" }, it.title),
+      it.ask ? h("p", { class: "d-what", style: "font-size:16px" }, it.ask) : null,
+      it.about ? h("p", { class: "d-what", style: "color:var(--dim)" }, it.about) : null,
+      outs.length ? [h("h4", {}, h("span", {}, it.kind === "user" || it.kind === "decision" ? "The choices" : "Goes on to")),
+        h("div", { class: "list" }, outs.map(e => h("div", { class: "row" }, h("code", {}, e.label || "→"), h("span", { class: "r" }, title(e.to)))))] : null,
+      ins.length && it.kind !== "user" ? [h("h4", {}, h("span", {}, "Comes from")),
+        h("div", { class: "list" }, ins.map(e => h("div", { class: "row" }, h("code", {}, title(e.from)), h("span", { class: "r" }, e.label || ""))))] : null,
+      it.where ? h("div", { class: "path" }, h("code", {}, it.where), copyBtn(it.where)) : null].flat(3).filter(Boolean));
+    $("#drawer").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false"); $("#drawer").scrollTop = 0;
+    $("#close").focus({ preventScroll: true });
+  }
   function close() { $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
     document.querySelector(`.node[data-id="${CSS.escape(selected || "")}"]`)?.focus({ preventScroll: true });
-    document.querySelectorAll(".node.sel").forEach(e => e.classList.remove("sel")); selected = null; }
+    document.querySelectorAll(".node.sel,.special.sel").forEach(e => e.classList.remove("sel")); selected = null; }
   function copyBtn(text) {
     const b = h("button", { class: "btn", type: "button" }, "Copy");
     b.onclick = () => { const done = () => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1400); };
@@ -377,6 +638,11 @@
       el.classList.toggle("faded", (!!q && !text.includes(q)) || (gaps && !miss));
       el.classList.toggle("gap-judge", gaps && miss);
     }
+    for (const el of document.querySelectorAll(".special")) {
+      const it = items[el.dataset.id], text = [it.title, it.ask, it.about].join(" ").toLowerCase();
+      el.classList.toggle("faded", (!!q && !text.includes(q)) || gaps);
+    }
+    for (const el of document.querySelectorAll(".group,.cap")) el.classList.toggle("faded", !!q || gaps);
   }
   $("#q").addEventListener("input", filter);
   $("#gaps").onclick = () => { const on = $("#gaps").getAttribute("aria-pressed") !== "true"; $("#gaps").setAttribute("aria-pressed", on); filter(); };
@@ -421,7 +687,8 @@
 
   function render() { build(); stats(); filter(); document.documentElement.style.setProperty("--barh", $("#bar").offsetHeight + "px"); fit(); if (selected) open(selected); }
   // #node-2-9 opens node 2.9 (a link to one node)
-  function fromHash() { const m = location.hash.match(/^#node-([\w-]+)$/); if (m && nodesById[m[1].replace(/-/g, ".")]) open(m[1].replace(/-/g, ".")); }
+  function fromHash() { const m = location.hash.match(/^#node-([\w-]+)$/); if (!m) return;
+    const id = m[1].replace(/-/g, "."); if (nodesById[id] || items[m[1]]) open(nodesById[id] ? id : m[1]); }
   addEventListener("hashchange", fromHash);
   render(); fromHash();
   // served by the project (the Inpainting page): the freshest structure.json beside it, when there is one

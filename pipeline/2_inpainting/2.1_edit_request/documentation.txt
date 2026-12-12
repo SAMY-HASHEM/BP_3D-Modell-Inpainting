@@ -1,0 +1,12 @@
+NODE 2.1  EDIT REQUEST
+======================
+
+What it does
+------------
+The prompt place: which part would you like to edit (its name: boots, the hat), what should it become, and optionally a picture of the part as it should look. Every edit is one request in <project>/edits/NN_<part>/, and it starts from the model the last accepted edit made (the loop).
+
+Goes in      the part's name, the change in words, a picture of the part (optional)
+Comes out    edits/NN_<part>/request.json (and part_picture.png)
+Judge        request_check (both said, English names, the picture big enough, a model to edit)
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

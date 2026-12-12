@@ -1,0 +1,12 @@
+NODE 2.4c  PICTURE SWAP
+=======================
+
+What it does
+------------
+The pictures of the change: the three pictures VoxHammer needs (before, after, mask), made by the picture model, and checked before an inpainting is sent.
+
+Goes in      the photos (2.4a) and what to change, in words
+Comes out    the edit pictures
+Judge        edit_check (fit to send), picture_check (the change's picture)
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

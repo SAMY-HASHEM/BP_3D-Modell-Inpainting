@@ -1,0 +1,14 @@
+NODE 2.0  IMPORT
+================
+
+What it does
+------------
+The user's own 3D model, ready to inpaint: read (.glb, .gltf, .obj, .ply, .stl, .fbx), every mesh joined into one textured mesh, and the decision "is it rigged?": with a skeleton it goes on as it is, without one it goes through 1.9's rigging. It writes the meeting point both paths share: <project>/base_3d/ with shape.glb and ready.json.
+
+Goes in      the uploaded model file
+Comes out    <project>/base_3d/: shape.glb (one textured mesh), the skeleton, ready.json
+Judge        import_check (one textured mesh, rigged, not too coarse, coloured)
+
+    python pipeline/2_inpainting/2.0_import/scripts/import_model.py model.glb --project <folder>
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)
