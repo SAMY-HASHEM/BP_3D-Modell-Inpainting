@@ -445,13 +445,16 @@ def line_up(before, after):
     return moved, best[0], (sy, sx)
 
 
-def change_mask(before, after, band=5, near=30):
+def change_mask(before, after, band=5, near=30, dark=78, coloured=45):
     """Where the outfit is in one view: what changed from the photo of the bare base body (before) to the same photo
-    with the outfit put on (after), after lining the two up (line_up). Three kinds of change (the user, Nov 25: by
-    colour and by shape):
-      colour   the mannequin is light colourless grey: darker or coloured pixels are the outfit
-      shape    outside the body's old outline, but close to it: something stands off the body (a collar)
-      surface  the fine pattern changed (seams, lace, folds): grey-on-grey clothes
+    with the outfit put on (after), after lining the two up (line_up). Light and shadow are NOT a change (the user,
+    Nov 25: "why are you masking light and shadow"): the picture model lights the after picture its own way, and
+    "darker than the mannequin" marked every shadowed inner thigh and underarm. So:
+      colour   clearly dark (below `dark` of 255: black and dark cloth; a shadow on light grey clay stays far above)
+               or clearly coloured (saturation above `coloured`: the clay is colourless, shading keeps it so)
+      shape    outside the body's old outline, but close to it, and itself dark or coloured (a collar, a jacket)
+      surface  fine pattern that is not on the bare body (lace, seams): the high frequencies only, never the soft
+               change of light
     Only on the body or within `near` pixels of it: a shadow on the floor is not the outfit."""
     from scipy import ndimage
     after, fit, _ = line_up(before, after)
@@ -461,11 +464,11 @@ def change_mask(before, after, band=5, near=30):
     around = ndimage.binary_dilation(body, iterations=near)
     figure = silhouette(after) & around
     lum, sat = a.mean(-1), a.max(-1) - a.min(-1)
-    mannequin = np.median(b.mean(-1)[body])
-    colour = ((lum < mannequin * 0.62) | (sat > 40)) & ndimage.binary_dilation(body, iterations=band)
-    shape = figure & ~ndimage.binary_dilation(body, iterations=band) & (lum < mannequin * 0.8)
-    edges = lambda x: np.hypot(ndimage.sobel(x.mean(-1), 0), ndimage.sobel(x.mean(-1), 1))
-    surface = (ndimage.uniform_filter(np.abs(edges(a) - edges(b)), 9) > 18) & ndimage.binary_erosion(body, iterations=band)
+    cloth = (lum < dark) | (sat > coloured)
+    colour = cloth & ndimage.binary_dilation(body, iterations=band)
+    shape = figure & ~ndimage.binary_dilation(body, iterations=band) & cloth
+    detail = lambda x: np.abs(x.mean(-1) - ndimage.gaussian_filter(x.mean(-1), 3))  # fine pattern, not light
+    surface = (ndimage.uniform_filter(np.maximum(detail(a) - detail(b), 0), 9) > 9) & ndimage.binary_erosion(body, iterations=band)
     change = (colour | shape | surface) & figure
     change = ndimage.binary_opening(change, iterations=2)
     change = ndimage.binary_closing(change, iterations=4)  # lace: the mannequin shows through its holes
@@ -476,7 +479,35 @@ def change_mask(before, after, band=5, near=30):
     return ndimage.binary_fill_holes(change), after, fit
 
 
-def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, near=1.5):
+GREEN = ("Paint the {thing} in one flat pure bright green colour #00FF00, exactly where it is and exactly its shape, "
+         "every part of it, with no shading, no pattern, no shine. Everything else stays exactly as it is: the bare grey "
+         "body, the head, the hands, the legs, the background, the pose and the camera.")
+
+
+def marked(after, thing):
+    """The outfit marked by the picture model itself: the after picture with the outfit painted flat green.
+    Light and shadow cannot pass for the outfit then (by brightness they could: the picture model shades the far
+    side of a leg nearly black, as dark as black cloth; Nov 25)."""
+    import slicer_pictures as sp
+    return sp.edit(after, GREEN.format(thing=thing), seed=1).resize(after.size)
+
+
+def green_mask(before, green):
+    """The green-marked outfit as a mask in the before picture's frame (lined up first, like change_mask)."""
+    from scipy import ndimage
+    lined, fit, _ = line_up(before, green)
+    a = np.asarray(lined.convert("RGB")).astype(int)
+    g = (a[..., 1] > a[..., 0] + 60) & (a[..., 1] > a[..., 2] + 60)
+    g = ndimage.binary_opening(g, iterations=1)
+    g = ndimage.binary_closing(g, iterations=3)  # lace left a few grey holes in the green
+    lab, k = ndimage.label(g)
+    if k:
+        sizes = ndimage.sum(g, lab, range(1, k + 1))
+        g = np.isin(lab, 1 + np.nonzero(sizes > 0.01 * sizes.max())[0])
+    return ndimage.binary_fill_holes(g), lined, fit
+
+
+def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, near=2.5):
     """The mask VoxHammer uses, on its own grid: TRELLIS.2's 64^3 voxels around the model, placed exactly as
     inpaint.py places the model (Placement). Each view votes only for the voxels it can see (on the body's surface
     and in front of it, by the photo's depth): yes when the voxel falls on the outfit's 2D mask there. A voxel is in
@@ -516,8 +547,10 @@ def voxel_mask_from_views(model_path, masks, views=TWELVE, share=0.6, grid=64, n
     surface = (seen >= 3) & (yes >= share * np.maximum(seen, 1))
     g = np.zeros((grid,) * 3, bool)
     g[tuple(idx[surface].T)] = True
-    g = ndimage.binary_closing(g, iterations=1)
-    g = ndimage.binary_fill_holes(g)  # solid: the body under the outfit too
+    # close gaps in the outfit's surface (a voxel or two where too few views agreed left square holes of bare body
+    # in the torso), then fill: a solid, the outfit and the body under it
+    g = ndimage.binary_closing(np.pad(g, 3), structure=ndimage.generate_binary_structure(3, 2), iterations=2)[3:-3, 3:-3, 3:-3]
+    g = ndimage.binary_fill_holes(g)
     lab, k = ndimage.label(g)  # one piece: loose specks (a strip along a leg in two or three views) fall away
     if k > 1:
         g = lab == 1 + np.argmax(ndimage.sum(g, lab, range(1, k + 1)))
