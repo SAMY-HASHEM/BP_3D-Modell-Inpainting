@@ -44,9 +44,21 @@ let sideBySide = true, chosenLayout = false;  // with a base body the parts star
 
 function resize() {  // the node's own size (not the floor's zoom of it): the 3D stays sharp when the floor zooms
   const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
-  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); if (typeof wake === "function") wake(); }
 new ResizeObserver(resize).observe(view);
-renderer.setAnimationLoop(() => { controls.update(); if (bonesOn) followBones(); renderer.render(scene, camera); });
+// drawn only when something changes (a VoxHammer model has about a million faces: drawing it 60 times a second while
+// nothing moved made the page lag, Dec 1): while it is turned, zoomed or a cube is moved, and for a moment after
+// (the camera glides to a stop); otherwise twice a second, for what changes by itself (a model arriving, a layer shown)
+let busyUntil = 0, lastDraw = 0;
+const wake = (ms = 600) => { busyUntil = Math.max(busyUntil, performance.now() + ms); };
+controls.addEventListener("change", () => wake());
+for (const ev of ["pointerdown", "pointermove", "wheel", "keydown"]) view.addEventListener(ev, () => wake(), { passive: true });
+renderer.setAnimationLoop(now => {
+  const moving = controls.update();
+  if (!moving && now > busyUntil && now - lastDraw < 500 && !bonesOn) return;
+  if (bonesOn) followBones();
+  renderer.render(scene, camera); lastDraw = now;
+});
 
 function arrange() {  // side by side (each part on the floor, in order) or each where it was made
   let x = 0; const ids = Object.keys(loaded).sort();
@@ -130,6 +142,9 @@ function show3d(part, epoch = shown) {  // a part's model: loaded once per new f
     parts.add(g.scene);
     if (!chosenLayout && loaded["01_base_body"] && Object.keys(loaded).length > 1 && sideBySide) { sideBySide = false; $("#layout").textContent = "Assembled"; }
     arrange(); legend(); if (!have) fit();
+    let faces = 0;
+    for (const id in loaded) loaded[id].object.traverse(m => { if (m.isMesh && m.geometry) faces += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });
+    renderer.setPixelRatio(faces > 400000 ? 1 : Math.min(devicePixelRatio, 2)); resize(); wake(1000);
   }, undefined, e => console.warn("could not load", url, e));
 }
 function opacity(p, v) {  // see-through: 1 = solid

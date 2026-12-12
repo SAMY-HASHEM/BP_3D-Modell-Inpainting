@@ -23,6 +23,7 @@
     <div id="menu-list" role="menu" hidden>
       <button role="menuitem" id="devbtn" title="Every node of the pipeline with its scripts, judges, models and last change">Pipeline map (Dev)</button>
       <button role="menuitem" id="help">How it works</button>
+      <button role="menuitem" id="resetlayout" title="Every node back to its place, 3 grid cells apart">Reset the layout</button>
     </div>
   </div>
   <div id="brand"><img src="studio/logo.png" alt=""><span>Inpainting Studio</span></div>
@@ -32,6 +33,7 @@
     <button id="del" class="icon" title="Delete: this project, a part's pictures and model, or a picture" aria-label="Delete">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
     <span id="status" class="muted"></span>
+    <span id="fault" class="error" hidden></span>
   </div>
   <div id="bar-right">
     <button id="fitall" title="Fit everything in view">Fit</button>
