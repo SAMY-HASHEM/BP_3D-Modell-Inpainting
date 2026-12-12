@@ -24,6 +24,7 @@ PROJECT = os.path.dirname(os.path.dirname(HERE))
 ROOT = os.path.join(PROJECT, "outputs", "slicer")
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "generation"))
+import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
 from slicer_page import add_made, answer, chat_state, slicer_says, unanswered  # noqa: E402
 import slicer_plan  # noqa: E402  (sets the model folder, offline)
 

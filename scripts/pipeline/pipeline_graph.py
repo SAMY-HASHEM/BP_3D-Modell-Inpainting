@@ -26,9 +26,11 @@ PIPELINE = [
          {"name": "A-pose", "script": "scripts/pipeline/slicer_steps.py", "call": "apose",
           "description": "The character alone in a wide A-pose, front and back, without lamp light; the back made with "
                          "the front as reference and checked to keep its pose (outline match)."},
-         {"name": "Picture model", "script": "scripts/pipeline/slicer_pictures.py", "call": "edit",
-          "description": "Qwen-Image-Edit 2511 (local, ComfyUI): every picture edit, cut to the figure's shape, then "
-                         "Real-ESRGAN to 2048; never narrower than 2:5 (thin views came back stretched)."},
+         {"name": "Picture generation", "script": "nodes/03_picture_generation/scripts/picture_generation.py",
+          "call": "generate(picture, command)", "folder": "nodes/03_picture_generation",
+          "description": "A picture and a command in, the picture made from them out: Qwen-Image-Edit 2511 (local, "
+                         "ComfyUI), cut to the figure's shape, then Real-ESRGAN to 2048. Its scripts and models are in "
+                         "its node folder."},
          {"name": "Base body", "script": "scripts/pipeline/slicer_steps.py", "call": "base / bare",
           "description": "The character undressed to its own bare body (its own proportions, also a toy figure's), "
                          "then grey clay; front and back."},

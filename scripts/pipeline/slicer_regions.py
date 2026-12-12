@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import _paths  # noqa: F401,E402  (the other folders and the nodes' scripts)
 import slicer_pictures as sp  # noqa: E402
 import slicer_worker as w  # noqa: E402
 

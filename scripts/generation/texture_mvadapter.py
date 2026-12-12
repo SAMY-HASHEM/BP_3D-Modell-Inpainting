@@ -72,7 +72,7 @@ def main():
     torch.cuda.empty_cache()
 
     start = time.time()
-    upscaler = os.path.join(PROJECT, "local_ai_models", "upscale", "RealESRGAN_x4plus.pth") if a.upscale else None
+    upscaler = os.path.join(PROJECT, "nodes", "03_picture_generation", "model", "RealESRGAN_x4plus.pth") if a.upscale else None
     texture = TexturePipeline(upscaler_ckpt_path=upscaler, inpaint_ckpt_path=None, device="cuda")
     paint = dict(save_dir=out_dir, save_name=name, preprocess_mesh=False, uv_size=4096, rgb_path=views,
                  rgb_process_config=ModProcessConfig(view_upscale=a.upscale, inpaint_mode="uv"),

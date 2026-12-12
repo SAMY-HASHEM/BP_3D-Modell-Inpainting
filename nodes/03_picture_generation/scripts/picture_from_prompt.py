@@ -11,12 +11,18 @@ The result is the picture inpaint.py then uses.
 
 Usage (TRELLIS.2 environment; ComfyUI is started if it isn't running):
     source activate.sh
-    python scripts/inpainting/picture_from_prompt.py outputs/tavern_1536_seed42.glb points.npy out.png \\
+    python nodes/03_picture_generation/scripts/picture_from_prompt.py outputs/tavern_1536_seed42.glb points.npy out.png \\
         --prompt "a stone statue of a dancing woman" --yaw 30 --pitch 15 [--reference statue.jpg]
     # or from a ready BEFORE picture and a picture of the area (the web page's edit by hand; see paint_into_picture):
-    python scripts/inpainting/picture_from_prompt.py before.png area.png out.png --prompt "a golden crown with pink gems"
+    python nodes/03_picture_generation/scripts/picture_from_prompt.py before.png area.png out.png --prompt "a golden crown with pink gems"
 """
-import _paths  # noqa: F401  (the scripts of the other folders)
+import os as _os
+import sys as _sys
+_d = _os.path.dirname(_os.path.realpath(__file__))  # it lives in nodes/03_picture_generation/scripts, linked from scripts/
+while _d != _os.path.dirname(_d) and not _os.path.exists(_os.path.join(_d, "activate.sh")):
+    _d = _os.path.dirname(_d)
+_sys.path.insert(0, _os.path.join(_d, "scripts", "inpainting"))
+import _paths  # noqa: F401,E402  (the scripts of the other folders)
 import argparse
 import io
 import json
@@ -40,7 +46,7 @@ from PIL import Image
 COMFYUI = os.environ.get("COMFYUI_URL", "http://127.0.0.1:8198")
 UNET = "qwen_image_edit_2511_fp8mixed.safetensors"
 COMFYUI_DIR = os.environ.get("COMFYUI_DIR", os.path.expanduser("~/ai-models/tools/ComfyUI"))
-MODEL_PATHS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "comfyui_paths.yaml")  # local_ai_models/comfyui
+MODEL_PATHS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "comfyui_paths.yaml")  # ../model/comfyui
 SIZE = 1024
 BACKGROUND = 0.75  # light grey, like a product shot
 FRAME = (255, 0, 0)
@@ -116,7 +122,7 @@ def comfy_flags():
     if os.environ.get("COMFYUI_FLAGS") is not None:
         return os.environ["COMFYUI_FLAGS"].split()
     try:
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        sys.path.insert(0, os.path.join(_d, "scripts"))
         from hardware import setting
         return list(setting("comfyui", "flags", []))
     except Exception:

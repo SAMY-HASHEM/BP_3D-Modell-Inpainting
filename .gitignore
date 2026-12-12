@@ -27,3 +27,5 @@ flows/hand/*/prompt.log
 
 # Training data for the rig head (Rig-XL from UniRig, 5 GB+), downloaded by scripts/rigging
 /datasets/
+/nodes/*/model/
+.ipynb_checkpoints/

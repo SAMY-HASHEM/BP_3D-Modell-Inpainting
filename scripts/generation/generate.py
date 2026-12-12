@@ -61,7 +61,7 @@ def load_pipeline():
 
 
 MIN_SIDE = 1024  # every picture TRELLIS.2 gets: the object at least this big on its longest side (the user's rule)
-UPSCALER = os.path.join(PROJECT_DIR, "local_ai_models", "upscale", "RealESRGAN_x4plus.pth")
+UPSCALER = os.path.join(PROJECT_DIR, "nodes", "03_picture_generation", "model", "RealESRGAN_x4plus.pth")  # picture generation's
 _upscaler = {}
 
 
