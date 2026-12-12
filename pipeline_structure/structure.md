@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-30T04:20:55 from the folders and pipeline/scenario.json (commit ff4590f 2026-11-30 Result judge: kept measured on every side with an expected photo, the lowest counts).
+Built 2026-11-30T05:04:59 from the folders and pipeline/scenario.json (commit 5c00f8c 2026-11-30 Mask judge: a cube cut by make_mask (a hat above the head's top, a cape behind the body's middle) is ).
 
 ```mermaid
 flowchart TD
@@ -120,7 +120,7 @@ flowchart TD
 | 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-26 |
 | 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-29 |
 | 3.4c protected mask | — | — | — | yes | 2026-11-26 |
-| 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-29 |
+| 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-30 |
 | 3.6 mask file | mask_file.py | — | — | yes | 2026-11-26 |
 
 ## Common tools
