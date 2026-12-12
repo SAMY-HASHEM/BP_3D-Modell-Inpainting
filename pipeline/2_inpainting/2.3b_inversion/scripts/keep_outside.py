@@ -42,12 +42,9 @@ def mask_grid(vertices, points, grow=0):
     if grow:
         grid = ndimage.binary_dilation(grid, iterations=grow)
 
-    def inside(p):
-        k = cell(p)
-        ok = ((k >= 0) & (k < GRID)).all(1)
-        out = np.zeros(len(k), bool)
-        out[ok] = grid[tuple(k[ok].T)]
-        return out
+    def inside(p):  # a point on the box's very edge (a flat top: Furia's head) belongs to the edge voxel
+        k = np.clip(cell(p), 0, GRID - 1)
+        return grid[tuple(k.T)]
     return inside
 
 
