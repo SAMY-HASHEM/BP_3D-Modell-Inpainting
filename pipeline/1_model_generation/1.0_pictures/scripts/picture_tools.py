@@ -1,7 +1,7 @@
 """The Inpainting page's pictures: an edit asked for in words, made locally like Gemini does it.
 
 1. the picture goes on a square plain grey canvas (the model keeps the canvas: room for straight arms and legs);
-2. Qwen-Image-Edit 2511 (ComfyUI, picture_from_prompt.py next to this file) paints the instruction, always on a plain
+2. Qwen-Image-2.1 (ComfyUI, picture_from_prompt.py next to this file) paints the instruction, always on a plain
    grey background: image models cannot make a picture transparent, asked for "no background" they paint a checkerboard;
 3. BiRefNet (RMBG-2.0) cuts the figure out for real: a transparent PNG, and the same on flat #808080;
 4. both brought to 2048 x 2048 (the locked size) by Real-ESRGAN x4 (upscale).
@@ -214,7 +214,7 @@ def content_box(canvas, margin=0.06):
 
 
 def edit(image, instruction, seed=1, reference=None):
-    """Qwen-Image-Edit on a grey canvas; returns a SIZE x SIZE picture of the same canvas.
+    """Qwen-Image-2.1 on a grey canvas; returns a SIZE x SIZE picture of the same canvas.
 
     The model paints about one megapixel in the shape of its input: on a square canvas a standing figure used a third
     of the width (about 900 pixels tall), and Real-ESRGAN can sharpen but not add what wasn't painted (the user, Nov

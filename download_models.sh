@@ -9,7 +9,7 @@
 # Groups:
 #   trellis   TRELLIS.2-4B, the TRELLIS v1 decoder, DINOv3, RMBG-2.0 (Hugging Face cache, about 23 GB;
 #             needs a Hugging Face login with access to DINOv3 and RMBG-2.0)
-#   qwen      Qwen-Image-Edit-2511 for ComfyUI + Lightning LoRA + multiple-angles LoRA (about 30 GB),
+#   qwen      Qwen-Image-2.1 for ComfyUI (int8) + its text encoder, VAE and turbo LoRA (about 18 GB),
 #             in pipeline/1_model_generation/1.0_pictures/model/comfyui/<kind>/ as ComfyUI expects them
 #   mask      SAM 3.1 (Comfy-Org/sam3.1, 1.75 GB): the part finder, run in the project's ComfyUI (find_part.py)
 #   vision    Qwen3-VL-8B-Instruct, the vision AI that organises pictures (about 17 GB; not in the default list)
@@ -57,11 +57,11 @@ for group in $WANTED; do
         echo "  ready"
         ;;
     qwen)
-        comfy_file diffusion_models Comfy-Org/Qwen-Image-Edit_ComfyUI split_files/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors
-        comfy_file text_encoders Comfy-Org/Qwen-Image_ComfyUI split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors
-        comfy_file vae Comfy-Org/Qwen-Image_ComfyUI split_files/vae/qwen_image_vae.safetensors
-        comfy_file loras lightx2v/Qwen-Image-Edit-2511-Lightning Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors
-        comfy_file loras fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA qwen-image-edit-2511-multiple-angles-lora.safetensors
+        # (the uni server can't reach Hugging Face's file servers: there download them elsewhere and copy them in)
+        comfy_file diffusion_models Comfy-Org/Qwen-Image-2.1 diffusion_models/qwen_image_2.1_int8_convrot.safetensors
+        comfy_file text_encoders Comfy-Org/Qwen-Image-2.1 text_encoders/qwen3vl_8b_int8_convrot.safetensors
+        comfy_file vae Comfy-Org/Qwen-Image-2.1 vae/qwen_image_2.1_vae_bf16.safetensors
+        comfy_file loras Comfy-Org/Qwen-Image-2.1 loras/qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors
         rm -rf "$PICTURE_MODELS/comfyui/.download"
         ;;
     vision)

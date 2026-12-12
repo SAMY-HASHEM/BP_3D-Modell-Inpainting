@@ -78,7 +78,7 @@ bash install_server_extras.sh                # on the server: what was missing (
 What a flow needs there besides TRELLIS.2: **Blender** (every picture of a model: the edit and the judges; without it
 only a base model can be made), a **vision AI** (Ollama with qwen3.6:27b; without it the data sheet takes every
 picture as a front view and the judges only measure), and for a part from words the **picture AI** (ComfyUI with
-Qwen-Image-Edit; not installed by the script). Tried on Nov 16 with this PC standing in for the server, on a cloud
+Qwen-Image-2.1; not installed by the script). Tried on Nov 16 with this PC standing in for the server, on a cloud
 folder of its own: a small project went out, ran, came back with its pictures and model, and Stop ended it. On the
 real server it was not run yet. A test worker on another folder: `INPAINTING_CLOUD_FOLDER=inpainting-jobs-test`.
 
@@ -368,7 +368,7 @@ Open **https://nc.hcigroup.de/user/so26-samy.hashem/proxy/8780/** (needs `jupyte
    head**, **the hair with what is worn on the head** (ears, crowns, head wings), and last wings and tails.
 3. Every step makes **two pictures**, 2048 x 2048 through Real-ESRGAN x4: the **coloured** one (for the colours) and
    the **grey clay** one (for the 3D shape), both on the A-pose's frame, so all layers line up:
-   - **A-pose**: the uploaded character, alone, in an A-pose (Qwen-Image-Edit 2511).
+   - **A-pose**: the uploaded character, alone, in an A-pose (Qwen-Image-2.1).
    - **Base body**: the A-pose's own body 1 to 1 as a matte grey shop mannequin (no anatomy; checked by Qwen3-VL on
      a close-up of the chest, a failed picture is never shown) = the grey picture; coloured: the mannequin in the
      skin's colour measured on the face, with realistic skin painted on top (checked again; else the plain colour).

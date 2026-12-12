@@ -31,7 +31,7 @@ PIPELINE = [
                          "the front as reference and checked to keep its pose (outline match)."},
          {"name": "Picture generation", "script": "pipeline/1_model_generation/1.0_pictures/scripts/picture_generation.py",
           "call": "generate(picture, command)", "folder": "pipeline/1_model_generation/1.0_pictures",
-          "description": "A picture and a command in, the picture made from them out: Qwen-Image-Edit 2511 (local, "
+          "description": "A picture and a command in, the picture made from them out: Qwen-Image-2.1 (local, "
                          "ComfyUI), cut to the figure's shape, then Real-ESRGAN to 2048. Its scripts and models are in "
                          "its node folder."},
          {"name": "Base body", "script": "scripts/pipeline/picture_steps.py", "call": "base / bare",

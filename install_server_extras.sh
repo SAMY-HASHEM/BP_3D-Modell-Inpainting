@@ -20,7 +20,7 @@
 # Ollama 0.13.0 of the uni server (installed for everyone) can't pull qwen3.6:27b, and the server can't reach
 # ollama.com (Nov 18): the judges use qwen3-vl:30b, which is there (JUDGE_MODEL in pipeline/1_model_generation/1.4_shape/scripts/judge.py).
 #
-# Not in here: the picture AI (ComfyUI + Qwen-Image-Edit, ./download_models.sh qwen). Without it a part needs its own
+# Not in here: the picture AI (ComfyUI + Qwen-Image-2.1, ./download_models.sh qwen). Without it a part needs its own
 # pictures and is put on the top of the object; a part from words can't be made on the server.
 # Nothing is installed outside the home folder. Written on Nov 16 2026 and tried on the developer's PC only, not on
 # the server: if a step fails there, its message says which one.

@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T02:45:27 from the folders and pipeline/scenario.json (commit 146637e 2026-11-28 Inpainting page: --view-only, a guest's page that shows every project but changes nothing).
+Built 2026-11-29T08:45:36 from the folders and pipeline/scenario.json (commit 7be3af0 2026-11-29 Part finder: SAM 3.1 in the project's ComfyUI instead of Grounding DINO + SAM 2.1).
 
 ```mermaid
 flowchart TD
@@ -83,15 +83,15 @@ flowchart TD
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 1.0 pictures | picture_from_prompt.py, picture_generation.py, picture_steps.py, picture_tools.py | — | 58.2 GB | yes | 2026-11-25 |
+| 1.0 pictures | picture_from_prompt.py, picture_generation.py, picture_steps.py, picture_tools.py | — | 20.6 GB | yes | 2026-11-29 |
 | 1.1 views | organise_pictures.py, sort_pictures.py, views_from_picture.py, views_from_video.py | — | — | yes | 2026-11-28 |
 | 1.2 cut out | — | — | — | yes | 2026-11-25 |
 | 1.3 de light | delight.py | — | — | yes | 2026-11-25 |
-| 1.4 shape | compare_pixal3d.py, compare_pixal3d_mv.py, generate.py, multi_image.py, pick_seed.py | correct.py, judge.py, score_model.py | 45.7 GB | yes | 2026-11-25 |
+| 1.4 shape | compare_pixal3d.py, compare_pixal3d_mv.py, generate.py, multi_image.py, pick_seed.py | correct.py, judge.py, score_model.py | 45.7 GB | yes | 2026-11-29 |
 | 1.5 detail | paint_front.py, swap_head.py | — | — | yes | 2026-11-25 |
 | 1.6 retopology | fix_normals.py, retopo.py, skin_surface.py | — | 0.0 GB | yes | 2026-11-25 |
 | 1.7 colours | albedo.py, describe_colours.py, merge_textures.py, paint_views.py, project_texture.py, texture_mesh.py, texture_mvadapter.py | — | 10.9 GB | yes | 2026-11-25 |
-| 1.8 surface detail | detail_normals.py, picture_normals.py | — | 0.6 GB | yes | 2026-11-25 |
+| 1.8 surface detail | detail_normals.py, picture_normals.py | — | 0.6 GB | yes | 2026-11-29 |
 | 1.9 rig | fit_hands.py, hold_item.py, install_gemx.sh, motion_from_video.py, motion_to_rig.py, motion_track.py, render_video.py, rig.sh, rig_data.py, rig_from_glb.py, rig_head.py, rig_parts.py, rig_parts_picture.py, rig_picture.py, rig_views.py, transfer_rig.py, wave_demo.py | — | 0.2 GB | yes | 2026-11-26 |
 
 ## Inpainting
@@ -99,41 +99,41 @@ flowchart TD
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
 | 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-26 |
-| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-26 |
+| 2.1 edit request | edit_request.py | prompt_judge.py, request_check.py | — | yes | 2026-11-29 |
 | 2.2a views | views12.py | — | — | yes | 2026-11-26 |
 | 2.2b put on | put_on.py | — | — | yes | 2026-11-26 |
 | 2.2c picture swap | expected_photo.py, make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-26 |
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
-| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-26 |
-| 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-26 |
+| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-29 |
+| 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-29 |
 | 2.4 colours | — | — | — | yes | 2026-11-26 |
 
 ## Masking
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-26 |
+| 3.1 points | centre_point.py | centre_check.py | — | yes | 2026-11-29 |
 | 3.2 cubes | cube_area.py | cube_check.py | — | yes | 2026-11-26 |
 | 3.3 six faces | six_faces.py | — | — | yes | 2026-11-26 |
 | 3.4a voxel mask | voxel_mask.py | — | — | yes | 2026-11-26 |
-| 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-26 |
+| 3.4b manual correction | cut_part.py, find_part.py | — | 1.7 GB | yes | 2026-11-29 |
 | 3.4c protected mask | — | — | — | yes | 2026-11-26 |
-| 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-26 |
+| 3.5 mask judge | — | mask_judge.py | — | yes | 2026-11-29 |
 | 3.6 mask file | mask_file.py | — | — | yes | 2026-11-26 |
 
 ## Common tools
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 69.8 GB | yes | 2026-11-25 |
+| 0 Common tools | arrange_outputs.py, as_24gb.py, clay_views.py, cloud.py, cloud_worker.py, compare_in_blender.py, compare_models.sh, fix_comfy_kitchen.py, hardware.py, preview.py, render_preview.py, render_views.py, run_job.py | server_check.py | 97.6 GB | yes | 2026-11-29 |
 
 ## Front ends
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-28 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-29 |
 
 ## Archive
 

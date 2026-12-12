@@ -4,7 +4,7 @@ TRELLIS.2 only understands pictures, and a picture always stands for the whole m
 change something, the model's picture has to show the change first. This script makes that picture:
     1. render the model from the given direction (the Blender view)
     2. find the area to change in that picture (the selection and the space boxes, projected)
-    3. let Qwen-Image-Edit-2511 (through ComfyUI) paint the prompt into that area, optionally after a
+    3. let Qwen-Image-2.1 (through ComfyUI) paint the prompt into that area, optionally after a
        reference picture of the thing to add
     4. keep the render outside the area, so only the area changes
 The result is the picture inpaint.py then uses.
@@ -42,9 +42,8 @@ from PIL import Image
 
 
 # This project's own ComfyUI. Not ComfyUI's usual 8188: on the uni server other people run theirs on 8188 and 8189, and
-# a job sent there failed with "400 Bad Request" (their ComfyUI has no Qwen-Image-Edit, Nov 18). See ours() too.
+# a job sent there failed with "400 Bad Request" (their ComfyUI had no Qwen-Image-Edit, Nov 18). See ours() too.
 COMFYUI = os.environ.get("COMFYUI_URL", "http://127.0.0.1:8198")
-UNET = "qwen_image_edit_2511_fp8mixed.safetensors"
 COMFYUI_DIR = os.environ.get("COMFYUI_DIR", os.path.expanduser("~/ai-models/tools/ComfyUI"))
 MODEL_PATHS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "comfyui_paths.yaml")  # ../model/comfyui
 SIZE = 1024
@@ -131,7 +130,7 @@ def comfy_flags():
 
 def start_comfyui(report=print):
     """Starts ComfyUI if it isn't running; returns the process if this function started it. A ComfyUI that answers
-    at COMFYUI but is not this project's (someone else's, without Qwen-Image-Edit) is never used."""
+    at COMFYUI but is not this project's (someone else's, without Qwen-Image-2.1) is never used."""
     found = ours()
     if found:
         return None
@@ -170,34 +169,58 @@ def upload(image, name):
     return comfy("/upload/image", raw=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})["name"]
 
 
-def qwen_edit_workflow(image_name, prompt, seed, reference_name=None):
-    """The Qwen-Image-Edit-2511 chain of the 'Outfit swap - pro compare' workflow, in ComfyUI's API format."""
+# The picture model: Qwen-Image-2.1 (Comfy-Org's int8 files, the chain of Comfy's own "Image Edit" templates) with its
+# turbo LoRA on the turbo's 8-step schedule: as good as its 25 steps and as fast as Qwen-Image-2.1 was (about 90 s
+# a picture; on the same 4 jobs it kept the A-pose and drew no floor shadow, Nov 29). PICTURE_MODEL=2.1: 25 steps.
+PICTURE_MODEL = os.environ.get("PICTURE_MODEL", "2.1-lora")
+UNET = "qwen_image_2.1_int8_convrot.safetensors"  # also how ours() tells this project's ComfyUI from someone else's
+TURBO_SIGMAS = "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
+
+
+def qwen21_edit_workflow(image_name, prompt, seed, reference_name=None, resolution=1024, lora=True):
+    """The Qwen-Image-2.1 edit chain in ComfyUI's API format: the picture (and a reference) seen by its Qwen3-VL-8B
+    text encoder and spliced in as latents; the result on the picture's own size (the empty latent the encoder gives).
+    lora: the turbo LoRA on the turbo's 8-step schedule (not the turbo model file: it asks for an int8 attention kernel
+    built for CUDA 13, which the uni server's driver (12.9) can't run, Nov 29); else the full 25 steps."""
+    unet = UNET
     w = {
-        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_edit_2511_fp8mixed.safetensors", "weight_dtype": "default"}},
-        "shift": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["unet", 0], "shift": 3.1}},
-        "norm": {"class_type": "CFGNorm", "inputs": {"model": ["shift", 0], "strength": 1.0}},
-        "lora": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["norm", 0], "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors", "strength_model": 1.0}},
-        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors", "type": "qwen_image"}},
-        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}},
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}},
+        "cache": {"class_type": "QwenImage21Cache", "inputs": {"model": ["unet", 0], "device": "auto", "dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_8b_int8_convrot.safetensors", "type": "qwen_image"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_2.1_vae_bf16.safetensors"}},
         "image": {"class_type": "LoadImage", "inputs": {"image": image_name}},
-        "scaled": {"class_type": "FluxKontextImageScale", "inputs": {"image": ["image", 0]}},
-        "positive": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["clip", 0], "prompt": prompt, "vae": ["vae", 0], "image1": ["scaled", 0]}},
-        "negative": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["clip", 0], "prompt": "", "vae": ["vae", 0], "image1": ["scaled", 0]}},
-        "pos_ref": {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["positive", 0], "reference_latents_method": "index_timestep_zero"}},
-        "neg_ref": {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["negative", 0], "reference_latents_method": "index_timestep_zero"}},
-        "latent": {"class_type": "VAEEncode", "inputs": {"pixels": ["scaled", 0], "vae": ["vae", 0]}},
-        "sample": {"class_type": "KSampler", "inputs": {"model": ["lora", 0], "seed": seed, "steps": 4, "cfg": 1.0, "sampler_name": "euler",
-                                                        "scheduler": "simple", "positive": ["pos_ref", 0], "negative": ["neg_ref", 0],
-                                                        "latent_image": ["latent", 0], "denoise": 1.0}},
+        "encode": {"class_type": "TextEncodeQwenImage21", "inputs": {"clip": ["clip", 0], "prompt": prompt, "negative_prompt": "",
+                                                                     "vae": ["vae", 0], "resolution": resolution,
+                                                                     "images.image_1": ["image", 0]}},
         "decode": {"class_type": "VAEDecode", "inputs": {"samples": ["sample", 0], "vae": ["vae", 0]}},
         "save": {"class_type": "SaveImage", "inputs": {"images": ["decode", 0], "filename_prefix": "inpaint3d/edit"}},
     }
     if reference_name:
         w["reference"] = {"class_type": "LoadImage", "inputs": {"image": reference_name}}
-        w["ref_scaled"] = {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["reference", 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 1}}
-        for node in ("positive", "negative"):
-            w[node]["inputs"]["image2"] = ["ref_scaled", 0]
+        w["encode"]["inputs"]["images.image_2"] = ["reference", 0]
+    if lora:
+        w["lora"] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["unet", 0], "strength_model": 1.0,
+                                                                   "lora_name": "qwen_image_2.1_turbo_lora_avg_rank_178_bf16.safetensors"}}
+        w["cache"]["inputs"]["model"] = ["lora", 0]
+    if lora:
+        w.update({
+            "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": seed}},
+            "guider": {"class_type": "CFGGuider", "inputs": {"model": ["cache", 0], "positive": ["encode", 0], "negative": ["encode", 1], "cfg": 1.0}},
+            "select": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+            "sigmas": {"class_type": "ManualSigmas", "inputs": {"sigmas": TURBO_SIGMAS}},
+            "sample": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["select", 0],
+                                                                       "sigmas": ["sigmas", 0], "latent_image": ["encode", 2]}},
+        })
+    else:
+        w["sample"] = {"class_type": "KSampler", "inputs": {"model": ["cache", 0], "seed": seed, "steps": 25, "cfg": 1.0, "sampler_name": "euler",
+                                                          "scheduler": "simple", "positive": ["encode", 0], "negative": ["encode", 1],
+                                                          "latent_image": ["encode", 2], "denoise": 1.0}}
     return w
+
+
+def edit_workflow(image_name, prompt, seed, reference_name=None):
+    """The picture model's chain, as PICTURE_MODEL says."""
+    return qwen21_edit_workflow(image_name, prompt, seed, reference_name, lora=PICTURE_MODEL != "2.1")
 
 
 def wait_for_picture(prompt_id):
@@ -222,11 +245,11 @@ def comfy_edit(image, prompt, seed, reference=None, report=print, template=PROMP
     template: the sentence around the prompt (PROMPT wants a red rectangle in the picture; make_edit.py has one without)."""
     started = start_comfyui(report)
     try:
-        report("Painting the prompt into the picture (Qwen-Image-Edit, first time ~1 min to load)...")
+        report("Painting the prompt into the picture (Qwen-Image-2.1, first time ~1 min to load)...")
         name = upload(image, "inpaint3d_view.png")
         ref = upload(reference.convert("RGB"), "inpaint3d_reference.png") if reference is not None else None
         text = template.format(prompt=prompt, reference=", exactly like the one shown in image 2" if ref else "")
-        job = comfy("/prompt", {"prompt": qwen_edit_workflow(name, text, seed, ref), "client_id": "inpaint3d"})
+        job = comfy("/prompt", {"prompt": edit_workflow(name, text, seed, ref), "client_id": "inpaint3d"})
         if job.get("node_errors"):
             raise RuntimeError(f"ComfyUI: {job['node_errors']}")
         return wait_for_picture(job["prompt_id"])
