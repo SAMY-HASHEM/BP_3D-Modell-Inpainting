@@ -43,7 +43,8 @@ const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
 camera.position.set(0, 1, 4);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.zoomToCursor = true;  // the wheel zooms into the spot under the mouse, not the middle of the view (Samy, Dec 7)
+controls.zoomToCursor = true;
+controls.zoomSpeed = 0.5;  // half the usual step per wheel notch: it zoomed too much (Samy, Dec 12)  // the wheel zooms into the spot under the mouse, not the middle of the view (Samy, Dec 7)
 scene.add(new THREE.HemisphereLight(0xfff4e0, 0x2a2015, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(2, 4, 3); scene.add(sun);
 const grid = new THREE.GridHelper(10, 40, 0x3d434b, 0x272b31); scene.add(grid);
@@ -61,6 +62,13 @@ new ResizeObserver(resize).observe(view);
 // nothing moved made the page lag, Dec 1): while it is turned, zoomed or a cube is moved, and for a moment after
 // (the camera glides to a stop); otherwise twice a second, for what changes by itself (a model arriving, a layer shown)
 let busyUntil = 0, lastDraw = 0;
+let fitR = 1;  // the shown models' size (fit() sets it): how near and far the camera may go
+function clipRange() {
+  const dist = camera.position.distanceTo(controls.target);
+  const near = Math.max(fitR * 1e-4, Math.min(dist / 200, fitR / 50)), far = dist + fitR * 20;
+  if (Math.abs(near - camera.near) > near * 0.05 || Math.abs(far - camera.far) > far * 0.05) {
+    camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
+}
 const SPIN = { on: false, last: 0, perTurn: 20 };  // R: a turn around the model every 20 s (by the clock, not per frame)
 function spinStep(now) {
   if (!SPIN.on) return;
@@ -75,6 +83,7 @@ for (const ev of ["pointerdown", "pointermove", "wheel", "keydown"]) view.addEve
 renderer.setAnimationLoop(now => {
   if (typeof walkStep === "function") walkStep(now);
   spinStep(now);
+  clipRange();
   const moving = controls.update();
   if (!moving && now > busyUntil && now - lastDraw < 500 && !bonesOn) return;
   if (bonesOn) followBones();
@@ -134,7 +143,7 @@ function fit() {  // the models that are shown (a hidden one does not pull the v
   if (box.isEmpty()) return;
   const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
   const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9;
-  controls.target.copy(c); camera.position.set(c.x, c.y + r * 0.25, c.z + d); camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
+  controls.target.copy(c); camera.position.set(c.x, c.y + r * 0.25, c.z + d); fitR = r; controls.minDistance = r * 0.12; controls.maxDistance = d * 3;  // close enough for detail, never into it or a dot (Dec 12) clipRange(); camera.updateProjectionMatrix();
 }
 $("#fit").onclick = fit;
 function layoutIs() {  // the layout icon: lit when the parts are assembled
@@ -1182,12 +1191,12 @@ const toolwin = h("section", { id: "toolwin", "aria-label": "Tools" },
 $("#view").append(toolwin);
 toolwin.querySelector(".tw-body").append($("#paintbar"), document.querySelector("#view .vtop"),
   h("details", { class: "usage" }, h("summary", {}, "How to use"),
-    h("p", {}, h("b", {}, "Paint"), " on the model: ", h("kbd", {}, "R"), " red, what goes · ", h("kbd", {}, "Y"), " yellow, may change around it · ",
+    h("p", {}, h("b", {}, "Paint"), " on the model: ", h("kbd", {}, "X"), " red, what goes · ", h("kbd", {}, "Y"), " yellow, may change around it · ",
       h("kbd", {}, "G"), " green, must stay · ", h("kbd", {}, "E"), " eraser · ", h("kbd", {}, "["), h("kbd", {}, "]"), " brush size · ", h("kbd", {}, "U"), " undo."),
     h("p", {}, h("b", {}, "Look"), ": drag beside the model (or Alt + drag) to turn · wheel zooms to the mouse · double click a spot to turn around it · ",
       h("kbd", {}, "."), " fit · ", h("kbd", {}, "F"), " full screen."),
     h("p", {}, h("b", {}, "Walk"), ": ", h("kbd", {}, "V"), ", then W A S D, Q / E down and up, Shift faster; the arrows always walk."),
-    h("p", {}, h("b", {}, "Turn"), ": ", h("kbd", {}, "R"), " turns the model slowly around (", h("kbd", {}, "Shift"), "+", h("kbd", {}, "R"), " while painting); R, Esc or a click stops it."),
+    h("p", {}, h("b", {}, "Turn"), ": ", h("kbd", {}, "R"), " turns the model slowly around; R, Esc or a click stops it."),
     h("p", {}, h("b", {}, "Light"), ": the view shows light copies, so it stays smooth; ", h("kbd", {}, "D"), " full detail (slower)."),
     h("p", {}, h("kbd", {}, "?"), " lists every key · ", h("kbd", {}, "T"), " folds this window · drag its title to move it.")));
 function toolwinPlace(x, y) {  // inside the view, whatever its size
@@ -1361,7 +1370,7 @@ function drawSimple(st) {
   const canMake = !!open && !busy && PHASE.now === "paint" && painted && !!prompt;
   for (const el of $("#sp-change").querySelectorAll("textarea, input, button")) if (el.id !== "sp-make") el.disabled = !open || busy;
   $("#sp-make").disabled = !canMake;
-  $("#sp-why").textContent = !ready ? "" : busy ? "" : !open ? "" : !painted ? "Paint the area first (R)" : !prompt ? "Say how it should change" : "";
+  $("#sp-why").textContent = !ready ? "" : busy ? "" : !open ? "" : !painted ? "Paint the area first (X red)" : !prompt ? "Say how it should change" : "";
   if (open && open.simple && !$("#sp-prompt").value && open.change) $("#sp-prompt").value = open.change;
   $("#sp-hint").replaceChildren(...(!ready ? [st.importing ? "Your model is being imported…" : "No model yet: upload one with ", ...(st.importing ? [] : [h("b", {}, "+ New"), "."])]
     : busy ? [h("b", {}, SP_JOB[last.job ? String(last.job.until) : "null"] || "Working"), ` for: ${last.change || last.part}. The chat says each step.`]
@@ -1370,7 +1379,7 @@ function drawSimple(st) {
                ` (${res.say}). You decide: `, h("br"),
                h("button", { type: "button", class: res.accepted ? "run" : "", title: "It becomes the model the next change starts from", onclick: () => spDecide(last, true) }, "Keep it"), " ",
                h("button", { type: "button", class: res.accepted ? "" : "run", title: "Back to the model before it: paint and say it again", onclick: () => spDecide(last, false) }, "Try again")]
-    : ["Paint on the model: ", h("b", { class: "c-red" }, "red"), " what goes (R), ", h("b", { class: "c-yellow" }, "yellow"), " what may change around it (Y), ",
+    : ["Paint on the model: ", h("b", { class: "c-red" }, "red"), " what goes (X), ", h("b", { class: "c-yellow" }, "yellow"), " what may change around it (Y), ",
        h("b", { class: "c-green" }, "green"), " what must stay (G). Drag next to the model or hold Alt to turn it. Then say how it changes."]));
   const pj = last && last.prompt_judge;
   $("#sp-say").textContent = open && !busy && pj && pj.verdict === "ask" ? `The AI asks: ${pj.question || pj.say}` : "";
@@ -1404,8 +1413,8 @@ function drawSimple(st) {
 const usable = b => b && !b.disabled && !b.closest("[hidden]");
 const press = sel => { const all = typeof sel === "string" ? document.querySelectorAll(sel) : [sel];
   for (const b of all) if (usable(b)) { b.click(); return true; } return false; };
-const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmode=translate], #pt-green", s: "[data-boxmode=scale]",
-               r: "[data-boxmode=rotate], #pt-red, #spin", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
+const KEYS = { p: "#epadd", x: "#epremove, #pt-red", delete: "#epremove", g: "[data-boxmode=translate], #pt-green", s: "[data-boxmode=scale]",
+               r: "[data-boxmode=rotate], #spin", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
                y: "#pt-yellow", u: "#ptundo", b: "#ptswitch", ",": "#epgear",
                n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
                f: "#viewfull", "?": "#keyshelp", m: "#sp-make", v: "#walk", t: "#twfold", d: "#detail" };
@@ -1421,7 +1430,6 @@ addEventListener("keydown", e => {
   if (k === "escape") { $("#epsettings").hidden = true; $("#keys").hidden = true; adding(false); return; }
   if (/^[1-9]$/.test(k)) { if (press($("#epcubes").children[+k - 1])) e.preventDefault(); return; }
   if (PHASE.now === "paint" && (k === "[" || k === "]")) { const r = $("#ptsize"); r.value = +r.value + (k === "]" ? 1 : -1); r.dispatchEvent(new Event("input")); e.preventDefault(); return; }
-  if (k === "r" && e.shiftKey) { if (press("#spin")) e.preventDefault(); return; }  // turning, also while painting
   if (KEYS[k] && press(KEYS[k])) e.preventDefault();
 });
 $("#epgear").onclick = () => { $("#epsettings").hidden = !$("#epsettings").hidden; $("#epgear").classList.toggle("on", !$("#epsettings").hidden); };
@@ -1952,7 +1960,7 @@ const USAGE = {
   "node-model": ["Upload the model: a name, the file, and Rig it only for a character you want to pose.",
                  "Then say which part changes and what it becomes; a picture or .glb shows the design. Where: paint it yourself or let the AI find it."],
   "node-picture": ["Pictures of the character (front, back, side): a 3D model is made from them, then rigged."],
-  "node-place": ["Paint the area on the model (R red goes, Y yellow may change, G green stays, E eraser), or drag the AI's centre points.",
+  "node-place": ["Paint the area on the model (X red goes, Y yellow may change, G green stays, E eraser), or drag the AI's centre points.",
                  "Confirm (C) when it is right."],
   "node-cube": ["A cube around each point: G move, S size, R turn, E shape a side; A back to the AI's cube. Confirm (C)."],
   "node-faces": ["Each cube from its six sides, before and after: check the change fits from every side, then confirm."],
