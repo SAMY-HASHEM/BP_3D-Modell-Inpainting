@@ -38,6 +38,30 @@ def newer(a, b):
     return not os.path.exists(b) or os.path.getmtime(a) > os.path.getmtime(b)
 
 
+TOP = 0.35  # what is put on the head (a hat) masks only this top share of the head, and the space above it
+
+
+def top_of_head(folder, report=print):
+    """For something put on the head: the part's points cut to the head's top TOP, so the face is not in the mask (on
+    Furia the head is the whole upper block: the bowler hat smeared its eyes and mouth, Nov 29). The top of the head
+    stays in the mask (with only empty space VoxHammer makes nothing)."""
+    path = os.path.join(folder, "part_points.npy")
+    if not os.path.isfile(path):
+        return
+    points = np.load(path)
+    if len(points) < 10:
+        return
+    low, high = points[:, 1].min(), points[:, 1].max()
+    keep = points[:, 1] >= high - TOP * (high - low)
+    np.save(path, points[keep])
+    pieces = os.path.join(folder, "part_piece.npy")
+    if os.path.isfile(pieces):
+        piece = np.load(pieces)
+        if len(piece) == len(keep):
+            np.save(pieces, piece[keep])
+    report(f"3.1 a thing put on the head: only the head's top {int(TOP * 100)} % in the mask, the face stays")
+
+
 def run(folder, project=None, until=None, ai=True, report=print, settings=None):
     """The masking environment for the edit in `folder`. Returns {"stopped": "points", ...} or the mask's judge.
     settings: mask settings that replace the AI's ({"use", "grow", "room"}; a test may set them)."""
@@ -52,6 +76,8 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         # something added onto the body (boots on the feet, a hat) keeps centre_point's mask too, the part AND the space
         # around it: with only the empty space VoxHammer made nothing (1 new voxel for boots, Nov 26 night): the body's
         # surface there has to be made new as well, as the booted foot
+        if judged.get("kind") == "add" and centre_point.region_of(judged.get("find") or request["part"]) == "head":
+            top_of_head(folder, report)
         if settings:
             centre_point.move(folder, 0, mask=settings)
             result = read_json(points_path)

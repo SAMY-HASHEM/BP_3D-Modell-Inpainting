@@ -100,8 +100,20 @@ class Sam3Finder:
         mask = np.asarray(Image.open(io.BytesIO(comfy(f"/view?{query}", timeout=60))).convert("L")) > 127
         return mask if mask.shape == picture.size[::-1] else np.asarray(Image.fromarray(mask).resize(picture.size)) > 0
 
+    def _sure(self, picture, word=None, clicks=None):
+        """_run, and once more after starting ComfyUI again when it was not reachable (another job had stopped it: two
+        edits at once lost their part search, Nov 29)."""
+        try:
+            return self._run(picture, word, clicks)
+        except OSError:
+            from picture_from_prompt import start_comfyui
+            started = start_comfyui(lambda *a: None)
+            if started is not None:
+                self.started = started
+            return self._run(picture, word, clicks)
+
     def find(self, picture, word, clicks):
-        mask = self._run(picture, word, clicks)
+        mask = self._sure(picture, word, clicks)
         if not mask.any():
             return None, "not found (this picture doesn't vote)"
         return mask, f"SAM 3.1: {mask.mean():.1%} of the picture" + (f", {len(clicks)} click(s)" if clicks else "")
@@ -110,13 +122,13 @@ class Sam3Finder:
         """What is under the clicks, or in each box (the box cut out with a margin, SAM 3.1 cuts what is in its
         middle, the mask goes back to its place): one yes/no picture."""
         if clicks:
-            return self._run(picture, None, clicks)
+            return self._sure(picture, None, clicks)
         mask = np.zeros(picture.size[::-1], bool)
         for x0, y0, x1, y1 in boxes or []:
             mx, my = 0.08 * (x1 - x0), 0.08 * (y1 - y0)
             a = (max(0, int(x0 - mx)), max(0, int(y0 - my)), min(picture.width, int(x1 + mx)), min(picture.height, int(y1 + my)))
             crop = picture.crop(a)
-            part = self._run(crop, None, [((x0 + x1) / 2 - a[0], (y0 + y1) / 2 - a[1])])
+            part = self._sure(crop, None, [((x0 + x1) / 2 - a[0], (y0 + y1) / 2 - a[1])])
             mask[a[1]:a[3], a[0]:a[2]] |= part
         return mask
 

@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T18:02:56 from the folders and pipeline/scenario.json (commit 1558dac 2026-11-29 Import: colours kept in KHR_materials_pbrSpecularGlossiness are read, and a material colour without U).
+Built 2026-11-29T19:30:20 from the folders and pipeline/scenario.json (commit bb4ab0b 2026-11-29 Inpainting page, 3D view: models measured as they are drawn (a skinned model through its bones) for t).
 
 ```mermaid
 flowchart TD
