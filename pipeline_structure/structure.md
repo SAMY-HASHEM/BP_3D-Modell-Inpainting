@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T19:30:20 from the folders and pipeline/scenario.json (commit bb4ab0b 2026-11-29 Inpainting page, 3D view: models measured as they are drawn (a skinned model through its bones) for t).
+Built 2026-11-29T20:30:11 from the folders and pipeline/scenario.json (commit bb41e82 2026-11-29 Masking: a thing put on the head masks only the head's top 35 % (the face stays); the part search sta).
 
 ```mermaid
 flowchart TD
@@ -106,7 +106,7 @@ flowchart TD
 | 2.2d line up | line_up.py | — | — | yes | 2026-11-26 |
 | 2.2e marking | marking.py | — | — | yes | 2026-11-26 |
 | 2.3a encode | — | — | — | yes | 2026-11-26 |
-| 2.3b inversion | inpaint.py, inversion.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-29 |
+| 2.3b inversion | inpaint.py, inversion.py, keep_outside.py | change_check.py, edit_judge.py, grid_judge.py, result_judge.py, size_check.py | — | yes | 2026-11-29 |
 | 2.3c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-29 |
 | 2.4 colours | — | — | — | yes | 2026-11-26 |
 
