@@ -71,5 +71,14 @@ class BackHalf(unittest.TestCase):
         self.assertEqual(len(box["limit"]), 2)
 
 
+
+class Itself(unittest.TestCase):
+    def test_what_the_part_is(self):
+        self.assertEqual(make_mask.itself("the slice of toast on its head").strip(), "the slice of toast")
+        self.assertEqual(make_mask.itself("head"), "head")
+        self.assertEqual(make_mask.itself("back"), "back")
+        self.assertEqual(make_mask.itself("the hair").strip(), "the hair")
+
+
 if __name__ == "__main__":
     unittest.main()
