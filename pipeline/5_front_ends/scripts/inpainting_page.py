@@ -229,7 +229,50 @@ def chat_state(name):
     return {"messages": chat["messages"], "step": chat["step"], "parts": {p["id"]: p for p in plan["parts"]},
             "source_url": plan.get("source_url"), "source_urls": plan.get("source_urls", []), "waiting": waiting(name),
             "thinking": unanswered(name) is not None, "start": plan.get("start"), "ready": plan.get("ready"),
-            "importing": plan.get("importing"), "edits": plan.get("edits", [])}
+            "importing": plan.get("importing"), "edits": plan.get("edits", []),
+            "worker": worker_state(), "queued": queued(name)}
+
+
+def worker_state():
+    """What the worker is doing (worker.json, written by inpainting_worker.py at every step), for the loading bars:
+    {idle} or {project, job, text, done, of, expect, started, step_started}; "alive" false when its process is gone;
+    "now": this server's clock, so the page counts the seconds on the same clock."""
+    try:
+        with open(os.path.join(ROOT, "worker.json")) as f:
+            w = json.load(f)
+    except (OSError, ValueError):  # a worker from before Dec 7 writes no worker.json: is its process there at all?
+        alive = False
+        for pid in os.listdir("/proc") if os.path.isdir("/proc") else []:
+            try:
+                if pid.isdigit() and b"inpainting_worker.py" in open(f"/proc/{pid}/cmdline", "rb").read():
+                    alive = True
+                    break
+            except OSError:
+                pass
+        return {"alive": alive, "unknown": True, "now": time.time()}
+    alive = True
+    try:
+        os.kill(int(w.get("pid") or 0), 0)
+    except (OSError, ValueError, TypeError):
+        alive = False
+    if not w.get("pid"):
+        alive = False
+    return dict(w, alive=alive, now=time.time())
+
+
+def queued(name):
+    """This project's work the worker has not started yet (its request files): it waits in line."""
+    folder = os.path.join(ROOT, name)
+    found = [k for k, f in (("plan", "plan_request.json"), ("import", "import_request.json")) if os.path.isfile(os.path.join(folder, f))]
+    edits = os.path.join(folder, "edits")
+    for e in sorted(os.listdir(edits)) if os.path.isdir(edits) else []:
+        if os.path.isfile(os.path.join(edits, e, "run.json")):
+            found.append("edit")
+    parts = os.path.join(folder, "parts")
+    for pid in sorted(os.listdir(parts)) if os.path.isdir(parts) else []:
+        if os.path.isfile(os.path.join(parts, pid, "request.json")):
+            found.append("part")
+    return found
 
 
 def waiting(name):

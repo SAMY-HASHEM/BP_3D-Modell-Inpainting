@@ -36,6 +36,54 @@ IDLE = 600  # seconds without work before Qwen3-VL leaves the GPU
 _model = None
 _last = 0.0
 
+# ---- what the worker is doing right now, for the Studio's loading bars (Samy, Dec 7: "if it is loading something,
+# say it with a loading bar"): worker.json in ROOT, written at every step; "idle" with a heartbeat when nothing runs.
+# of/done: a count (the six faces: 12 pictures); expect: the usual seconds of the job (the bar runs on the clock).
+STATUS = os.path.join(ROOT, "worker.json")
+_job = {}
+_beat = 0.0
+
+
+def _write(data):
+    try:
+        tmp = STATUS + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(data, f)
+        os.replace(tmp, STATUS)
+    except OSError:
+        pass
+
+
+def busy_with(project, job, text, of=None, expect=None):
+    """A job starts: which project, what (import, find, faces, mask, make, plan, reply, picture, part), how long."""
+    now = time.time()
+    _job.clear()
+    _job.update(project=project, job=job, text=text, done=0, of=of, expect=expect, started=now, step_started=now,
+                pid=os.getpid())
+    _write(dict(_job, beat=now))
+
+
+def progress(text=None, done=None, of=None):
+    """The job's next step (its text), and/or how many of its pictures are done."""
+    if not _job:
+        return
+    if text:
+        _job["text"] = str(text).strip()[:200]
+    if of is not None:
+        _job["of"] = of
+    if done is not None and done != _job.get("done"):
+        _job["done"], _job["step_started"] = done, time.time()
+    _write(dict(_job, beat=time.time()))
+
+
+def idle():
+    """Nothing to do: said every few seconds, so the Studio knows the worker is there and free."""
+    global _beat
+    _job.clear()
+    if time.time() - _beat > 4:
+        _beat = time.time()
+        _write({"idle": True, "beat": _beat, "pid": os.getpid()})
+
 CHAT = """You are the Inpainting page, the assistant inside a local app (no cloud) that turns a character picture into a 3D
 model in layers: first the whole character in an A-pose, then its base body (the same body without outfit and
 accessories), then every piece of clothing, every accessory and every prop alone, to be put on the body afterwards. For every part the app makes a coloured picture and the same as grey clay (2048 x
@@ -778,7 +826,12 @@ def do_import(name):
     inpainting_says(name, f"Your model **{request.get('file_name') or 'model'}** is here. I'm reading it: its meshes, its "
                           "colours, and whether it has a skeleton. Without one it goes through the rigging (about 6 minutes).")
     print(time.strftime("%H:%M:%S"), "import", name, flush=True)
-    ready = import_model(os.path.join(PROJECT, request["file"]), folder, report=lambda text: print("  ", text, flush=True))
+    busy_with(name, "import", "Importing your model: its meshes and colours", expect=240)
+
+    def said(text):
+        print("  ", text, flush=True)
+        progress(text)
+    ready = import_model(os.path.join(PROJECT, request["file"]), folder, report=said)
     base = os.path.join(folder, "base_3d")
     shown = next(p for p in (os.path.join(base, str(ready.get("skeleton") or "")), os.path.join(base, "rig_rigged.glb"),
                              os.path.join(base, "shape.glb")) if os.path.isfile(p))  # at shape.glb's size and place
@@ -799,8 +852,16 @@ def do_edit(name, edit):
     let_go()
     print(time.strftime("%H:%M:%S"), "edit", name, edit, job.get("until") or "to the end", flush=True)
 
+    until = job.get("until")
+    points_path = os.path.join(folder, "points.json")
+    n = len(json.load(open(points_path))["points"]) if os.path.isfile(points_path) else 1
+    busy_with(name, *{"points": ("find", "Finding the part on the model", None, 270),
+                      "faces": ("faces", "Painting the six faces", 6 * n, 100 * 6 * n),
+                      "mask": ("mask", "Making the mask", None, 60)}.get(until, ("make", "Making it new (VoxHammer)", None, 900)))
+
     def report(text):
         print("  ", text, flush=True)
+        progress(text)
         if re.match(r"(2\.\d|3\.\d|done:)", text):  # the steps go into the chat, the details stay in the log
             inpainting_says(name, text)
     if job.get("until") in ("faces", "mask"):  # the Studio's 5 Six faces and 6 Mask (Samy, Dec 7)
@@ -855,7 +916,13 @@ def step_faces(name, folder, job, report):
     n = len(json.load(open(os.path.join(folder, "points.json")))["points"])
     inpainting_says(name, f"3.3 the six faces of {'every' if n > 1 else 'the'} cube: each painted the way the "
                           f"{request['part']} should look after ({6 * n} pictures, about {round(6 * n * 100 / 60)} minutes: some 100 s each)…")
-    faces = face_pairs.make(folder, seed, lambda t: print("  ", t, flush=True))  # each face: the log only
+    def said(t):  # each face: the log only, and the loading bar (cube 2, back: painting the after (2 of 6))
+        print("  ", t, flush=True)
+        m = re.search(r"cube (\d+), (\w+): painting the after \((\d+) of (\d+)\)", t)
+        if m:
+            c, k, per = int(m.group(1)), int(m.group(3)), int(m.group(4))
+            progress(f"Painting cube {c}, {m.group(2)} ({(c - 1) * per + k} of {n * per})", done=(c - 1) * per + k - 1, of=n * per)
+    faces = face_pairs.make(folder, seed, said)
     chat_pictures(name, f"The six faces, before and after, from every side of {'every' if n > 1 else 'the'} cube "
                         f"({faces['painted']} painted, {faces['seconds']} s"
                         + (f"; {len(faces['poor'])} did not keep to the part even after {face_pairs.TRIES} tries, marked"
@@ -897,6 +964,7 @@ def main():
                 continue
             try:
                 if os.path.isfile(os.path.join(folder, "plan_request.json")):
+                    busy_with(name, "plan", "Planning the parts", expect=60)
                     plan(name); busy = True
                 if os.path.isfile(os.path.join(folder, "import_request.json")):
                     do_import(name); busy = True
@@ -906,12 +974,15 @@ def main():
                         do_edit(name, edit); busy = True
                 n = unanswered(name)
                 if n is not None:
+                    busy_with(name, "reply", "Reading your message", expect=30)
                     wish = reply(name, n); busy = True
                     if wish:
+                        busy_with(name, "picture", "Making the pictures", expect=150)
                         make_picture(name, *wish)
                 parts_dir = os.path.join(folder, "parts")
                 for part_id in sorted(os.listdir(parts_dir)) if os.path.isdir(parts_dir) else []:
                     if os.path.isfile(os.path.join(parts_dir, part_id, "request.json")):
+                        busy_with(name, "part", f"Making {part_id.split('_', 1)[-1].replace('_', ' ')}", expect=240)
                         make_step(name, part_id); busy = True
             except Exception as e:  # one job going wrong never stops the worker
                 print(time.strftime("%H:%M:%S"), "ERROR", name, repr(e), flush=True)
@@ -931,6 +1002,7 @@ def main():
         elif (_model is not None or "picture_tools" in sys.modules) and _last and time.time() - _last > IDLE:
             let_go()
             _last = 0.0
+        idle()
         time.sleep(1)
 
 

@@ -49,6 +49,26 @@ The floor pans (drag the empty space) and zooms (the mouse wheel on it); a node 
 another column, so the flow stays left to right; the wires may join (the model and the part both go into Place).
 Each node can take the whole screen (⛶). Fit shows everything.
 
+The golden rules (Samy, Dec 7)
+------------------------------
+Every change to the Studio keeps Shneiderman's eight golden rules of interface design. The first one checked, always:
+nothing may look dead.
+
+    1 Consistency           the same words, keys and buttons in every node (C confirms, A gives the AI's again, F full)
+    2 For everyone          big controls, keys for everything, readable without colour alone, calm motion when asked
+    3 Informative feedback  whatever is being made shows a LOADING BAR in the node it is for: what it is on, how far
+                            (the six faces: 3 of 12), the time so far and about how long is left ("taking longer than
+                            usual" when it is); work waiting behind another project says so ("Waiting in line: the
+                            worker is busy with ..."); a stopped worker says so in red; a model downloading shows its MB
+                            in the 3D view; the top bar always says what the worker does; a button that sends something
+                            spins until the server answered (and cannot be pressed twice)
+                            (worker.json from inpainting_worker.py -> /api/chat "worker", "queued" -> drawWork())
+    4 Dialogs that close    every step ends in a confirmation and says what comes next
+    5 Prevent errors        the server refuses what cannot be right (a point far off the model; Make before 3 to 6)
+    6 Easy reversal         "Change ..." takes a step back; A puts the AI's back
+    7 The user in control   nothing goes on by itself past a step the user has to confirm
+    8 Little to remember    the node shows what was confirmed; the chat keeps the history
+
 Where it runs
 -------------
 The Inpainting page serves it at /studio/ (behind the same login):  http://nc.hcigroup.de:8780/studio/

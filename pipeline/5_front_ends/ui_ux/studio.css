@@ -368,3 +368,30 @@ details summary { cursor: pointer; color: var(--muted); margin: 8px 0; font-size
 /* 7 Make running: steps 3 to 6 show what was confirmed, without their Change buttons */
 body.making #pointdone button, body.making #cubedone button, body.making #facesdone button, body.making #epunlock { display: none; }
 .facerow figure { margin: 0; } .facerow figcaption { font-size: 12px; color: var(--muted); }
+
+/* ---- loading bars (Dec 7): what is being made, how far, how long; never a silent node */
+.workbar { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.workbar .wtext { font-weight: 600; font-size: 14px; margin-bottom: 7px; }
+.workbar .wsub { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.workbar .wtrack { position: relative; height: 8px; border-radius: 4px; background: var(--bg); overflow: hidden; }
+.workbar .wfill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 4px; background: var(--accent); transition: width .9s linear; }
+.workbar.unknown .wfill { width: 30% !important; transition: none; animation: wslide 1.4s ease-in-out infinite; }
+@keyframes wslide { from { left: -30%; } to { left: 100%; } }
+.workbar.error { border-color: #c0605a; }
+.workbar.error .wtext { color: #e08a84; }
+.workbar.error .wfill { background: #c0605a; animation: none; width: 100% !important; left: 0; opacity: .5; }
+#loadbar { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, 80%); z-index: 6;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35); margin: 0; }
+#worker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; font-size: 13px;
+  padding: 3px 10px; border-radius: 12px; border: 1px solid var(--line); color: var(--muted); }
+#worker::before { content: "\25CF  "; }
+#worker.busy { color: var(--accent); border-color: var(--accent); }
+#worker.busy::before { animation: wpulse 1.2s ease-in-out infinite; }
+#worker.down { color: #e08a84; border-color: #c0605a; }
+@keyframes wpulse { 50% { opacity: .25; } }
+button.pending { position: relative; color: transparent !important; }
+button.pending::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 50%; animation: wspin .7s linear infinite; }
+@keyframes wspin { to { transform: rotate(360deg); } }
+body.sending, body.sending * { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .workbar .wfill, .workbar.unknown .wfill, #worker.busy::before, button.pending::after { animation: none; transition: none; } }
