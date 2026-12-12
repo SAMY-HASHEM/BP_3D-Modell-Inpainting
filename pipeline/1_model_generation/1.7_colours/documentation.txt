@@ -1,0 +1,12 @@
+NODE 1.7  COLOURS
+=================
+
+What it does
+------------
+The colours, at the very end: textures painted onto the mesh from the pictures (MV-Adapter, projection, merging), albedo without light, and a vision AI's description of every part's colours.
+
+Goes in      the mesh (1.6) and the pictures
+Comes out    the textured model
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

@@ -1,0 +1,12 @@
+NODE 2.11  PROTECTED MASK
+=========================
+
+What it does
+------------
+Not built yet. Will hold the parts that must never change (the face, finished objects), taken out of every mask.
+
+Goes in      finished parts
+Comes out    a protected-voxel mask
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

@@ -1,0 +1,7 @@
+COMMON
+======
+
+What it does
+------------
+Tools every node uses: the machine's profile, the Sciebo cloud and the job worker on the uni server, renders and clay views for checking models, and the shared AI model cache (TRELLIS.2, DINOv3, RMBG-2.0, Qwen3-VL, UniRig).
+

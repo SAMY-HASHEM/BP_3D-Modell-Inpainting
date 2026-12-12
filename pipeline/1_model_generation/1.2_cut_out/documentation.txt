@@ -1,0 +1,12 @@
+NODE 1.2  CUT OUT
+=================
+
+What it does
+------------
+Not built yet. Will cut the figure out of every view (BiRefNet), so shape generation sees only the object. Today 1.0's cut_out does this.
+
+Goes in      the views
+Comes out    each view alone on a clean background
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

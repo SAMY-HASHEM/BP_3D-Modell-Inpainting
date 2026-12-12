@@ -1,0 +1,7 @@
+ARCHIVE
+=======
+
+What it does
+------------
+Experiments that are finished or stopped (Hi3D, face tiles, sleeves, regions, worn parts). Kept to read, not used by the pipeline.
+

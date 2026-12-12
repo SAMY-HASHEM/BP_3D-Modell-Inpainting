@@ -1,0 +1,12 @@
+NODE 1.9  RIG
+=============
+
+What it does
+------------
+The skeleton: our rig head (22 bones + 30 finger bones) predicts the rig on the TRELLIS.2 latent, UniRig as the other way; the hands are fitted, a rig is carried onto the retopologised mesh, and motion from a video (GEM-X) can drive it.
+
+Goes in      the finished model (1.6-1.8)
+Comes out    the rigged model (.glb / .blend); the base body for 2 inpainting
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

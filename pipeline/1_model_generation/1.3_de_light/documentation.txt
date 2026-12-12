@@ -1,0 +1,12 @@
+NODE 1.3  DE LIGHT
+==================
+
+What it does
+------------
+Takes the light out of the pictures: a grey clay render of the model shows where light and shadow fall, and that is divided out, so the colours carry no baked lamps.
+
+Goes in      a coloured picture and its grey clay render
+Comes out    the picture without light
+Judge        —
+
+(The scripts, models and the last change are listed by pipeline_structure/build_structure.py from this folder.)

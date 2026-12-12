@@ -25,6 +25,8 @@ import json
 import re
 import mimetypes
 import os
+import sys
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -569,6 +571,17 @@ class Page(BaseHTTPRequestHandler):
         try:
             if address.path == "/":
                 return self.send(open(PAGE, "rb").read(), "text/html; charset=utf-8", extra=[("Cache-Control", "no-store")])
+            if address.path in ("/structure", "/structure.json"):  # the Dev button: the pipeline map, rebuilt from the folders
+                here = os.path.join(PROJECT, "pipeline_structure")
+                if address.path == "/structure.json":
+                    return self.send(open(os.path.join(here, "structure.json"), "rb").read(), "application/json", extra=[("Cache-Control", "no-store")])
+                subprocess.run([sys.executable, os.path.join(here, "build_structure.py")], capture_output=True, timeout=120)
+                sys.path.insert(0, here)
+                import build_structure
+                page = build_structure.page_with(json.load(open(os.path.join(here, "structure.json"))))
+                body = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,'
+                        'initial-scale=1,viewport-fit=cover"></head><body>' + page + "</body></html>")
+                return self.send(body.encode(), "text/html; charset=utf-8", extra=[("Cache-Control", "no-store")])
             if address.path == "/api/pipeline":  # developer mode: the pipeline as nodes (pipeline_graph.py)
                 import pipeline_graph
                 return self.answer(pipeline_graph.graph())
