@@ -422,14 +422,15 @@ def place_by_hand(name, part_id, manual):
         save(path, keep)
 
 
-def slicer_says(name, text, part_id=None, images=(), kind=None, sources=None):
+def slicer_says(name, text, part_id=None, images=(), kind=None, sources=None, views=None):
     """For the one doing the work (a script, or Claude in the terminal): a message from the Slicer in the chat."""
     with LOCK:
         plan = state(name)
         chat = load_chat(name, plan)
         chat["messages"].append({"who": "slicer", "text": text, **({"part": part_id} if part_id else {}),
                                  **({"images": list(images)} if images else {}), **({"kind": kind} if kind else {}),
-                                 **({"sources": list(sources)} if sources else {})})
+                                 **({"sources": list(sources)} if sources else {}),
+                                 **({"views": list(views)} if views else {})})  # front / side / back: one row
         save(chat_path(name), chat)
 
 
