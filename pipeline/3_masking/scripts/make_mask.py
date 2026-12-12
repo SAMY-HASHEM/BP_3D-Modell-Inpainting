@@ -40,6 +40,10 @@ def newer(a, b):
 
 TOP = 0.2  # what is put on the head (a hat) masks only this top share of the head, and the space above it (0.35 still cut Furia's eyes, Nov 29)
 
+HEAD_ROOM = 0.15  # share of TRELLIS.2's cube kept free above the model for a hat: with none Furia's top hat came out a flat
+                  # block 0.03 above the head; with 0.15 it had its brim and crown (Nov 30; on Nov 26, with the whole head
+                  # in the mask, room emptied the head: now only its top is masked)
+
 
 def top_of_head(folder, report=print):
     """For something put on the head: the part's points cut to the head's top TOP, so the face is not in the mask (on
@@ -92,6 +96,7 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         # surface there has to be made new as well, as the booted foot
         if judged.get("kind") == "add" and centre_point.region_of(judged.get("find") or request["part"]) == "head":
             top_of_head(folder, report)
+            centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # free space above the head for the hat
         if settings:
             centre_point.move(folder, 0, mask=settings)
             result = read_json(points_path)
