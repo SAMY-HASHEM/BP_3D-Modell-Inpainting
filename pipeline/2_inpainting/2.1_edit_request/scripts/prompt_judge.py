@@ -36,10 +36,14 @@ Count the separate objects this edit makes or changes on the figure: two boots a
 gloves 2, a hat 1, a belt 1, a pair of wings 2, two earrings 2. Each object gets its own point and its own box.
 Also say: the words that find the part on the figure as it is now (if the boots are not there yet, the feet), the
 words that find the new thing once it is made (boots), whether the part is there now ("change") or must be added
-("add"), which side of the figure shows it best ("front", "back", "left" or "right": a backpack the back), and
-whether the request is clear enough to do (if not, the one question to ask the user).
+("add"), which side of the figure shows it best ("front", "back", "left" or "right": a backpack the back), whether
+the request is clear enough to do (if not, the one question to ask the user), and whether it needs an arm or a leg
+moved into another position ("new_pose": a sword pointing up or arms crossed need it; a hand holding a knife, boots or
+a hat don't). If it does, "keep_pose_words": the same wish changed so that the arms and legs stay where they are
+now: what is held hangs with the hand (a sword pointing up -> "a short steel sword held in the hanging hand, its blade
+pointing down"), never "without moving the arm" (the picture model moves it anyway).
 Answer only with JSON, no other text:
-{{"objects": 2, "find": "feet", "new": "boots", "kind": "change", "side": "front", "clear": true, "question": "", "why": "a few words"}}"""
+{{"objects": 2, "find": "feet", "new": "boots", "kind": "change", "side": "front", "clear": true, "question": "", "new_pose": false, "keep_pose_words": "", "why": "a few words"}}"""
 
 
 def read_json(path):
@@ -85,7 +89,8 @@ def judge(folder, ai=True, report=print):
         except Exception as e:  # noqa: BLE001 (no vision AI: the words decide)
             answer = {"error": f"{type(e).__name__}: {e}"[:200]}
     good = isinstance(answer.get("objects"), int) and 1 <= answer["objects"] <= 8
-    result = {**words, **({k: answer[k] for k in ("objects", "find", "new", "kind", "side", "clear", "question", "why")
+    result = {**words, **({k: answer[k] for k in ("objects", "find", "new", "kind", "side", "clear", "question", "why",
+                                                  "new_pose", "keep_pose_words")
                            if k in answer and answer[k] not in (None, "")} if good else {}),
               "by": "the vision AI" if good else "words", **({"ai_error": answer["error"]} if "error" in answer else {})}
     if good and answer["objects"] != words["objects"]:
@@ -96,6 +101,12 @@ def judge(folder, ai=True, report=print):
         # (the AI called the hat a change that "replaces the head", Nov 26)
     if (words_of(result["find"]) | words_of(result["new"])) & {"back", "backpack", "cape", "cloak", "quiver", "wings"}:
         result["side"] = "back"  # seen from the back (the AI said front for a backpack: it was painted on the chest, Nov 26)
+    if result.get("new_pose") is True and result.get("clear", True):  # masking can't move an arm: ask first, with
+        # a wording that keeps the pose (the night's sword pointing up: the arm was raised on the photo, nothing made)
+        better = str(result.get("keep_pose_words") or "").strip()
+        result["clear"] = False
+        result["question"] = ("This needs an arm or a leg in another position, which an edit by masking can't make"
+                              + (f": shall it be \"{better}\" instead?" if better else ": can it keep the pose?"))
     result["points"] = result["boxes"] = result["objects"]
     result["verdict"] = "ok" if result.get("clear", True) else "ask"
     result["say"] = (f"{result['objects']} object(s): {result['objects']} point(s), {result['objects']} cube(s); "
