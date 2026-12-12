@@ -42,14 +42,34 @@ def write_json(path, data):
 SIDES = {"front": (0, 0), "left": (90, 0), "back": (180, 0), "right": (270, 0)}  # her left: azimuth 90
 
 
-def instruction(request, judged):
+def where(part, view):
+    """For a part on one side ("left hand"): where that side is on this photo. Image models take "left" as the
+    picture's left: the night's sword for her left hand went into her right one (Nov 26)."""
+    import re
+    words = set(re.findall(r"[a-z]+", part.lower()))
+    side = "left" if "left" in words and "right" not in words else "right" if "right" in words and "left" not in words else None
+    if not side:
+        return ""
+    other = "right" if side == "left" else "left"
+    azimuth = int(view[0]) % 360
+    seen = {0: f"it is on the {other} side of this picture, because the figure faces the camera",
+            180: f"it is on the {side} side of this picture, because we see the figure from behind",
+            90: "it is the one nearer to the camera" if side == "left" else "it is the one on the far side, behind the body",
+            270: "it is the one nearer to the camera" if side == "right" else "it is the one on the far side, behind the body"}
+    near = min(seen, key=lambda a: min(abs(a - azimuth), 360 - abs(a - azimuth)))
+    return (f" It is the figure's own {side} {' '.join(w for w in part.lower().split() if w not in ('left', 'right', 'the'))}: "
+            f"{seen[near]}. Do not change the figure's {other} side. The arms and legs keep their pose.")
+
+
+def instruction(request, judged, view=(0, 0)):
     from picture_steps import NO_LIGHT
     part, change = request["part"], request["change"]
+    side = where(part, view)
     copy = (" Copy it exactly from the second picture: the same design, shape, proportions, colours, material and "
             "details; do not draw your own version of it.") if request.get("picture") else ""
     if judged.get("kind") == "add":
-        return f"Put {change} on the {judged.get('find') or part} of this figure.{copy}{KEEP}{NO_LIGHT}"
-    return f"Change only the {part} of this figure: make it {change}.{copy}{KEEP}{NO_LIGHT}"
+        return f"Put {change} on the {judged.get('find') or part} of this figure.{side}{copy}{KEEP}{NO_LIGHT}"
+    return f"Change only the {part} of this figure: make it {change}.{side}{copy}{KEEP}{NO_LIGHT}"
 
 
 def expected(folder, seed=1, report=print):
@@ -74,7 +94,7 @@ def expected(folder, seed=1, report=print):
             import picture_tools as pt
             report(f"2.2c the expected photo from azimuth {view[0]} (seed {seed})")
             b = Image.open(before).convert("RGB")
-            pt.edit(b, text, seed=seed, reference=reference).resize(b.size).save(after)
+            pt.edit(b, instruction(request, judged, view), seed=seed, reference=reference).resize(b.size).save(after)
             painted = True
         out["views"].append({"view": list(view), "before": os.path.basename(before), "after": os.path.basename(after)})
     if painted:
