@@ -781,7 +781,7 @@ server = {"message": "", "auto": False, "busy": False}
 
 
 def cloud_module():
-    return load_module("bp_cloud", os.path.join(PROJECT, "scripts", "server", "cloud.py"))
+    return load_module("bp_cloud", os.path.join(PROJECT, "pipeline", "0_common", "scripts", "cloud.py"))
 
 
 def in_background(work):
@@ -886,7 +886,7 @@ def finish_setup():
         installed = os.path.join(bpy.utils.user_resource("SCRIPTS", path="addons"), "inpaint_addon.py")
         updated = inpaint_ready() and not os.path.islink(installed)  # a link to the project (Linux) is new already
         if not inpaint_ready() or updated:  # every update also brings the new add-on
-            bpy.ops.preferences.addon_install(filepath=os.path.join(PROJECT, "blender", "inpaint_addon.py"), overwrite=True)
+            bpy.ops.preferences.addon_install(filepath=os.path.join(PROJECT, "pipeline", "5_front_ends", "blender", "inpaint_addon.py"), overwrite=True)
         bpy.ops.preferences.addon_enable(module="inpaint_addon")
         bpy.context.preferences.addons["inpaint_addon"].preferences.project = PROJECT
         bpy.ops.wm.save_userpref()

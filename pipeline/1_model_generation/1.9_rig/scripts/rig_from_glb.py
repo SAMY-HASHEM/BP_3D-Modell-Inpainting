@@ -29,7 +29,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT_DIR = os.path.dirname(os.path.dirname(HERE))
+PROJECT_DIR = _paths.PROJECT  # the project folder (wherever this node lies)
 BLENDER = os.environ.get("BLENDER") or next(  # the project's own Blender (the server), else the installed one
     (b for b in (os.path.join(PROJECT_DIR, "blender", "blender"),) if os.path.exists(b)), "blender")
 

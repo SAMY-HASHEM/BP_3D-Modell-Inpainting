@@ -1,58 +1,61 @@
 # Pipeline structure
 
-Built 2026-11-25T21:12:03 from the folders (commit 8ab7ac1 2026-11-25 Two processes: 1_model_generation and 2_inpainting (masking 2.1-2.7, then 2.8 encode, 2.9 inversion, ).
+Built 2026-11-25T23:50:14 from the folders and pipeline/scenario.json (commit ed3a9a6 2026-11-25 inpainting_auto.py: the base body's make_model.py called at its new place (process 1's scripts)).
 
 ```mermaid
-flowchart LR
-  subgraph 1_model_generation["Model generation"]
-    n1_0["1.0 pictures"]
-    n1_1["1.1 views"]
-    n1_2["1.2 cut out"]
-    n1_3["1.3 de light"]
-    n1_4["1.4 shape"]
-    n1_5["1.5 detail"]
-    n1_6["1.6 retopology"]
-    n1_7["1.7 colours"]
-    n1_8["1.8 surface detail"]
-    n1_9["1.9 rig"]
+flowchart TD
+  user{"User: Do you already have a 3D model?"}
+  subgraph 1_model_generation["1 Model generation"]
+    1_0["1.0 pictures"]
+    1_1["1.1 views"]
+    1_2["1.2 cut out"]
+    1_3["1.3 de light"]
+    1_4["1.4 shape"]
+    1_5["1.5 detail"]
+    1_6["1.6 retopology"]
+    1_7["1.7 colours"]
+    1_8["1.8 surface detail"]
+    1_9["1.9 rig"]
   end
-  subgraph 2_inpainting["Inpainting"]
-    n2_1["2.1 views"]
-    n2_2["2.2 put on"]
-    n2_3["2.3 line up"]
-    n2_4["2.4 marking"]
-    n2_5["2.5 voxel mask"]
-    n2_6["2.6 manual correction"]
-    n2_7["2.7 mask file"]
-    n2_8["2.8 encode"]
-    n2_9["2.9 inversion"]
-    n2_10["2.10 picture swap"]
-    n2_11["2.11 protected mask"]
-    n2_12["2.12 place part"]
-    n2_13["2.13 colours"]
+  2_0["2.0 import"]
+  rigged{"Rigged?: Does the uploaded model have a skeleton?"}
+  1_9_again["1.9 rig (same node)"]
+  ready(["A rigged model, ready to edit"])
+  subgraph 2_inpainting["2 Inpainting"]
+    2_1["2.1 edit request"]
+    2_2["2.2 centre point"]
+    step_2_3["2.3a cube area<br/>2.3b voxel mask<br/>2.3c manual correction<br/>2.3d protected mask<br/>2.3e mask file"]
+    step_2_4["2.4a views<br/>2.4b put on<br/>2.4c picture swap<br/>2.4d line up<br/>2.4e marking"]
+    step_2_5["2.5a encode<br/>2.5b inversion<br/>2.5c place part"]
+    2_6["2.6 colours"]
+    again{"Another part?"}
   end
-  n1_0 --> n1_1
-  n1_1 --> n1_2
-  n1_2 --> n1_3
-  n1_3 --> n1_4
-  n1_4 --> n1_5
-  n1_5 --> n1_6
-  n1_6 --> n1_7
-  n1_7 --> n1_8
-  n1_8 --> n1_9
-  n2_1 --> n2_2
-  n2_2 --> n2_3
-  n2_3 --> n2_4
-  n2_4 --> n2_5
-  n2_5 --> n2_6
-  n2_6 --> n2_7
-  n2_7 --> n2_8
-  n2_8 --> n2_9
-  n2_9 --> n2_10
-  n2_10 --> n2_11
-  n2_11 --> n2_12
-  n2_12 --> n2_13
-  n1_9 --> n2_1
+  end(["The finished model"])
+  user -- "No: make the model first" --> 1_0
+  1_0 --> 1_1
+  1_1 --> 1_2
+  1_2 --> 1_3
+  1_3 --> 1_4
+  1_4 --> 1_5
+  1_5 --> 1_6
+  1_6 --> 1_7
+  1_7 --> 1_8
+  1_8 --> 1_9
+  user -- "Yes: inpaint it right away" --> 2_0
+  2_0 --> rigged
+  rigged -- "no: rig it" --> 1_9_again
+  1_9 --> ready
+  rigged -- "yes" --> ready
+  1_9_again --> ready
+  ready --> 2_1
+  2_1 --> 2_2
+  2_2 --> step_2_3
+  step_2_3 --> step_2_4
+  step_2_4 --> step_2_5
+  step_2_5 --> again
+  again -. "yes: the next part" .-> 2_1
+  again -- "no: finish" --> 2_6
+  2_6 --> end
 ```
 
 ## Model generation
@@ -74,19 +77,23 @@ flowchart LR
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 2.1 views | views12.py | — | — | yes | 2026-11-25 |
-| 2.2 put on | put_on.py | — | — | yes | 2026-11-25 |
-| 2.3 line up | line_up.py | — | — | yes | 2026-11-25 |
-| 2.4 marking | marking.py | — | — | yes | 2026-11-25 |
-| 2.5 voxel mask | voxel_mask.py | — | — | yes | 2026-11-25 |
-| 2.6 manual correction | cut_part.py, find_part.py | — | 1.8 GB | yes | 2026-11-25 |
-| 2.7 mask file | mask_file.py | — | — | yes | 2026-11-25 |
-| 2.8 encode | — | — | — | yes | 2026-11-25 |
-| 2.9 inversion | inpaint.py, inversion.py | edit_judge.py, grid_judge.py, size_check.py | — | yes | 2026-11-25 |
-| 2.10 picture swap | make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-25 |
-| 2.11 protected mask | — | — | — | yes | 2026-11-25 |
-| 2.12 place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-25 |
-| 2.13 colours | — | — | — | yes | 2026-11-25 |
+| 2.0 import | import_model.py | import_check.py | — | yes | 2026-11-25 |
+| 2.1 edit request | edit_request.py | request_check.py | — | yes | 2026-11-25 |
+| 2.2 centre point | centre_point.py | centre_check.py | — | yes | 2026-11-25 |
+| 2.3a cube area | cube_area.py | cube_check.py | — | yes | 2026-11-25 |
+| 2.3b voxel mask | voxel_mask.py | — | — | yes | 2026-11-25 |
+| 2.3c manual correction | cut_part.py, find_part.py | — | 1.8 GB | yes | 2026-11-25 |
+| 2.3d protected mask | — | — | — | yes | 2026-11-25 |
+| 2.3e mask file | mask_file.py | — | — | yes | 2026-11-25 |
+| 2.4a views | views12.py | — | — | yes | 2026-11-25 |
+| 2.4b put on | put_on.py | — | — | yes | 2026-11-25 |
+| 2.4c picture swap | make_edit.py | edit_check.py, picture_check.py | — | yes | 2026-11-25 |
+| 2.4d line up | line_up.py | — | — | yes | 2026-11-25 |
+| 2.4e marking | marking.py | — | — | yes | 2026-11-25 |
+| 2.5a encode | — | — | — | yes | 2026-11-25 |
+| 2.5b inversion | inpaint.py, inversion.py | edit_judge.py, grid_judge.py, size_check.py | — | yes | 2026-11-25 |
+| 2.5c place part | combine_parts.py, place_part.py, refine_region.py | — | — | yes | 2026-11-25 |
+| 2.6 colours | — | — | — | yes | 2026-11-25 |
 
 ## Common tools
 
@@ -98,7 +105,7 @@ flowchart LR
 
 | Node | Scripts | Judges | Models | Documentation | Changed |
 |---|---|---|---|---|---|
-| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_auto.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-25 |
+| 5 Front ends | accounts.py, armed_character.py, auto_pipeline.py, data_sheet.py, flow.py, flow_page.py, hair_strands.py, inpaint_server.py, inpainting_assemble.py, inpainting_eyes.py, inpainting_page.py, inpainting_plan.py, inpainting_worker.py, nodes_core.py, page_place.py, pipeline_graph.py, run_flow.py, run_pipeline.py | — | — | yes | 2026-11-25 |
 
 ## Archive
 

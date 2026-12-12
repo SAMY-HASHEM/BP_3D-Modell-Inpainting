@@ -37,7 +37,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT_DIR = os.path.dirname(os.path.dirname(HERE))
+PROJECT_DIR = _paths.PROJECT  # the project folder (wherever this node lies)
 BLENDER = next((b for b in (os.path.join(PROJECT_DIR, "blender", "blender"),) if os.path.exists(b)), "blender")
 FINGERS = ("thumb", "index", "middle", "ring", "little")
 JOINTS = {"thumb": (0.0, 0.40, 0.72), "other": (0.0, 0.45, 0.75)}

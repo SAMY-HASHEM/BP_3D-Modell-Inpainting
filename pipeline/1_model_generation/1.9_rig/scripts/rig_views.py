@@ -20,7 +20,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PROJECT = os.path.dirname(os.path.dirname(HERE))
+PROJECT = _paths.PROJECT  # the project folder (wherever this node lies)
 GEMX = os.path.join(PROJECT, "pipeline", "1_model_generation", "1.9_rig", "model", "motion", "GEM-X")
 SIZE = 1024
 
