@@ -109,8 +109,9 @@ function boxOf(object) {  // the box of what is drawn: a model with its own skel
   object.traverse(m => { if (m.isSkinnedMesh) { skinned = true; m.skeleton.update(); } });
   return new THREE.Box3().setFromObject(object, skinned);
 }
-function fit() {
-  const box = boxOf(parts); if (box.isEmpty()) return;
+function fit() {  // the models that are shown (a hidden one does not pull the view off to its side)
+  const box = new THREE.Box3(); for (const o of parts.children) if (o.visible) box.union(boxOf(o));
+  if (box.isEmpty()) return;
   const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
   const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9;
   controls.target.copy(c); camera.position.set(c.x, c.y + r * 0.25, c.z + d); camera.near = d / 100; camera.far = d * 10; camera.updateProjectionMatrix();
@@ -605,6 +606,8 @@ async function refresh() {
     const typing = document.activeElement?.closest?.(".prompt");
     if (key !== lastKey && !typing) { drawChat(st); lastKey = key; }
     for (const part of Object.values(st.parts)) show3d(part, epoch);
+    for (const id of Object.keys(loaded)) if (!st.parts[id]) {  // a model taken out of the view on the server
+      parts.remove(loaded[id].object); delete loaded[id]; arrange(); legend(); fit(); wake(); }
     drawEditPanel(st);
     drawWork(st);
     const made = Object.values(st.parts).filter(p => p.status === "made").length;
@@ -1143,7 +1146,7 @@ document.addEventListener("pointerover", e => { overNode = e.target.closest?.(".
 // ---- THE SIMPLE PANEL (Samy, Dec 7, as in the video): paint on the model, say how it changes, Make. A draft edit holds
 // the paint (made as soon as a model is open); Make runs the whole chain (api/edit_start); the result loops back as the
 // model of the next draft, and the history starts a draft from any earlier step.
-let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null;
+let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null, spShown = "";
 $("#view").append($("#paintbar"));  // the brushes live in the 3D view, beside the model: never folded away with a card
 function setSimple(on) {
   SIMPLE = on; store.set("studio.simple", on ? "1" : "0");
@@ -1151,6 +1154,7 @@ function setSimple(on) {
   $("#simple").hidden = !on; $("#stage").hidden = on;
   $("#modeswitch").textContent = on ? "Nodes" : "Simple"; $("#fitall").hidden = on;
   $("#modeswitch").title = on ? "Every step as nodes (cube, six faces, mask: each checked by hand)" : "The simple panel: paint, say it, Make";
+  if (!on) { for (const id in loaded) loaded[id].on = true; spShown = ""; arrange(); }  // the nodes show every model
   if (lastState) drawEditPanel(lastState); else homeView();
   setTimeout(() => { resize(); wake(); window.studio?.layout(); }, 30);
 }
@@ -1271,12 +1275,22 @@ function drawSimple(st) {
        h("b", { class: "c-green" }, "green"), " what must stay (G). Drag next to the model or hold Alt to turn it. Then say how it changes."]));
   const pj = last && last.prompt_judge;
   $("#sp-say").textContent = open && !busy && pj && pj.verdict === "ask" ? `The AI asks: ${pj.question || pj.say}` : "";
+  // the 3D view: only the model being painted; a result not taken over beside the model it was made from (before |
+  // after, side by side), to look at before choosing
+  const hostId = e => String(e?.model || "").startsWith("edits/") ? "02_character" : "01_base_body";
+  const want = stuck ? [hostId(last), "03_try"] : open ? [hostId(open)] : null;
+  if (want && want.every(id => loaded[id])) {
+    let changed = !sideBySide; sideBySide = true; chosenLayout = true;
+    for (const id in loaded) { const on = want.includes(id); if (loaded[id].on !== on) { loaded[id].on = on; changed = true; } }
+    const key = want.join();
+    if (changed || spShown !== key) { spShown = key; layoutIs(); arrange(); fit(); wake(); }
+  }
   // the history: the model, then every made step; click one to edit on from it
   const steps = [{ id: "base", label: "The model", sub: "as uploaded", ok: true }]
     .concat(made.map(e => ({ id: e.id, label: e.change || e.part, sub: e.result.accepted ? "taken over" : "not taken over", ok: e.result.accepted, pic: e.result.check })));
   const at = open ? (open.from && open.from !== "newest" ? open.from : (made.filter(e => e.result.accepted).at(-1) || { id: "base" }).id) : null;
   $("#sp-hist").replaceChildren(...steps.map((s, i) => h("li", { class: (s.id === at ? "at " : "") + (s.ok ? "" : "bad") },
-    h("button", { type: "button", disabled: busy, title: s.id === at ? "You are editing on from this step" : "Edit on from this step",
+    h("button", { type: "button", ...(busy ? { disabled: "" } : {}), title: s.id === at ? "You are editing on from this step" : "Edit on from this step",
                   onclick: () => { if (s.id !== at && (!painted || confirm("Start from this step? The paint you made is dropped."))) spDraft(s.id); } },
       h("span", { class: "n" }, i ? String(i) : "0"), h("b", {}, s.label), h("small", {}, s.sub)))));
 }

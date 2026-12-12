@@ -790,20 +790,9 @@ def make_step(name, part_id):
 
 # ---- the scenario: an own 3D model (2.0 import) and edits part by part (2.1 to 2.5, edit_part.py)
 def show_part(name, part_id, model, title, what):
-    """A model into the page's 3D view as a part (parts/<id>/model.glb), listed in the plan once."""
-    import shutil
-    from inpainting_page import LOCK, plan_path, save
-    out = os.path.join(ROOT, name, "parts", part_id)
-    os.makedirs(out, exist_ok=True)
-    shutil.copy(model, os.path.join(out, "model.glb.tmp"))
-    os.replace(os.path.join(out, "model.glb.tmp"), os.path.join(out, "model.glb"))
-    with LOCK:
-        raw = json.load(open(plan_path(name)))
-        if not any(p["id"] == part_id for p in raw["parts"]):
-            raw["parts"].append({"id": part_id, "name": title, "kind": "base" if part_id.startswith("01") else "piece",
-                                 "what": what, "prompt": "", "quiet": True})  # its own message says what it is
-            raw["parts"].sort(key=lambda p: p["id"])
-            save(plan_path(name), raw)
+    """A model into the page's 3D view as a part (inpainting_page.show_part)."""
+    import inpainting_page
+    inpainting_page.show_part(name, part_id, model, title, what)
 
 
 def chat_pictures(name, text, paths):
@@ -931,6 +920,8 @@ def do_edit(name, edit):
             inpainting_says(name, "The mask judge: " + mj["say"] + ".")
         if result.get("accepted"):
             show_part(name, "02_character", result["model"], "Character so far", "the model with every edit so far")
+        elif request.get("simple"):  # not taken over: shown next to the model all the same, to look at (Samy, Dec 7)
+            show_part(name, "03_try", result["model"], "The result (not taken over)", "VoxHammer's result the judges did not take over")
         chat_pictures(name, f"The {request['part']} is done: {result['say']}. "
                             "Before and after:" + ("" if result.get("accepted") else "\nIt is not taken over yet: look at it first.") +
                       "\n\nAnother part? Tell me which one in **Edit a part**.", [result.get("check")])

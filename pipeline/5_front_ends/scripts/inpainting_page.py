@@ -744,6 +744,33 @@ def _is_draft(folder):
     return bool((_json(os.path.join(folder, "request.json")) or {}).get("draft"))
 
 
+def show_part(name, part_id, model, title, what):
+    """A model into the page's 3D view as a part (parts/<id>/model.glb), listed in the plan once."""
+    import shutil
+    out = os.path.join(ROOT, name, "parts", part_id)
+    os.makedirs(out, exist_ok=True)
+    shutil.copy(model, os.path.join(out, "model.glb.tmp"))
+    os.replace(os.path.join(out, "model.glb.tmp"), os.path.join(out, "model.glb"))
+    with LOCK:
+        raw = _json(plan_path(name))
+        if not any(p["id"] == part_id for p in raw["parts"]):
+            raw["parts"].append({"id": part_id, "name": title, "kind": "base" if part_id.startswith("01") else "piece",
+                                 "what": what, "prompt": "", "quiet": True})  # its own message says what it is
+            raw["parts"].sort(key=lambda p: p["id"])
+            save(plan_path(name), raw)
+
+
+def drop_part(name, part_id):
+    """A part out of the 3D view (its model and its line in the plan)."""
+    import shutil
+    with LOCK:
+        raw = _json(plan_path(name))
+        if any(p["id"] == part_id for p in raw["parts"]):
+            raw["parts"] = [p for p in raw["parts"] if p["id"] != part_id]
+            save(plan_path(name), raw)
+    shutil.rmtree(os.path.join(ROOT, name, "parts", part_id), ignore_errors=True)
+
+
 def edit_draft(name, base=None):
     """A draft edit to paint on: from `base` (an earlier edit's id: its result; "base": the model as uploaded) or,
     without, from the newest accepted result. Unused drafts (nothing made) are dropped first. Returns its id."""
@@ -777,6 +804,13 @@ def edit_draft(name, base=None):
     wj(os.path.join(folder, "request.json"), {"part": "", "change": "", "picture": None, "model": model, "draft": True,
                                               "from": base or "newest", "asked": time.strftime("%Y-%m-%d %H:%M:%S")})
     save(os.path.join(folder, "points.json"), brush_start(""))
+    # the 3D view shows the model this draft is painted on: an edit's result as "Character so far" (02), the model as
+    # uploaded alone; a result not taken over (03, shown to look at) goes
+    drop_part(name, "03_try")
+    if os.path.realpath(model).startswith(os.path.realpath(edits_dir) + os.sep):
+        show_part(name, "02_character", model, "Character so far", "the model with every edit so far")
+    else:
+        drop_part(name, "02_character")
     return os.path.basename(folder)
 
 
