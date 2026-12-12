@@ -30,7 +30,7 @@
   <div id="project-bar">
     <select id="project" aria-label="Project"></select>
     <button id="new" title="Start a new project: with a 3D model or with a picture">+ New</button>
-    <button id="del" class="icon" title="Delete: this project, a part's pictures and model, or a picture" aria-label="Delete">
+    <button id="del" class="icon" title="Delete this model at once (into the trash folder). Shift+click: a part's pictures and model, or one picture" aria-label="Delete">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
     <span id="status" class="muted"></span>
     <span id="fault" class="error" hidden></span>
@@ -67,6 +67,7 @@
         <p class="asset"><span class="dot"></span><b id="modelname-now"></b></p>
         <p id="epstate" class="muted"></p>
         <button type="button" id="modelother" title="Upload another model: a new project">Another model…</button>
+        <button type="button" id="modeldel" title="Delete this model (the whole project) at once: it goes into the trash folder">Delete this model</button>
       </div>
       <form id="modelform">
         <label>Name <input id="modelname" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="e.g. knight" autocomplete="off"></label>

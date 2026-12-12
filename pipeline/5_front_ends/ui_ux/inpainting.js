@@ -854,8 +854,20 @@ function drawMake(last, stage) {  // 4 Make: the goal and the mask once confirme
   }
 }
 // ---- delete (into the trash)
-$("#del").onclick = async () => {
+// the model (the whole project) deleted at once, no question (Samy, Dec 2): it goes into .trash and can be brought
+// back from there; Shift + the trash icon: the dialog, for a part's pictures and model or one picture
+async function deleteNow() {
   if (!current) return;
+  const name = current;
+  try { await api("api/delete", { project: name, what: "project" }); }
+  catch (err) { alert(err.message); return; }
+  store.set("inpainting.project", ""); await start(true);
+  const s = $("#status"); if (s) s.textContent = `Deleted "${name}" (in playground/outputs/inpainting/.trash)`;
+}
+$("#modeldel").onclick = deleteNow;
+$("#del").onclick = async e => {
+  if (!current) return;
+  if (!e.shiftKey) return deleteNow();
   const st = await api("api/chat?name=" + encodeURIComponent(current));
   const opts = [h("option", { value: "project|" }, `The whole project "${current}"`)];
   for (const p of Object.values(st.parts)) if (p.status !== "planned") opts.push(h("option", { value: "part|" + p.id }, `Part ${p.id.slice(0, 2)} ${p.name}: its pictures and model`));
@@ -865,7 +877,6 @@ $("#del").onclick = async () => {
 $("#delcancel").onclick = () => $("#delbox").close();
 $("#delform").addEventListener("submit", async e => {
   e.preventDefault(); const [what, target] = $("#delwhat").value.split("|");
-  if (what === "project" && prompt(`Type the project's name to delete it: ${current}`) !== current) return;
   try { await api("api/delete", { project: current, what, target });
         $("#delbox").close();
         if (what === "project") { store.set("inpainting.project", ""); await start(true); }
