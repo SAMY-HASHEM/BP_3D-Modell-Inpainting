@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-29T17:08:00 from the folders and pipeline/scenario.json (commit cc11c71 2026-11-29 Import: every model at the project's size and place; skinned uploads baked through Blender, stray pro).
+Built 2026-11-29T18:02:56 from the folders and pipeline/scenario.json (commit 1558dac 2026-11-29 Import: colours kept in KHR_materials_pbrSpecularGlossiness are read, and a material colour without U).
 
 ```mermaid
 flowchart TD
