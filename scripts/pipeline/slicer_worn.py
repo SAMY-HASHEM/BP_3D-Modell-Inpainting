@@ -143,8 +143,24 @@ def extract(project, part_id, report=print):
     import trimesh
     folder = os.path.join(ROOT, project, "parts")
     pdir, bdir = os.path.join(folder, part_id), os.path.join(folder, BASE)
-    worn = load_mesh(os.path.join(pdir, "worn_model.glb"))
+    from scipy import ndimage
+    # TRELLIS.2's own colours (front + back): the MV-Adapter merge put dark blotches on the skin and the piece
+    own = os.path.join(pdir, "worn_3d", "shape.glb")
+    worn = load_mesh(own if os.path.isfile(own) else os.path.join(pdir, "worn_model.glb"))
     base = load_mesh(os.path.join(bdir, "model.glb"))
+    # the garment is what lies inside the piece's own outline (its holes too: the skin in a cut-out is body): the worn
+    # model was made from the worn pictures, which are in the piece's frame, so each face is projected onto the
+    # piece's picture (by colour the body couldn't be told apart: the colour merge left dark patches on the skin)
+    wa = np.asarray(Image.open(os.path.join(pdir, "worn_colour_clear.png")).getchannel("A")) > 128
+    wys, wxs = np.nonzero(wa)
+    piece_alpha = ndimage.binary_dilation(np.asarray(Image.open(os.path.join(pdir, "colour_clear.png")).getchannel("A")) > 128,
+                                          iterations=6)
+    mb = worn.bounds
+    cen = worn.triangles_center
+    px = wxs.min() + (cen[:, 0] - mb[0, 0]) / (mb[1, 0] - mb[0, 0]) * (wxs.max() - wxs.min())
+    py = wys.min() + (mb[1, 1] - cen[:, 1]) / (mb[1, 1] - mb[0, 1]) * (wys.max() - wys.min())
+    px = np.clip(px.astype(int), 0, SIZE - 1); py = np.clip(py.astype(int), 0, SIZE - 1)
+    inside = piece_alpha[py, px]
     piece_box, base_box = frame_box(pdir), frame_box(bdir)
     # 1. a first placement from the pictures: the base model's height is its filled picture's figure; the worn
     # model's height is the worn picture's content (piece + body margin)
@@ -176,22 +192,38 @@ def extract(project, part_id, report=print):
         return np.percentile(band[:, 2], 90) if len(band) else 0.0
     worn.apply_translation([0, 0, front(base, lo, hi) - front(worn, lo, hi)])
     # 2. ICP on the worn model's vertices against the base body (the body part is the base body's surface)
+    from scipy.spatial import cKDTree
+    base_pts = trimesh.sample.sample_surface(base, 200000, seed=0)[0]  # points on the skin (no rtree here)
     pts = worn.vertices[np.random.default_rng(0).choice(len(worn.vertices), min(20000, len(worn.vertices)), replace=False)]
-    matrix, _, cost = trimesh.registration.icp(pts, base, max_iterations=40, scale=False)
+    matrix, _, cost = trimesh.registration.icp(pts, base_pts, max_iterations=40, scale=False)
     worn.apply_transform(matrix)
     report(f"ICP cost {cost:.5f}")
-    # 3. remove what is the base body: faces on its skin with the skin's colour
+    # 3. keep what is inside the piece's outline
     h = bb[1, 1] - bb[0, 1]
-    _, dist, _ = trimesh.proximity.closest_point(base, worn.triangles_center)
+    dist, _ = cKDTree(base_pts).query(worn.triangles_center)
     colours = face_colours(worn)
     base_colours = face_colours(base)
     skin = np.median(base_colours, 0)
     skinlike = np.abs(colours - skin).mean(1) < 38
-    body = (dist < 0.006 * h) & skinlike
-    keep = ~body
+    # by colour near the body: the worn model's own skin (its arms, hips) lay further from the base body's skin than
+    # the corset did (0.9 % against 0.4 % of the height), so the distance alone can't tell them apart (Nov 24)
+    body = ~inside
+    keep = inside
     garment = worn.copy()
     garment.update_faces(keep)
     garment.remove_unreferenced_vertices()
+    # scraps left on the skin (the colour merge's dark patches) go: only the large connected pieces stay
+    # (by sparse face neighbours: trimesh's split() ran out of memory on a million faces and the process was killed)
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    adj = garment.face_adjacency
+    n = len(garment.faces)
+    graph = coo_matrix((np.ones(len(adj)), (adj[:, 0], adj[:, 1])), shape=(n, n))
+    count, labels = connected_components(graph, directed=False)
+    if count > 1:
+        sizes = np.bincount(labels)
+        garment.update_faces(sizes[labels] >= 0.02 * sizes.max())
+        garment.remove_unreferenced_vertices()
     # the garment in the base body's units and place; the page places it like the base body (same box)
     garment.export(os.path.join(pdir, "garment.glb"))
     report(f"{int(body.sum())} body faces removed, {int(keep.sum())} garment faces kept")
