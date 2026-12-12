@@ -423,7 +423,19 @@ def kind_of(part):
     return part.get("kind") or {"00_apose": "apose", "01_base_body": "base"}.get(part["id"], "legacy")
 
 
-def make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_path):
+def reference_picture(raw):
+    """A second uploaded picture of the character (the user's reference), on grey, or None."""
+    from PIL import Image
+    import slicer_pictures as sp
+    sources = raw.get("sources") or []
+    made = set(raw.get("made") or [])
+    uploads = [s for i, s in enumerate(sources) if i not in made and os.path.isfile(os.path.join(PROJECT, s))]
+    if len(uploads) < 2:
+        return None
+    return sp.square_on_grey(Image.open(os.path.join(PROJECT, uploads[-1])))
+
+
+def make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_path, reference=None):
     """The layer's back view, coloured and grey, in the same frame as its filled front pictures."""
     import slicer_pictures as sp
     from PIL import Image, ImageOps
@@ -445,7 +457,7 @@ def make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_pa
                 colour_back_clear = real_clear
         colour_back_clear = sp.same_tone(colour_back_clear, colour_clear)  # the same skin as the front, either way
     else:
-        colour_back_clear, _ = sp.back(colour_clear, part.get("what") or part["name"], seed)
+        colour_back_clear, _ = sp.back(colour_clear, part.get("what") or part["name"], seed, reference=reference)
         let_go(quiet=False)
         grey_back_clear, _ = sp.redo(colour_back_clear, request["grey_prompt"], seed, match="shape", room=1.2)
         g = ImageOps.grayscale(grey_back_clear.convert("RGB")).convert("RGBA"); g.putalpha(grey_back_clear.getchannel("A"))
@@ -585,7 +597,7 @@ def make_step(name, part_id):
             if boxes is None:
                 boxes = piece_boxes(name).get(part_id, [])
             let_go(quiet=False)
-            made = sp.piece(Image.open(apose_path), boxes, part["what"], seed) if boxes else None
+            made = sp.piece(Image.open(apose_path), boxes, part["what"], seed, reference=reference_picture(raw)) if boxes else None
             own = False
             if made is None:
                 # not on the A-pose (held items are left out of it, and the A-pose edit sometimes drops a piece:
@@ -656,7 +668,7 @@ def make_step(name, part_id):
             json.dump({"box": box, "frame": sp.SIZE, "note": "where this picture sits on the A-pose: its square in "
                        "the A-pose picture's pixels"}, open(os.path.join(out, "frame.json"), "w"))
         if kind != "apose":  # the back view too: TRELLIS.2 then sees both sides (the base body's back was guessed)
-            make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_path)
+            make_back(part, kind, out, colour_clear, grey_clear, request, seed, apose_path, reference_picture(raw))
         colour_clear.save(os.path.join(out, "colour_clear.png"))
         grey_clear.save(os.path.join(out, "grey_clear.png"))
         grey.save(os.path.join(out, "grey.png"))

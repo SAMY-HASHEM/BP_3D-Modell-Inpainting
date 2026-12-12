@@ -23,6 +23,10 @@ sys.path.insert(0, os.path.join(PROJECT, "TRELLIS.2"))
 
 SIZE = 2048
 GREY = (128, 128, 128)  # #808080
+# another picture of the same character the user uploaded (a sculpt, a back view): the edit model copies its design
+# instead of guessing the hidden parts (demon's reference showed a bodysuit and opera gloves the plan had missed)
+REFERENCE = (" Image 2 is another picture of the same character: follow its design exactly for what image 1 doesn't "
+             "show (shapes, cuts, patterns, colours); everything else stays as in image 1.")
 GREY_CLAY = ("The same picture as an unpainted grey clay sculpt: every shape, fold and detail kept exactly, one even "
              "grey material, no colours, no patterns.")
 ALWAYS = (" Plain flat medium grey background (#808080), even soft studio light, no shadows on the floor, no text, "
@@ -295,7 +299,7 @@ def cut(apose, boxes):
     return out
 
 
-def redo(layer, instruction, seed=1, match="colour", room=1.7, report=print):
+def redo(layer, instruction, seed=1, match="colour", room=1.7, report=print, reference=None):
     """An edit of one layer that stays where the layer is in the A-pose's frame (the edit model draws a small thing
     large and centred): a square crop around it (room: for what it may grow by), the edit, its cut-out, and back on
     the frame by a small search over size and offset that lines it up with the layer: by its colours on the layer's
@@ -310,7 +314,7 @@ def redo(layer, instruction, seed=1, match="colour", room=1.7, report=print):
     left, top = (x0 + x1) // 2 - side // 2, (y0 + y1) // 2 - side // 2
     crop = Image.new("RGB", (side, side), GREY)
     crop.paste(layer, (-left, -top), layer)
-    raw = edit(crop, instruction, seed)
+    raw = edit(crop, instruction + (REFERENCE if reference is not None else ""), seed, reference=reference)
     done = _alpha_rgba(raw).resize((side, side), Image.LANCZOS)
     n = 160
     small_done = np.asarray(done.resize((n, n), Image.BILINEAR)).astype(np.float32) / 255
@@ -344,13 +348,13 @@ def redo(layer, instruction, seed=1, match="colour", room=1.7, report=print):
     return clear, on_grey
 
 
-def piece(apose, boxes, description, seed=1, report=print):
+def piece(apose, boxes, description, seed=1, report=print, reference=None):
     """A piece of the A-pose made whole, in the A-pose's frame (Nov 24: asked to "keep only" a piece, the edit model
     kept the whole outfit; cut out first, it only has to complete what was hidden): (clear, on grey, the cut)."""
     part = cut(apose, boxes)
     if part is None:
         return None
-    clear, on_grey = redo(part, COMPLETE.format(piece=description), seed, match="colour", report=report)
+    clear, on_grey = redo(part, COMPLETE.format(piece=description), seed, match="colour", report=report, reference=reference)
     # what was visible stays exactly the A-pose's pixels: only the hidden parts come from the edit model (it drew
     # demon's heart cut-out over with a red heart frame; told to keep the visible part, it still repaints it)
     from PIL import ImageFilter
@@ -434,7 +438,7 @@ BACK = ("Show the same {thing} from directly behind, as if it were turned around
         "in the picture. Plain flat #808080 grey background, soft even studio light, no shadow, no text.")
 
 
-def back(front_clear, thing, seed=1):
+def back(front_clear, thing, seed=1, reference=None):
     """The back view of a filled layer picture (the same size and place in the picture): (clear, on grey). One picture
     only showed TRELLIS.2 the front: it guessed the back (the base body's back and bottom came out flat and glued)."""
     import cv2
@@ -449,7 +453,7 @@ def back(front_clear, thing, seed=1):
         rgb = cv2.inpaint(np.asarray(on_grey), ndimage.binary_dilation(holes, iterations=3).astype(np.uint8) * 255,
                           12, cv2.INPAINT_TELEA)
         on_grey = Image.fromarray(rgb)
-    raw = edit(on_grey, BACK.format(thing=thing), seed)
+    raw = edit(on_grey, BACK.format(thing=thing) + (REFERENCE if reference is not None else ""), seed, reference=reference)
     return cut_out(raw, keep_frame=True)
 
 
