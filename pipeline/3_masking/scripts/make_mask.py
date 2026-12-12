@@ -42,6 +42,8 @@ def newer(a, b):
 
 TOP = 0.2  # what is put on the head (a hat) masks only this top share of the head, and the space above it (0.35 still cut Furia's eyes, Nov 29)
 
+REACH = 0.7       # at most this share of the head in the mask, however far down the new thing reaches on the photo
+ROOM_UP_TO = 0.35  # HEAD_ROOM only when at most this share of the head is masked
 HEAD_ROOM = 0.15  # share of TRELLIS.2's cube kept free above the model for a hat: with none Furia's top hat came out a flat
                   # block 0.03 above the head; with 0.15 it had its brim and crown (Nov 30; on Nov 26, with the whole head
                   # in the mask, room emptied the head: now only its top is masked)
@@ -91,8 +93,9 @@ def top_of_head(folder, report=print, bottom=None):
         return
     low, high = points[:, 1].min(), points[:, 1].max()
     cut = high - TOP * (high - low)
-    if bottom is not None and low < bottom < cut:  # it comes further down on the expected photo: so far
-        cut = bottom
+    if bottom is not None and low < bottom < cut:  # it comes further down on the expected photo: so far, but never the
+        cut = max(bottom, high - REACH * (high - low))  # whole head (the mushroom's wizard hat read down to its chin;
+        # the whole head in the mask and VoxHammer made nothing there, Nov 30)
     keep = points[:, 1] >= cut
     np.save(path, points[keep])
     pieces = os.path.join(folder, "part_piece.npy")
@@ -115,8 +118,9 @@ def top_of_head(folder, report=print, bottom=None):
         box["limit"] = {"axis": 1, "low": cut}  # the mask judge's corrections stay above it
     if result:
         write_json(points_path, result)
-    report(f"3.1 a thing put on the head: only the head above {cut:.2f} in the mask "
-           f"({int(round(100 * (high - cut) / max(high - low, 1e-9)))} % of it)")
+    share = float((high - cut) / max(high - low, 1e-9))
+    report(f"3.1 a thing put on the head: only the head above {cut:.2f} in the mask ({int(round(100 * share))} % of it)")
+    return share
 
 
 def itself(words):
@@ -193,8 +197,9 @@ def run(folder, project=None, until=None, ai=True, report=print, settings=None):
         # around it: with only the empty space VoxHammer made nothing (1 new voxel for boots, Nov 26 night): the body's
         # surface there has to be made new as well, as the booted foot
         if judged.get("kind") == "add" and centre_point.region_of(itself(judged.get("find") or request["part"])) == "head":
-            top_of_head(folder, report, bottom_of_new(folder, model, judged.get("new") or request["change"], report))
-            centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # free space above the head for the hat
+            share = top_of_head(folder, report, bottom_of_new(folder, model, judged.get("new") or request["change"], report))
+            if share is not None and share <= ROOM_UP_TO:  # free space above the head for the hat; not with most of
+                centre_point.move(folder, 0, mask={"room": HEAD_ROOM})  # the head masked: then it was emptied (Nov 26, 30)
         if judged.get("kind") == "add" and BACK_WORDS & set(re.findall(r"[a-z]+", itself(judged.get("find") or request["part"]).lower())):
             back_half(folder, report, neck_height(project) if project else None)
         if settings:
