@@ -551,7 +551,7 @@ function workBar(node) {
   let el = node.querySelector(":scope > .workbar");
   if (!el) { el = h("div", { class: "workbar", role: "progressbar", "aria-live": "polite" },
       h("div", { class: "wtext" }), h("div", { class: "wtrack" }, h("div", { class: "wfill" })), h("div", { class: "wsub" }));
-    node.querySelector(":scope > h2").after(el); }
+    const head = node.querySelector(":scope > h2"); if (head) head.after(el); else node.prepend(el); }
   return el;
 }
 function drawWork(st) {
@@ -568,6 +568,10 @@ function drawWork(st) {
     el.querySelector(".wfill").style.width = w.frac === null ? "" : `${Math.round(w.frac * 100)}%`;
     if (w.frac === null) el.removeAttribute("aria-valuenow"); else el.setAttribute("aria-valuenow", Math.round(w.frac * 100));
   }
+  { const box = $("#sp-work"), el = w ? workBar(box) : box.querySelector(".workbar");  // the simple panel's bar
+    if (el) { el.hidden = !w; if (w) { el.classList.toggle("error", !!w.error); el.classList.toggle("unknown", w.frac === null);
+      el.querySelector(".wtext").textContent = w.text; el.querySelector(".wsub").textContent = w.sub || "";
+      el.querySelector(".wfill").style.width = w.frac === null ? "" : `${Math.round(w.frac * 100)}%`; } } }
   const wk = st.worker || {}, top = $("#worker");  // the top bar: what the worker does, for any project
   top.className = !wk.alive ? "down" : wk.idle ? "free" : "busy";
   top.textContent = !wk.alive ? "Worker stopped" : wk.unknown ? "Worker running" : wk.idle ? "Worker free"
@@ -1043,8 +1047,8 @@ async function savePaint() {
         PAINT.key = (r.points && r.points.paint_key) || PAINT.key; refresh(); }
   catch (e) { alert(e.message); }
 }
-function paintTools() {  // the paint bar in node 3's card, the chosen brush lit
-  const on = PHASE.now === "paint";
+function paintTools() {  // the paint bar in the 3D view, the chosen brush lit
+  const on = PHASE.now === "paint" && !(SIMPLE && spBusy((lastState?.edits || []).at(-1)));  // not while it is being made
   $("#paintbar").hidden = !on;
   $("#ptinstead").hidden = PHASE.now !== "point";
   for (const b of document.querySelectorAll(".pt")) b.classList.toggle("on", b.dataset.tool === PAINT.tool);
@@ -1093,7 +1097,7 @@ function paintAt(hit) {  // one dab of the stroke where the pointer is (and betw
   PAINT.last = p; wake();
 }
 view.addEventListener("pointerdown", e => {
-  if (PHASE.now !== "paint" || !EDIT.host || e.button !== 0 || e.altKey || !paintPrep()) return;
+  if (PHASE.now !== "paint" || !EDIT.host || e.button !== 0 || e.altKey || $("#paintbar").hidden || !paintPrep()) return;
   const hit = rayAt(e).intersectObjects(PAINT.meshes, false)[0]; if (!hit) return;  // off the model: the view turns
   e.stopPropagation(); e.preventDefault(); controls.enabled = false; view.setPointerCapture(e.pointerId);
   PAINT.stroke = { colour: PAINT.tool, radius: +paintRadius().toFixed(6), points: [] }; PAINT.last = null;
@@ -1123,6 +1127,85 @@ view.addEventListener("pointerleave", () => { if (PAINT.cursor) { PAINT.cursor.v
 // while typing; the part-move keys (W E R) and the pose keys (Tab, R, X Y Z) win while those are on
 let overNode = null;
 document.addEventListener("pointerover", e => { overNode = e.target.closest?.(".node") || null; });
+// ---- THE SIMPLE PANEL (Samy, Dec 7, as in the video): paint on the model, say how it changes, Make. A draft edit holds
+// the paint (made as soon as a model is open); Make runs the whole chain (api/edit_start); the result loops back as the
+// model of the next draft, and the history starts a draft from any earlier step.
+let SIMPLE = store.get("studio.simple") !== "0", spRef = null, spDrafting = null, spOpen = null;
+$("#view").append($("#paintbar"));  // the brushes live in the 3D view, beside the model: never folded away with a card
+function setSimple(on) {
+  SIMPLE = on; store.set("studio.simple", on ? "1" : "0");
+  document.body.classList.toggle("simple", on);
+  $("#simple").hidden = !on; $("#stage").hidden = on;
+  $("#modeswitch").textContent = on ? "Nodes" : "Simple"; $("#fitall").hidden = on;
+  $("#modeswitch").title = on ? "Every step as nodes (cube, six faces, mask: each checked by hand)" : "The simple panel: paint, say it, Make";
+  if (lastState) drawEditPanel(lastState); else homeView();
+  setTimeout(() => { resize(); wake(); window.studio?.layout(); }, 30);
+}
+$("#modeswitch").onclick = () => setSimple(!SIMPLE);
+$("#sp-ref").onclick = () => $("#sp-reffile").click();
+$("#sp-reffile").onchange = () => { spRef = $("#sp-reffile").files[0] || null; $("#sp-refname").textContent = spRef ? spRef.name : ""; $("#sp-refx").hidden = !spRef; };
+$("#sp-refx").onclick = () => { spRef = null; $("#sp-reffile").value = ""; $("#sp-refname").textContent = ""; $("#sp-refx").hidden = true; };
+$("#sp-prompt").addEventListener("input", () => lastState && drawSimple(lastState));
+const spPainted = () => PAINT.strokes.some(st => st.colour === "red" || st.colour === "yellow");
+async function spDraft(from) {  // a draft to paint on: from an earlier step (its id, or "base"), else the newest result
+  if (spDrafting === current) return; spDrafting = current;
+  try { await api("api/edit_draft", { project: current, from: from || null }); PAINT.key = null; await refresh(); }
+  catch (e) { $("#sp-say").textContent = e.message; }
+  spDrafting = null;
+}
+$("#sp-make").onclick = async () => {
+  const last = (lastState?.edits || []).at(-1); if (!last || !(last.draft || last.simple)) return;
+  $("#sp-make").disabled = true; document.body.classList.add("sending");
+  try {
+    const picture = spRef ? { name: spRef.name, data: await readAs(spRef) } : null;
+    const kind = ($("#sp-kind").querySelector("input[name=spkind]:checked") || {}).value || null;
+    await api("api/edit_start", { project: current, edit: last.id, prompt: $("#sp-prompt").value, picture, kind });
+    await refresh();
+  } catch (e) { alert(e.message); }
+  document.body.classList.remove("sending"); $("#sp-make").disabled = false;
+};
+const SP_JOB = { points: "Reading your prompt and painting the expected photo", mask: "Making the mask from your paint",
+                 faces: "Painting the six faces", null: "VoxHammer is making it new" };
+const spBusy = e => !!e && (!!e.job || ["finding", "facing", "masking", "working"].includes(e.stage));
+function drawSimple(st) {
+  if (!SIMPLE) return;
+  const ready = !!st.ready, all = st.edits || [], last = all.at(-1);
+  $("#sp-name").textContent = current || "";
+  const made = all.filter(e => e.result && e.result.model);
+  // the loop: no draft open and nothing being made: a draft from the newest result (or the model)
+  const busy = spBusy(last);
+  const stuck = last && last.stage === "done" && !(last.result && last.result.accepted);  // not taken over: you choose
+  if (ready && !st.importing && !busy && !stuck && (!last || last.stage === "done" || (!last.draft && !last.simple)) && !spDrafting) spDraft();
+  const open = last && (last.draft || last.simple) && last.stage !== "done" ? last : null;
+  if (open && open.id !== spOpen) {  // a new draft: a clean prompt and no reference
+    spOpen = open.id;
+    if (open.draft) { $("#sp-prompt").value = ""; $("#sp-refx").onclick(); }
+  }
+  const from = open && open.from && open.from !== "newest" ? (open.from === "base" ? "the model as uploaded" : `step ${open.from.slice(0, 2)}`) : null;
+  $("#sp-from").textContent = st.importing ? " · importing…" : from ? ` · editing on from ${from}` : made.length ? ` · ${made.length} edit${made.length > 1 ? "s" : ""} so far` : "";
+  const painted = spPainted(), prompt = $("#sp-prompt").value.trim();
+  const canMake = !!open && !busy && PHASE.now === "paint" && painted && !!prompt;
+  for (const el of $("#sp-change").querySelectorAll("textarea, input, button")) if (el.id !== "sp-make") el.disabled = !open || busy;
+  $("#sp-make").disabled = !canMake;
+  $("#sp-why").textContent = !ready ? "" : busy ? "" : !open ? "" : !painted ? "Paint the area first (R)" : !prompt ? "Say how it should change" : "";
+  if (open && open.simple && !$("#sp-prompt").value && open.change) $("#sp-prompt").value = open.change;
+  $("#sp-hint").replaceChildren(...(!ready ? [st.importing ? "Your model is being imported…" : "No model yet: upload one with ", ...(st.importing ? [] : [h("b", {}, "+ New"), "."])]
+    : busy ? [h("b", {}, SP_JOB[last.job ? String(last.job.until) : "null"] || "Working"), ` for: ${last.change || last.part}. The chat says each step.`]
+    : stuck ? ["The last edit was not taken over by the judges. ", h("button", { type: "button", onclick: () => spDraft(last.id) }, "Use it anyway"), " ",
+               h("button", { type: "button", onclick: () => spDraft(last.from && last.from !== "newest" ? last.from : null) }, "Try again")]
+    : ["Paint on the model: ", h("b", { class: "c-red" }, "red"), " what goes (R), ", h("b", { class: "c-yellow" }, "yellow"), " what may change around it (Y), ",
+       h("b", { class: "c-green" }, "green"), " what must stay (G). Drag next to the model or hold Alt to turn it. Then say how it changes."]));
+  const pj = last && last.prompt_judge;
+  $("#sp-say").textContent = open && !busy && pj && pj.verdict === "ask" ? `The AI asks: ${pj.question || pj.say}` : "";
+  // the history: the model, then every made step; click one to edit on from it
+  const steps = [{ id: "base", label: "The model", sub: "as uploaded", ok: true }]
+    .concat(made.map(e => ({ id: e.id, label: e.change || e.part, sub: e.result.accepted ? "taken over" : "not taken over", ok: e.result.accepted, pic: e.result.check })));
+  const at = open ? (open.from && open.from !== "newest" ? open.from : (made.filter(e => e.result.accepted).at(-1) || { id: "base" }).id) : null;
+  $("#sp-hist").replaceChildren(...steps.map((s, i) => h("li", { class: (s.id === at ? "at " : "") + (s.ok ? "" : "bad") },
+    h("button", { type: "button", disabled: busy, title: s.id === at ? "You are editing on from this step" : "Edit on from this step",
+                  onclick: () => { if (s.id !== at && (!painted || confirm("Start from this step? The paint you made is dropped."))) spDraft(s.id); } },
+      h("span", { class: "n" }, i ? String(i) : "0"), h("b", {}, s.label), h("small", {}, s.sub)))));
+}
 const usable = b => b && !b.disabled && !b.closest("[hidden]");
 const press = sel => { const all = typeof sel === "string" ? document.querySelectorAll(sel) : [sel];
   for (const b of all) if (usable(b)) { b.click(); return true; } return false; };
@@ -1130,11 +1213,11 @@ const KEYS = { p: "#epadd", x: "#epremove", delete: "#epremove", g: "[data-boxmo
                r: "[data-boxmode=rotate], #pt-red", e: "[data-boxmode=shape], #pt-erase", a: "#epreset, #epcubereset, #ptai",
                y: "#pt-yellow", u: "#ptundo", b: "#ptswitch", ",": "#epgear",
                n: "#epother", c: "#epconfirm", h: "#epfold", l: "#layout", o: "#one", k: "#bones", ".": "#fit",
-               f: "#viewfull", "?": "#keyshelp" };
+               f: "#viewfull", "?": "#keyshelp", m: "#sp-make" };
 addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   const home = view.closest(".node");
-  if (!(overNode && overNode === home) && !home?.classList.contains("full") && document.fullscreenElement !== view) return;
+  if (!SIMPLE && !(overNode && overNode === home) && !home?.classList.contains("full") && document.fullscreenElement !== view) return;
   if (selected || POSE.turn) return;
   const k = e.key.toLowerCase();
   if (e.altKey) { if (k === "r" && press("#posereset")) e.preventDefault(); return; }
@@ -1247,7 +1330,7 @@ $("#epunlock").onclick = () => confirmStep("mask", false);
 // (5 Six faces has no 3D: the view stays in 4 then; 6 Mask: the view in 6, with the mask in red)
 let lastPhase = null;
 function homeView() {
-  const p = PHASE.now, at = p === "cube" || p === "faces" ? "cube" : p === "mask" || p === "done" ? "mask" : "point";
+  const p = PHASE.now, at = SIMPLE ? "simple" : p === "cube" || p === "faces" ? "cube" : p === "mask" || p === "done" ? "mask" : "point";
   const slot = $("#slot-" + at);
   for (const [id, k] of [["node-place", "point"], ["node-cube", "cube"], ["node-mask", "mask"]]) $("#" + id).classList.toggle("xwide", k === at);
   $("#cubewait").hidden = p !== "point" && p !== "none"; $("#maskwait").hidden = at === "mask";
@@ -1282,6 +1365,7 @@ let asked = null, wantOther = false;
 $("#modelother").onclick = () => { wantOther = true; $("#modelform").reset(); $("#modelerror").textContent = ""; $("#modelform").hidden = false; $("#modelname").focus(); };
 function drawEditPanel(st) {
   lastState = st;
+  queueMicrotask(() => drawSimple(st));
   const panel = $("#editpanel");
   edits = st.edits || [];
   const show = !!(st.ready || st.importing);
@@ -1291,7 +1375,7 @@ function drawEditPanel(st) {
   if ($("#partblock").parentElement !== home) home.append($("#partblock"));
   if (!show) { dropEdit(); return; }
   const last = edits[edits.length - 1];
-  const stage = st.importing ? "importing" : !last || last.id === EDIT.other ? "ask" : last.stage;
+  const stage = st.importing ? "importing" : !last || last.id === EDIT.other || (!SIMPLE && last.draft) ? "ask" : last.stage;
   $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = !PLACED.includes(stage);
   const asking = last && !["ask", "done", "importing"].includes(stage);  // the part asked for, while it is worked on
   $("#partnow").hidden = !asking;
@@ -1548,3 +1632,4 @@ async function start(again) {
   refresh(); if (!ticking) { ticking = true; setInterval(refresh, 2000); }
 }
 resize(); start();
+setSimple(SIMPLE);  // the simple panel or the nodes, as last time (the simple panel the first time)

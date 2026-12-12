@@ -418,3 +418,44 @@ label.check input { width: auto; margin-top: 3px; }
 #paintbar label.size input { width: 110px; }
 .c-red { color: #ff6a5f; } .c-yellow { color: #f5cc33; } .c-green { color: #5fd877; }
 #view.painting canvas { cursor: crosshair; }
+
+/* the brushes as a toolbar on the 3D view's left (Samy, Dec 7): always there while painting, never inside a card */
+#view > #paintbar { position: absolute; left: 10px; top: 64px; z-index: 6; width: 168px; padding: 8px; border-radius: 10px;
+  background: rgba(20, 22, 26, .88); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+#view > #paintbar[hidden] { display: none; }
+#view > #paintbar .eprow { display: flex; flex-direction: column; gap: 6px; margin: 0; flex: none; min-height: 0; }
+#view > #paintbar [hidden] { display: none !important; }
+#view > #paintbar button { white-space: nowrap; min-height: 34px; padding: 5px 10px; }
+#view > #paintbar .pt, #view > #paintbar .eprow > button { width: 100%; justify-content: flex-start; }
+#view > #paintbar .size { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+#view > #paintbar .size input { width: 100%; }
+
+/* THE SIMPLE PANEL: the model on top, the change under it, the history at the bottom (the loop) */
+body.simple #stage { display: none; }
+#simple { position: fixed; top: 64px; left: 0; right: 0; bottom: 0; overflow: auto; padding: 14px 18px 24px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto auto; gap: 14px; }
+#simple[hidden] { display: none; }
+#sp-model { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; min-height: 0; }
+#sp-model .sp-head { margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+#slot-simple { flex: 1; display: flex; }
+#slot-simple #view { height: calc(100vh - 64px - 72px); min-height: 420px; flex: 1; }
+#sp-change, #sp-history { grid-column: 2; background: var(--panel, #1c1f24); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+#sp-change { display: flex; flex-direction: column; gap: 10px; }
+#sp-change textarea { width: 100%; resize: vertical; font: inherit; padding: 8px; border-radius: 8px; box-sizing: border-box; }
+#sp-change .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#sp-why { flex-basis: 100%; }
+#sp-change .grow { flex: 1; }
+#sp-make { font-size: 15px; padding: 8px 18px; }
+#sp-hint { margin: 0; line-height: 1.45; }
+#sp-say:empty { display: none; }
+#sp-history h3 { margin: 0 0 8px; font-size: 14px; }
+#sp-hist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#sp-hist button { width: 100%; display: grid; grid-template-columns: 26px 1fr; grid-template-rows: auto auto; column-gap: 8px;
+  text-align: left; padding: 6px 8px; }
+#sp-hist .n { grid-row: 1 / span 2; align-self: center; text-align: center; border-radius: 50%; background: var(--line); width: 22px; height: 22px; line-height: 22px; font-size: 12px; }
+#sp-hist small { opacity: .7; }
+#sp-hist li.at button { outline: 2px solid var(--accent, #cbb98d); }
+#sp-hist li.bad small { color: #e07a5f; }
+body.simple #epcard, body.simple #epsettings { display: none !important; }
+@media (max-width: 900px) { #simple { grid-template-columns: 1fr; } #sp-model, #sp-change, #sp-history { grid-column: 1; grid-row: auto; } }
+#view > #paintbar .eprow label { flex: none; }  /* .eprow label grows to 200px: in a column that was a gap */

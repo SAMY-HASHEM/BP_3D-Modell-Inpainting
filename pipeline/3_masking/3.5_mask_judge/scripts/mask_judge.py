@@ -251,8 +251,13 @@ def judge(model_path, folder, part, change, expected=None, new=None, ai=True, re
         if not any(c["round"] == round_ for c in corrections[before:]):
             break
     # 3: measured, the corrected cubes
-    measured = check((vertices, faces), {"boxes": [o["box"] for o in result["points"]], **result["mask"]},
-                     part_points if len(part_points) else None, pieces=pieces)
+    settings = {"boxes": [o["box"] for o in result["points"]], **result["mask"]}
+    painted = None
+    if result["mask"].get("use") == "brush":  # a painted area (3 Paint): its mask comes from the paint, not the cubes
+        import brush
+        painted, _ = brush.mask(vertices, faces, settings["boxes"], brush.read_paint(folder), room=result["mask"].get("room", 0.0))
+    measured = check((vertices, faces), settings, part_points if len(part_points) else None, pieces=pieces,
+                     **({"points": painted, "grow": 0} if painted is not None else {}))
     findings = list(measured["findings"])
     if expected and len(result["points"]) != expected:
         findings.append({"level": "look", "what": "count", "say": f"{len(result['points'])} cube(s) for {expected} object(s)"})

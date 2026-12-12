@@ -39,6 +39,7 @@
     <span id="fault" class="error" hidden></span>
   </div>
   <div id="bar-right">
+    <button id="modeswitch" title="The simple panel (paint, say it, Make) or every step as nodes">Nodes</button>
     <button id="fitall" title="Fit everything in view">Fit</button>
     <span id="step" title="The step the project is at">1</span>
   </div>
@@ -378,6 +379,41 @@
   <p class="muted">Drag the empty floor to move around, the mouse wheel on it zooms, a node moves by its title.</p>
   <div class="buttons"><button type="button" id="helpclose">Close</button></div>
 </dialog>
+
+<!-- THE SIMPLE PANEL (Samy, Dec 7, as in the video): the model with the brush, under it the change (one prompt, a
+     picture or .glb), Make; every result is a step of the history and the next edit starts from it (the loop). -->
+<main id="simple" hidden aria-label="Edit the model">
+  <section id="sp-model">
+    <div class="sp-head"><b id="sp-name"></b><span id="sp-from" class="muted"></span></div>
+    <div class="viewslot" id="slot-simple"></div>
+  </section>
+  <section id="sp-change" aria-label="The change">
+    <p id="sp-hint"></p>
+    <textarea id="sp-prompt" rows="2" placeholder="Describe how the painted area should change, e.g. a knight helmet with a visor" autocomplete="off"></textarea>
+    <div class="row">
+      <button type="button" id="sp-ref" title="A picture or a 3D model (.glb) of how the new part should look (optional): its design is copied">Reference: picture or .glb…</button>
+      <span id="sp-refname" class="muted grow"></span>
+      <button type="button" id="sp-refx" hidden title="No reference" aria-label="No reference">&#10005;</button>
+      <input type="file" id="sp-reffile" accept=".png,.jpg,.jpeg,.webp,.glb,.gltf,.obj,.ply,.stl" hidden>
+    </div>
+    <fieldset id="sp-kind" class="kind">
+      <legend>How</legend>
+      <label><input type="radio" name="spkind" value="" checked> Let the AI decide</label>
+      <label><input type="radio" name="spkind" value="change"> Replace what is painted</label>
+      <label><input type="radio" name="spkind" value="add"> Add onto it</label>
+    </fieldset>
+    <div class="row">
+      <button type="button" class="run" id="sp-make" data-key="M" title="Make it: the expected photo, the cube from your paint, the mask and VoxHammer, without a stop (M)">Make &#9654; <kbd>M</kbd></button>
+      <span id="sp-why" class="muted grow"></span>
+    </div>
+    <div id="sp-work"></div>
+    <p id="sp-say"></p>
+  </section>
+  <section id="sp-history" aria-label="History">
+    <h3>History <span class="muted">· click a step to edit on from it</span></h3>
+    <ol id="sp-hist"></ol>
+  </section>
+</main>
 
 <script src="studio/studio.js"></script>
 <script type="module" src="studio/inpainting.js"></script>
