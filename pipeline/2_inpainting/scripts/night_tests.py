@@ -32,7 +32,7 @@ PROJECT = _paths.PROJECT
 HOME = os.path.join(PROJECT, "playground", "night_tests")
 PAGES = os.path.join(PROJECT, "playground", "outputs", "inpainting")
 STAMP = time.strftime("%m%d_%H%M")  # the night's start: month, day, hour, minute
-BASE_FILES = ("shape.glb", "rig.npz", "rig_rigged.glb", "rig.jpg", "ready.json", "rig_weights.npz", "uploaded.glb")
+BASE_FILES = ("shape.glb", "rig.npz", "rig_rigged.glb", "rig.jpg", "ready.json", "rig_weights.npz", "uploaded.glb", "uploaded_placed.glb")  # an uploaded model's own skeleton (its neck for a cape, Dec 1)
 
 
 def read_json(path, default=None):
