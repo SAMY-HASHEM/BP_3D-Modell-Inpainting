@@ -16,29 +16,32 @@
 </script>
 <style>
   /* the site's colours (app.html): sand gold and black */
-  /* black and white (the user, Nov 25) */
-  :root { --sand:#ffffff; --ink:#000000; --raised:#141414; --deep:#0a0a0a; --line:#4a4a4a; --dim:#a8a8a8;
-          --ok:#d0d0d0; --now:#ffffff; --bad:#ffffff; --text:#ececec; --radius:12px; --head:#262626; --wire:#d8d8d8;
-          --grid1:#1c1c1c; --grid2:#121212; --canvas:#070707; }
+  /* calm graphite for long sessions (the user, Nov 25): no pure black or white, one soft blue accent used sparingly */
+  :root { --sand:#8cb8cf; --ink:#1a1d21; --raised:#23272c; --deep:#15171a; --line:#353a41; --dim:#8f96a0;
+          --ok:#93c79f; --now:#8cb8cf; --bad:#e08a80; --text:#dde1e6; --radius:12px; --head:#2b3036; --wire:#7f9fb2;
+          --grid1:#23272c; --grid2:#1d2024; --canvas:#16181b; --hover:#2e333a; }
   * { box-sizing:border-box; }
-  html, body { margin:0; height:100%; background:var(--ink); color:var(--text); font:14px/1.45 Inter, system-ui, sans-serif; }
-  header { height:52px; display:flex; align-items:center; gap:14px; padding:0 16px; border-bottom:1px solid var(--line); }
-  header h1 { font:700 20px Cinzel, serif; color:var(--sand); margin:0; letter-spacing:.04em; }
+  html, body { margin:0; height:100%; background:var(--ink); color:var(--text); font:15px/1.5 Inter, system-ui, sans-serif; }
+  * { scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+  ::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--line); border-radius:6px; border:2px solid var(--ink); } ::-webkit-scrollbar-thumb:hover { background:#4a5059; }
+  header { height:60px; background:var(--deep); display:flex; align-items:center; gap:14px; padding:0 16px; border-bottom:1px solid var(--line); }
+  header h1 { font:700 21px Cinzel, serif; color:var(--text); margin:0; letter-spacing:.04em; }
   header .grow { flex:1; }
-  select, button { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--line); border-radius:8px; padding:5px 10px; }
-  button { cursor:pointer; } button:hover { border-color:var(--sand); color:var(--sand); }
-  button.icon { padding:5px 7px; display:inline-flex; align-items:center; } button.icon:hover { color:var(--bad); border-color:var(--bad); }
-  main { display:flex; height:calc(100% - 52px); }
+  select, button { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--line); border-radius:9px; padding:7px 14px; min-height:38px; }
+  button { cursor:pointer; transition:background .15s, border-color .15s; } button:hover { background:var(--hover); border-color:#4a5059; }
+  button.icon { padding:7px 10px; display:inline-flex; align-items:center; } button.icon:hover { color:var(--bad); border-color:var(--bad); }
+  main { display:flex; height:calc(100% - 60px); }
   main.swapped { flex-direction:row-reverse; }
   .half { flex:1 1 50%; min-width:0; position:relative; }
   #inpainting { overflow-y:auto; padding:16px; border-right:1px solid var(--line); }
   main.swapped #inpainting { border-right:0; border-left:1px solid var(--line); }
   #inpainting { display:flex; flex-direction:column; padding:0; overflow:hidden; }
   #messages { flex:1; overflow-y:auto; padding:18px 16px 8px; display:flex; flex-direction:column; gap:12px; }
-  .msg { max-width:88%; padding:10px 13px; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .msg { max-width:88%; padding:12px 15px; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .msg.inpainting { align-self:flex-start; background:var(--raised); border:1px solid var(--line); border-bottom-left-radius:4px; }
-  .msg.you { align-self:flex-end; background:var(--head); border:1px solid var(--sand); border-bottom-right-radius:4px; }
-  .msg .who { font:700 12px Cinzel, serif; color:var(--sand); letter-spacing:.05em; margin-bottom:3px; }
+  .msg.you { align-self:flex-end; background:#26333c; border:1px solid #3b5363; border-bottom-right-radius:4px; }
+  .msg .who { font:700 12px Cinzel, serif; color:var(--dim); letter-spacing:.05em; margin-bottom:3px; }
   .msg.you .who { text-align:right; }
   #inpainting { position:relative; }
   .msg b { color:var(--sand); font-weight:600; }
@@ -50,7 +53,9 @@
   .pics img { width:100%; border-radius:8px; background:var(--deep); display:block; cursor:zoom-in; }
   .pics.row3 { flex-wrap:nowrap; }
   .pics.row3 figure { flex:1 1 0; min-width:0; }
-  .pics figcaption { font-size:11.5px; color:var(--dim); margin-top:2px; }
+  .pics.haswide { flex-wrap:wrap; }
+  .pics figure.wide, .pics.row3 figure.wide { flex:1 1 100%; max-width:none; }  /* a wide sheet (3D before / after) gets the whole row */
+  .pics figcaption { font-size:12.5px; color:var(--dim); margin-top:2px; }
   .pics figcaption.tag { color:var(--sand); font-weight:600; cursor:pointer; }
   .pics figcaption.tag:hover { text-decoration:underline; }
   #composer.busy textarea { opacity:.55; }
@@ -61,14 +66,16 @@
   .buttons button.main { background:var(--sand); color:var(--ink); border-color:var(--sand); font-weight:600; }
   .buttons button.main:hover { filter:brightness(1.1); color:var(--ink); }
   .buttons button:disabled { opacity:.45; cursor:default; }
-  textarea { width:100%; min-height:74px; resize:vertical; font:13px/1.4 Inter, sans-serif; color:var(--text);
+  textarea { width:100%; min-height:74px; resize:vertical; font:14px/1.45 Inter, sans-serif; color:var(--text);
              background:var(--deep); border:1px solid var(--line); border-radius:8px; padding:8px; }
   textarea:focus { outline:none; border-color:var(--sand); }
   .saved { color:var(--ok); font-size:12px; opacity:0; transition:opacity .3s; } .saved.show { opacity:1; }
-  #composer { display:flex; gap:8px; padding:10px 12px 12px; border-top:1px solid var(--line); background:var(--ink); }
-  #composer textarea { min-height:44px; max-height:160px; flex:1; }
-  #composer button { align-self:flex-end; height:44px; padding:0 16px; }
-  #attach { align-self:flex-end; height:44px; width:44px; padding:0; display:flex; align-items:center; justify-content:center; }
+  #composer { display:flex; gap:10px; padding:12px 14px 14px; border-top:1px solid var(--line); background:var(--deep); }
+  #composer textarea { min-height:48px; max-height:160px; flex:1; }
+  #composer button { align-self:flex-end; height:48px; padding:0 20px; }
+  #send { background:var(--sand); color:var(--ink); border-color:var(--sand); font-weight:600; } #send:hover { filter:brightness(1.08); background:var(--sand); }
+  #composer #attach svg { width:22px; height:22px; flex:none; }
+  #composer #attach { align-self:flex-end; height:48px; width:48px; padding:0; flex:0 0 48px; display:flex; align-items:center; justify-content:center; }
   #attached { padding:0 12px; margin:0; }
   #attached:empty { display:none; }
   #attached figure { flex:0 0 76px; position:relative; padding-top:8px; }
@@ -90,15 +97,15 @@
   #view canvas { display:block; }
   .overlay { position:absolute; left:12px; top:12px; display:flex; gap:8px; align-items:center; }
   .legend { position:absolute; left:12px; bottom:12px; right:12px; display:flex; flex-wrap:wrap; gap:6px; pointer-events:none; }
-  .legend .chip { background:#000000cc; pointer-events:auto; cursor:pointer; }
+  .legend .chip { background:#1a1d21e6; pointer-events:auto; cursor:pointer; }
   .legend .chip.off { opacity:.4; }
-  .legend .layer { background:#000000dd; border:1px solid var(--line); border-radius:10px; padding:4px 8px; pointer-events:auto;
-                   display:flex; align-items:center; gap:6px; font-size:12px; }
+  .legend .layer { background:#1a1d21eb; border:1px solid var(--line); border-radius:10px; padding:7px 12px; pointer-events:auto;
+                   display:flex; align-items:center; gap:10px; font-size:14px; }
   .legend .layer.off .lname { opacity:.45; text-decoration:line-through; }
   .legend .layer.sel { border-color:var(--sand); box-shadow:0 0 0 1px var(--sand); }
   .legend .layer .lname { cursor:pointer; }
-  .legend .layer input[type=range] { width:70px; accent-color:var(--sand); }
-  .legend .layer button { padding:1px 7px; font-size:11.5px; border-radius:6px; }
+  .legend .layer input[type=range] { width:120px; height:22px; accent-color:var(--sand); }
+  .legend .layer button { padding:4px 12px; font-size:13px; border-radius:7px; min-height:30px; }
   #modes { position:absolute; right:12px; top:12px; display:none; gap:6px; }
   #modes.show { display:flex; }
   #modes button.on { border-color:var(--sand); color:var(--sand); }
@@ -108,7 +115,7 @@
            color:var(--dim); pointer-events:none; padding:24px; }
   .error { color:var(--bad); }
   /* the border between the halves: drag it (or swipe on a touch screen); double-click: half and half */
-  #divider { flex:0 0 8px; cursor:col-resize; background:var(--deep); border-left:1px solid var(--line); border-right:1px solid var(--line);
+  #divider { flex:0 0 10px; cursor:col-resize; background:var(--deep); border-left:1px solid var(--line); border-right:1px solid var(--line);
              touch-action:none; position:relative; }
   #divider::after { content:""; position:absolute; left:2px; right:2px; top:50%; height:44px; margin-top:-22px; border-radius:3px; background:var(--line); }
   #divider:hover::after, #divider.drag::after { background:var(--sand); }
@@ -116,16 +123,17 @@
   main.full-chat #view, main.full-chat #divider, main.full-view #inpainting, main.full-view #divider { display:none; }
   main.full-chat #inpainting, main.full-view #view { flex:1 1 100% !important; }
   .corner { position:absolute; right:10px; top:10px; z-index:3; }
-  #inpainting .corner { right:14px; }
+  .chatbar { display:flex; justify-content:flex-end; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--deep); }
+  #inpainting .corner { position:static; }  /* in its own bar: it never covers a message */
   #view .tools { position:absolute; right:12px; top:12px; display:flex; gap:6px; z-index:3; flex-wrap:wrap; justify-content:flex-end; max-width:70%; }
   #view .tools button.on { border-color:var(--sand); color:var(--sand); }
   #onebyone { display:none; align-items:center; gap:6px; position:absolute; left:50%; transform:translateX(-50%); top:52px;
-              background:#000000dd; border:1px solid var(--line); border-radius:10px; padding:4px 8px; z-index:3; }
+              background:#1a1d21eb; border:1px solid var(--line); border-radius:10px; padding:6px 10px; z-index:3; }
   #onebyone.show { display:flex; }
   #onebyone span { min-width:140px; text-align:center; color:var(--sand); font-weight:600; }
   #modes { top:56px; }
   /* developer mode: the pipeline as nodes on a canvas of cells (like ComfyUI): drag nodes, drag the canvas, scroll to zoom */
-  #dev { position:fixed; inset:52px 0 0 0; background:var(--ink); z-index:8; display:flex; flex-direction:column; }
+  #dev { position:fixed; inset:60px 0 0 0; background:var(--ink); z-index:8; display:flex; flex-direction:column; }
   #dev[hidden] { display:none; }
   .devbar { display:flex; gap:10px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); }
   .devbar .grow { flex:1; }
@@ -168,7 +176,7 @@
 </header>
 <main id="main">
   <section class="half" id="inpainting" aria-label="The Inpainting page chat">
-    <button class="corner" id="chatfull" title="The chat on the whole screen (again: back)">⛶ Full screen</button>
+    <div class="chatbar"><button class="corner" id="chatfull" title="The chat on the whole screen (again: back)">⛶ Full screen</button></div>
     <div id="messages" aria-live="polite"></div>
     <div id="attached" class="pics"></div>
     <form id="composer">
@@ -366,14 +374,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0a0a0a);
+scene.background = new THREE.Color(0x1a1d21);
 const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100);
 camera.position.set(0, 1, 4);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 scene.add(new THREE.HemisphereLight(0xfff4e0, 0x2a2015, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(2, 4, 3); scene.add(sun);
-const grid = new THREE.GridHelper(10, 40, 0x4a4a4a, 0x262626); scene.add(grid);
+const grid = new THREE.GridHelper(10, 40, 0x3d434b, 0x272b31); scene.add(grid);
 const parts = new THREE.Group(); scene.add(parts);
 const loader = new GLTFLoader();
 const loaded = {};  // part id -> {url, object, home: its own position, on}
@@ -536,7 +544,9 @@ function rich(text) {  // **bold** and line breaks, nothing else
   return out;
 }
 function pic(url, caption) {
-  const img = h("img", { src: url, alt: caption, loading: "lazy" });
+  const img = h("img", { src: url, alt: caption, loading: "eager" });
+  const wide = () => { if (img.naturalWidth > 1.4 * img.naturalHeight) { img.parentElement?.classList.add("wide"); img.parentElement?.parentElement?.classList.add("haswide"); } };
+  img.addEventListener("load", wide); requestAnimationFrame(() => img.complete && wide());
   img.onclick = () => { $("#zoom img").src = url; $("#zoom").style.display = "flex"; };
   const cap = h("figcaption", {}, caption);
   if (/^#\d+$/.test(caption)) {  // #N: click to name this picture in your message
