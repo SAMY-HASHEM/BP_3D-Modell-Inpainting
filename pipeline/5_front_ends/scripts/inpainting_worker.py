@@ -857,8 +857,11 @@ def step_faces(name, folder, job, report):
                           f"{request['part']} should look after ({6 * n} pictures, about {round(6 * n * 100 / 60)} minutes: some 100 s each)…")
     faces = face_pairs.make(folder, seed, lambda t: print("  ", t, flush=True))  # each face: the log only
     chat_pictures(name, f"The six faces, before and after, from every side of {'every' if n > 1 else 'the'} cube "
-                        f"({faces['painted']} painted, {faces['seconds']} s). Look at them in **5 Six faces**: the after "
-                        "pictures say what is masked. Right: confirm them, and the mask is made (6).",
+                        f"({faces['painted']} painted, {faces['seconds']} s"
+                        + (f"; {len(faces['poor'])} did not keep to the part even after {face_pairs.TRIES} tries, marked"
+                           if faces.get("poor") else "") +
+                        "). Look at them in **5 Six faces**: the after pictures say what is masked. Right: confirm them, "
+                        "and the mask is made (6).",
                   [os.path.join(folder, c["sheet"]) for c in faces["cubes"]])
 
 
@@ -874,8 +877,10 @@ def step_mask(name, folder, report):
                               "them in **4 Area cube** and confirm again.")
         return
     mj = json.load(open(os.path.join(folder, "mask_judge.json"))) if os.path.isfile(os.path.join(folder, "mask_judge.json")) else {}
-    chat_pictures(name, f"The mask is made: {masked.get('voxels', 0):,} voxels, "
-                        f"{'the cubes grown by the mask judge: ' if mj.get('corrections') else ''}{mj.get('say', '')}. "
+    grew = "; ".join(f"cube {c['cube']}: {c.get('why')}, grown {c.get('grew')}" for c in mj.get("corrections", [])
+                     if c.get("grew") != "kept as it is")
+    chat_pictures(name, f"The mask is made: {masked.get('voxels', 0):,} voxels. The mask judge: {mj.get('say', '')}"
+                        f"{'. ' + grew if grew else ''}. "
                         "It is shown red in **6 Mask**: what is red is made new, the rest stays exactly. "
                         "Right: confirm it, then **Make it** (7).",
                   [os.path.join(folder, "expected_place.jpg")])
