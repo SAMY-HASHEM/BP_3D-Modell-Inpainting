@@ -1,6 +1,6 @@
 # Pipeline structure
 
-Built 2026-11-26T06:21:26 from the folders and pipeline/scenario.json (commit 7bd1512 2026-11-26 Expected photo: for a part on one side, say where the figure's own side is on each photo, and that th).
+Built 2026-11-26T06:49:35 from the folders and pipeline/scenario.json (commit 97d13ae 2026-11-26 Masking 3.1: "back" (a backpack) is the torso; it was no region and the point fell in the model's mid).
 
 ```mermaid
 flowchart TD
