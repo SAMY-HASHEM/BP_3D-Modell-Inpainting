@@ -555,3 +555,4 @@ details.usage kbd, .usage kbd { display: inline-block; min-width: 16px; padding:
 .toast button { min-height: 26px; padding: 2px 10px; }
 .toast button.x { padding: 0; width: 26px; }
 .node > details.usage { margin: 0 0 10px; }
+body.simple #epother { display: none !important; }  /* the nodes' "another part instead": not in the simple panel */

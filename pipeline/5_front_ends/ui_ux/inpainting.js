@@ -1602,7 +1602,9 @@ $("#epgo").onclick = async () => {
   try { await api("api/edit_go", { project: current, edit: EDIT.id }); gizmo.detach(); refresh(); } catch (e) { alert(e.message); }
   $("#epgo").disabled = false;
 };
-$("#epother").onclick = () => { EDIT.other = EDIT.id; dropEdit(); drawEditPanel(lastState); };
+$("#epother").onclick = () => {  // the nodes' "another part instead"; the simple panel has no node 2 to go back to:
+  if (SIMPLE) return;              // there it dropped the edit and the brushes with it, with no way back (Dec 12)
+  EDIT.other = EDIT.id; dropEdit(); drawEditPanel(lastState); };
 function assets(st) {  // the 3D model's window: the project's model and its state; the way in (a model or a picture)
   const has = !!(st.ready || st.importing);
   $("#modelnow").hidden = !has; $("#modelform").hidden = has && !wantOther;
@@ -1626,7 +1628,7 @@ function drawEditPanel(st) {
   if ($("#partblock").parentElement !== home) home.append($("#partblock"));
   if (!show) { dropEdit(); return; }
   const last = edits[edits.length - 1];
-  const stage = st.importing ? "importing" : !last || last.id === EDIT.other || (!SIMPLE && last.draft) ? "ask" : last.stage;
+  const stage = st.importing ? "importing" : !last || (!SIMPLE && (last.id === EDIT.other || last.draft)) ? "ask" : last.stage;  // the simple panel never hides its edit
   $("#epask").hidden = !["ask", "done"].includes(stage); $("#epplace").hidden = !PLACED.includes(stage);
   const asking = last && !["ask", "done", "importing"].includes(stage);  // the part asked for, while it is worked on
   $("#partnow").hidden = !asking;
