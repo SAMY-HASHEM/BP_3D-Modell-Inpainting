@@ -23,7 +23,7 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_NAME="inpainting-3d-modelling"
 CONDA_DIR="$PROJECT_DIR/conda"
 TRELLIS2_DIR="$PROJECT_DIR/TRELLIS.2"
-MODELS_DIR="$PROJECT_DIR/nodes/0_common/model/hf_cache"
+MODELS_DIR="$PROJECT_DIR/pipeline/0_common/model/hf_cache"
 BUILD_DIR="$CONDA_DIR/addon-sources"
 
 # Tested versions of TRELLIS.2 and its add-ons
@@ -82,7 +82,7 @@ conda activate "$ENV_NAME"
 # Build the add-ons for the GPU(s) in this machine, e.g. 8.6 = RTX 3090, 9.0 = H100.
 GPU_ARCHS=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | sort -u | paste -sd ';')
 GPU_ARCHS=${GPU_ARCHS:-"8.0;8.6;8.9;9.0"}
-# HF_HUB_CACHE keeps the shared model weights in nodes/0_common/model/hf_cache; the Hugging Face login stays in ~/.cache/huggingface.
+# HF_HUB_CACHE keeps the shared model weights in pipeline/0_common/model/hf_cache; the Hugging Face login stays in ~/.cache/huggingface.
 conda env config vars set -n "$ENV_NAME" CUDA_HOME="$CONDA_PREFIX" TORCH_CUDA_ARCH_LIST="$GPU_ARCHS" \
     HF_HUB_CACHE="$MODELS_DIR" HF_MODULES_CACHE="$MODELS_DIR/modules" >/dev/null
 conda deactivate && conda activate "$ENV_NAME"
@@ -124,4 +124,4 @@ fi
 echo
 echo "Done. Start working with:"
 echo "  source activate.sh"
-echo "  python nodes/1_model_generation/1.4_shape/scripts/generate.py pictures/<your picture>"
+echo "  python pipeline/1_model_generation/1.4_shape/scripts/generate.py pictures/<your picture>"

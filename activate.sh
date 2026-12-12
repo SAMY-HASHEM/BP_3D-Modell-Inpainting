@@ -15,10 +15,10 @@ else
     source "$_project_dir/conda/etc/profile.d/conda.sh"
     conda activate inpainting-3d-modelling
     cd "$_project_dir"
-    export HF_HUB_CACHE="$_project_dir/nodes/0_common/model/hf_cache" HF_MODULES_CACHE="$_project_dir/nodes/0_common/model/hf_cache/modules"
+    export HF_HUB_CACHE="$_project_dir/pipeline/0_common/model/hf_cache" HF_MODULES_CACHE="$_project_dir/pipeline/0_common/model/hf_cache/modules"
     # Download what is missing (download_models.sh skips what is already there)
-    if [ ! -d nodes/0_common/model/hf_cache/models--microsoft--TRELLIS.2-4B ] \
-        || [ ! -f nodes/1_model_generation/1.0_pictures/model/comfyui/loras/qwen-image-edit-2511-multiple-angles-lora.safetensors ]; then
+    if [ ! -d pipeline/0_common/model/hf_cache/models--microsoft--TRELLIS.2-4B ] \
+        || [ ! -f pipeline/1_model_generation/1.0_pictures/model/comfyui/loras/qwen-image-edit-2511-multiple-angles-lora.safetensors ]; then
         echo "some AI models are missing, downloading them into the nodes' model folders"
         "$_project_dir/download_models.sh"
     fi

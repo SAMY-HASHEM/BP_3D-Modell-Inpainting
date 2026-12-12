@@ -2,7 +2,7 @@
 # What a flow needs on the uni server besides TRELLIS.2, when EVERY node runs there (the web page's "everything on
 # the uni server", for a computer without a GPU). Ask first what is missing, from any computer:
 #
-#     python3 nodes/0_common/scripts/cloud.py check
+#     python3 pipeline/0_common/scripts/cloud.py check
 #
 # Then, on the server (JupyterLab terminal), in the project folder:
 #
@@ -12,14 +12,14 @@
 #   blender   Blender 5.2.3 into ~/Applications/blender (where make_edit.py looks): the pictures of a model
 #   ollama    Ollama into ~/Applications/ollama, started, and qwen3.6:27b pulled (17 GB): the vision AI of the data
 #             sheet and the judges. It must be running when a job comes: the last line shows how to start it again
-#   unirig    the skeleton model in its own environment conda/envs/unirig (nodes/1_model_generation/1.9_rig/scripts/rig.sh)
+#   unirig    the skeleton model in its own environment conda/envs/unirig (pipeline/1_model_generation/1.9_rig/scripts/rig.sh)
 #   mask      the mask AI (./install_mask.sh)
 #   comfyui   only the fix that lets an installed ComfyUI 0.45 start with the project's torch 2.6
-#             (nodes/0_common/scripts/fix_comfy_kitchen.py); run it again after ComfyUI or comfy_kitchen were updated.
+#             (pipeline/0_common/scripts/fix_comfy_kitchen.py); run it again after ComfyUI or comfy_kitchen were updated.
 #             The project's ComfyUI listens on 127.0.0.1:8198: others run theirs on 8188 and 8189 on the uni server
 #
 # Ollama 0.13.0 of the uni server (installed for everyone) can't pull qwen3.6:27b, and the server can't reach
-# ollama.com (Nov 18): the judges use qwen3-vl:30b, which is there (JUDGE_MODEL in nodes/4_judge/scripts/judge.py).
+# ollama.com (Nov 18): the judges use qwen3-vl:30b, which is there (JUDGE_MODEL in pipeline/4_judge/scripts/judge.py).
 #
 # Not in here: the picture AI (ComfyUI + Qwen-Image-Edit, ./download_models.sh qwen). Without it a part needs its own
 # pictures and is put on the top of the object; a part from words can't be made on the server.
@@ -33,7 +33,7 @@ mkdir -p "$APPS"
 
 for part in $WANTED; do case $part in
 comfyui)
-    python3 "$PROJECT/nodes/0_common/scripts/fix_comfy_kitchen.py"
+    python3 "$PROJECT/pipeline/0_common/scripts/fix_comfy_kitchen.py"
     ;;
 blender)
     if [ -x "$APPS/blender/blender" ]; then echo "Blender is there: $("$APPS/blender/blender" --version | head -1)"; continue; fi
@@ -59,7 +59,7 @@ ollama)
     ;;
 unirig)
     ENV="$PROJECT/conda/envs/unirig"
-    RIG="$PROJECT/nodes/1_model_generation/1.9_rig/model/rigging/UniRig"
+    RIG="$PROJECT/pipeline/1_model_generation/1.9_rig/model/rigging/UniRig"
     [ -d "$RIG" ] || git clone --depth 1 https://github.com/VAST-AI-Research/UniRig.git "$RIG"
     if ! [ -x "$ENV/bin/python" ]; then
         "$PROJECT/conda/bin/conda" create -y -q -p "$ENV" python=3.11
@@ -81,4 +81,4 @@ mask)
     ;;
 *)  echo "unknown part: $part (blender, ollama, unirig, mask)"; exit 1 ;;
 esac; done
-echo "Done. Ask again what the server has:  python3 nodes/0_common/scripts/cloud.py check"
+echo "Done. Ask again what the server has:  python3 pipeline/0_common/scripts/cloud.py check"

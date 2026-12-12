@@ -1,0 +1,64 @@
+NODE 1.0  PICTURES (picture generation)
+===========================
+
+What it does
+------------
+A picture and a command go in; the picture made from them comes out. That is the whole job.
+
+    python pipeline/1_model_generation/1.0_pictures/scripts/picture_generation.py in.png "the command" out.png
+    python pipeline/1_model_generation/1.0_pictures/scripts/picture_generation.py in.png "the command" out.png --reference ref.png --seed 2
+
+    from picture_generation import generate          (any script: scripts/_paths.py puts every node's scripts/ on the path)
+    picture = generate(picture, "the command", reference=None, seed=1)
+
+Goes in      a picture (any size), a command in words, optionally a reference picture to copy a design from, a seed
+Comes out    the picture, 2048 x 2048, on a plain #808080 grey background
+Used by      A-pose, base body, side views, put on, green marking (the other nodes call it)
+
+
+What happens inside, in order
+-----------------------------
+1. The picture goes on a square grey canvas and is cut to the box around the figure, in the figure's own shape
+   (never narrower than 2:5): the AI paints about one megapixel in the shape it gets, so a figure gets more pixels.
+2. ComfyUI is started once (picture_from_prompt.py, port 8198) with this node's models (scripts/comfyui_paths.yaml
+   points it at model/comfyui), and stays running for the next picture.
+3. Qwen-Image-Edit 2511 follows the command on the picture (4 steps with the Lightning LoRA); with a reference, the
+   reference is its second picture.
+4. Real-ESRGAN x4 sharpens and enlarges the result, which goes back to its place on the 2048 canvas.
+5. stop() frees the GPU (ComfyUI stopped, BiRefNet dropped): one model on the GPU at a time.
+
+Also here (used by other nodes): cut_out (BiRefNet: the figure alone, transparent), upscale, content_box, and the
+older Inpainting helpers (cut, redo, piece, fill, back, skin_tone, tint, same_tone).
+
+
+What is inside
+--------------
+scripts/
+  picture_generation.py    the node's entry: generate(picture, command, reference, seed)
+  picture_tools.py       the work: edit, cut_out, upscale, stop (and the older Inpainting helpers)
+  picture_from_prompt.py   ComfyUI: start, upload, the Qwen-Image-Edit workflow (comfy_edit), wait for the picture
+  comfyui_paths.yaml       where ComfyUI finds this node's models (base_path ../model/comfyui/)
+
+model/
+  comfyui/diffusion_models/qwen_image_edit_2511_fp8mixed.safetensors       the picture AI          20.5 GB
+  comfyui/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors              reads the command        9.4 GB
+  comfyui/vae/qwen_image_vae.safetensors                                    pictures <-> latents     0.25 GB
+  comfyui/loras/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors 4 steps instead of 40    0.85 GB
+  comfyui/loras/qwen-image-edit-2511-multiple-angles-lora.safetensors      turning views            0.3 GB
+  RealESRGAN_x4plus.pth                                                     upscaler                 67 MB
+  birefnet_RMBG-2.0       link: BiRefNet stays in local_ai_models/ (the Hugging Face cache): TRELLIS.2 loads it from
+                          there too, for node 06 (base 3D)
+  ComfyUI_program         link: the ComfyUI program (~/ai-models/tools/ComfyUI, its own Python)
+  (model/ is not in git; download_models.sh fills it)
+
+
+Rules learned (why it is like this)
+-----------------------------------
+- A thin side view came back stretched 10 % taller: the crop is never narrower than 2:5.
+- Light: the commands ask for no lamp light (it would be baked into the 3D); the 3D program lights later.
+- With the whole character as reference the AI drew its own idea of a thing (riding boots for cartoon boots):
+  the reference is the object's own area.
+- Asked for a "mannequin" it drew a realistic muscular man for a toy figure: undress first, then grey clay.
+
+
+Last change: see git (pipeline/5_front_ends/scripts/pipeline_graph.py reads it for the Dev view).
